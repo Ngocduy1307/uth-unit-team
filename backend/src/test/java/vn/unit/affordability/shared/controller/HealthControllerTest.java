@@ -21,7 +21,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Enable Mockito in JUnit 5 to automatically initialize `mock objects` (@Mock)
+// and inject them into the `test class` (@InjectMocks).
 @ExtendWith(MockitoExtension.class)
+// Allow to define mock behavior (when(...)) without throwing an
+// UnnecessaryStubbingException for unused stubs.
 @MockitoSettings(strictness = Strictness.LENIENT)
 class HealthControllerTest {
 
@@ -38,6 +42,7 @@ class HealthControllerTest {
 
     @BeforeEach
     void setUp() {
+        // Initialize ultra-lightweight HTTP environment
         mockMvc = MockMvcBuilders.standaloneSetup(healthController).build();
     }
 
@@ -55,6 +60,7 @@ class HealthControllerTest {
     @DisplayName("GET /api/v1/health/camunda " +
             "should return connected status when Camunda is reachable")
     void camundaHealthShouldReturnConnectedWhenReachable() throws Exception {
+        // Arrange
         when(camundaConnectionValidator.isConnected()).thenReturn(true);
         when(camundaConnectionValidator.getLastAttempts()).thenReturn(1);
 
@@ -65,9 +71,10 @@ class HealthControllerTest {
         when(topology.getReplicationFactor()).thenReturn(1);
         when(camundaConnectionValidator.getLastError()).thenReturn(null);
 
+        // Assert
         mockMvc.perform(get("/api/v1/health/camunda")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
+                .andExpect(status().isOk()) // HTTP 200 OK
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.connected").value(true))
                 .andExpect(jsonPath("$.attempts").value(1))
@@ -83,14 +90,16 @@ class HealthControllerTest {
     @DisplayName("GET /api/v1/health/camunda " +
             "should return disconnected status when Camunda is unreachable")
     void camundaHealthShouldReturnDisconnectedWhenUnreachable() throws Exception {
+        // Arrange
         when(camundaConnectionValidator.isConnected()).thenReturn(false);
         when(camundaConnectionValidator.getLastAttempts()).thenReturn(5);
         when(camundaConnectionValidator.getLastTopology()).thenReturn(null);
         when(camundaConnectionValidator.getLastError()).thenReturn("Gateway unreachable");
 
+        // Assert
         mockMvc.perform(get("/api/v1/health/camunda")
                 .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
+                .andExpect(status().isOk()) // HTTP 200 OK
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.connected").value(false))
                 .andExpect(jsonPath("$.attempts").value(5))

@@ -12,7 +12,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-@Component
+@Component // Automatically detected and registered as a bean
 @ConditionalOnProperty(name = "camunda.connection.validator.enabled", havingValue = "true", matchIfMissing = true)
 public class CamundaConnectionValidator implements CommandLineRunner {
 
@@ -23,10 +23,16 @@ public class CamundaConnectionValidator implements CommandLineRunner {
     private final CamundaClient client;
     private final ValidatorProperties properties;
 
-    private final AtomicReference<Boolean> connected = new AtomicReference<>(false);
-    private final AtomicReference<Topology> lastTopology = new AtomicReference<>(null);
-    private final AtomicReference<String> lastError = new AtomicReference<>(null);
-    private final AtomicReference<Integer> lastAttempts = new AtomicReference<>(0);
+    // Connection status for health
+    // AtomicReference is used to ensure thread-safe updates and reads
+    private final AtomicReference<Boolean> connected = new AtomicReference<>(
+            false);
+    private final AtomicReference<Topology> lastTopology = new AtomicReference<>(
+            null);
+    private final AtomicReference<String> lastError = new AtomicReference<>(
+            null);
+    private final AtomicReference<Integer> lastAttempts = new AtomicReference<>(
+            0);
 
     public CamundaConnectionValidator(CamundaClient client, ValidatorProperties properties) {
         this.client = client;
@@ -46,6 +52,7 @@ public class CamundaConnectionValidator implements CommandLineRunner {
                 log.info("Attempt {}/{} to connect to Camunda Zeebe Gateway...",
                         attempt, retryAttempts);
 
+                // topology is camunda zeebe cluster information
                 Topology topology = client.newTopologyRequest()
                         .send()
                         .get(Duration.ofSeconds(10).toMillis(),
@@ -68,18 +75,20 @@ public class CamundaConnectionValidator implements CommandLineRunner {
                         topology.getReplicationFactor(),
                         SEPARATOR);
 
+                // Update connection status for health endpoint
                 connected.set(true);
                 lastTopology.set(topology);
                 lastError.set(null);
                 lastAttempts.set(attempt);
 
-                return;
+                return; // Connection successful
 
             } catch (Exception e) {
                 lastException = e;
                 log.warn("Attempt {}/{} failed: {}",
                         attempt, retryAttempts, e.getMessage());
 
+                // Update connection status for health endpoint
                 connected.set(false);
                 lastTopology.set(null);
                 lastError.set(e.getMessage());
@@ -111,20 +120,35 @@ public class CamundaConnectionValidator implements CommandLineRunner {
                 lastException != null ? lastException.getMessage() : "Unknown error",
                 SEPARATOR,
                 SEPARATOR);
+
     }
 
+    /**
+     * @return whether Camunda Zeebe Gateway is currently reachable.
+     */
     public boolean isConnected() {
         return connected.get();
     }
 
+    /**
+     * @return the last known topology from Camunda Zeebe Gateway, or
+     *         null if never connected.
+     */
     public Topology getLastTopology() {
         return lastTopology.get();
     }
 
+    /**
+     * @return the last error message from Camunda connection attempts, or
+     *         null if no error.
+     */
     public String getLastError() {
         return lastError.get();
     }
 
+    /**
+     * @return the number of attempts made during the last connection check.
+     */
     public int getLastAttempts() {
         return lastAttempts.get();
     }
