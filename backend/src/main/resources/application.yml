@@ -23,9 +23,9 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: validate # Check schema from flyway migration
+      ddl-auto: validate
     show-sql: false
-    open-in-view: false # Open Session in View
+    open-in-view: false
     properties:
       hibernate:
         format_sql: true
@@ -37,14 +37,13 @@ spring:
     baseline-on-migrate: true
     locations: classpath:db/migration
 
-# camunda-spring-boot-starter
 camunda:
   client:
     mode: ${CAMUNDA_MODE:self-managed}
     grpc-address: ${ZEEBE_GATEWAY_ADDRESS:http://localhost:26500}
     rest-address: ${CAMUNDA_REST_ADDRESS:http://localhost:8081}
     auth:
-      method: ${CAMUNDA_AUTH_METHOD:basic}
+      method: ${CAMUNDA_AUTH_METHOD:none}
       username: ${CAMUNDA_AUTH_USERNAME:demo}
       password: ${CAMUNDA_AUTH_PASSWORD:demo}
     worker:
@@ -60,13 +59,13 @@ camunda:
 app:
   ai-service:
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
-    connect-timeout-ms: 5000 # 5s to establish TCP connection
-    read-timeout-ms: 30000 # 30s
+    connect-timeout-ms: 5000
+    read-timeout-ms: 30000
 
 springdoc:
   api-docs:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
-    operations-sorter: method # HTTP method
+    operations-sorter: method
     tags-sorter: alpha

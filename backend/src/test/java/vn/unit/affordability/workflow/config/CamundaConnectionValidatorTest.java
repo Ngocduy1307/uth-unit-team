@@ -4,8 +4,8 @@ import io.camunda.client.CamundaClient;
 import io.camunda.client.api.CamundaFuture;
 import io.camunda.client.api.command.TopologyRequestStep1;
 import io.camunda.client.api.response.Topology;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -16,10 +16,16 @@ import org.mockito.quality.Strictness;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -43,28 +49,21 @@ class CamundaConnectionValidatorTest {
     @InjectMocks
     private CamundaConnectionValidator camundaConnectionValidator;
 
-    // Happy Path Tests
-
     @Test
     @DisplayName("Should not throw an exception when " +
             "Camunda connection succeeds on first attempt")
     void testConnectionSuccess() throws Exception {
-        // Arrange
         when(properties.getRetryAttempts()).thenReturn(1);
-        when(properties.getRetryDelayMs()).thenReturn(100L); // 100ms
+        when(properties.getRetryDelayMs()).thenReturn(100L);
         when(topology.getGatewayVersion()).thenReturn("8.9.0");
         when(topology.getClusterSize()).thenReturn(1);
         when(topology.getPartitionsCount()).thenReturn(1);
         when(topology.getReplicationFactor()).thenReturn(1);
 
-        // CamundaClient return topologyRequestStep1
         when(client.newTopologyRequest()).thenReturn(topologyRequest);
-        // topologyRequestStep1 return camundaFuture
         when(topologyRequest.send()).thenReturn(camundaFuture);
-        // camundaFuture return topology
         when(camundaFuture.get(anyLong(), any())).thenReturn(topology);
 
-        // Assert
         assertDoesNotThrow(() -> camundaConnectionValidator.run());
         verify(client, times(1)).newTopologyRequest();
         assertTrue(camundaConnectionValidator.isConnected());
@@ -149,26 +148,20 @@ class CamundaConnectionValidatorTest {
                 .getReplicationFactor());
     }
 
-    // Fault Tolerance Tests
-
     @Test
     @DisplayName("Should not throw an exception " +
             "when Camunda connection fails, backend continues starting")
     void testConnectionFailure() {
-        // Arrange
         when(properties.getRetryAttempts()).thenReturn(1);
         when(properties.getRetryDelayMs()).thenReturn(100L);
 
         when(client.newTopologyRequest()).thenThrow(
                 new RuntimeException("Gateway unreachable"));
 
-        // Assert
         assertDoesNotThrow(() -> camundaConnectionValidator.run());
         assertFalse(camundaConnectionValidator.isConnected());
         assertNotNull(camundaConnectionValidator.getLastError());
     }
-
-    // Exception Handling Tests
 
     @Test
     @DisplayName("Should handle timeout applied to topology request without " +
@@ -178,7 +171,6 @@ class CamundaConnectionValidatorTest {
         when(properties.getRetryDelayMs()).thenReturn(100L);
 
         when(client.newTopologyRequest()).thenReturn(topologyRequest);
-        // anyLong() and any() is placeholder
         when(camundaFuture.get(anyLong(), any())).thenThrow(
                 new TimeoutException("Gateway timeout"));
         when(topologyRequest.send()).thenReturn(camundaFuture);
@@ -238,8 +230,6 @@ class CamundaConnectionValidatorTest {
         assertFalse(camundaConnectionValidator.isConnected());
         assertNotNull(camundaConnectionValidator.getLastError());
     }
-
-    // Retry Logic Tests
 
     @Test
     @DisplayName("Should retry multiple times before giving up")
