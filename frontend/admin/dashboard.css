@@ -1,0 +1,293 @@
+
+/* ================= HEADER ================= */
+
+.header {
+    justify-content: space-between;
+}
+
+.header h1 {
+    font-size: 28px;
+    font-weight: 700;
+}
+
+/* ================= WELCOME BANNER ================= */
+
+.welcome-banner {
+    padding: 24px 18px;
+    border-radius: 10px;
+    margin-bottom: 22px;
+
+    background: linear-gradient(
+        110deg,
+        #c8d2fa 0%,
+        #d5cef9 50%,
+        #e6c7f8 100%
+    );
+}
+
+.welcome-banner h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.welcome-banner p {
+    font-size: 18px;
+    color: #555566;
+    line-height: 1.5;
+}
+
+/* ================= STATISTICS ================= */
+
+.statistics {
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.stat-card {
+    min-height: 100px;
+    padding: 16px 12px;
+    align-items: flex-start;
+}
+
+.stat-card h3 {
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+.stat-card p {
+    font-size: 28px;
+}
+
+/* ================= DASHBOARD PANELS ================= */
+
+.dashboard-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+
+.dashboard-panels .panel {
+    min-height: 420px;
+    padding: 18px;
+    margin-bottom: 0;
+}
+
+.panel-header {
+    gap: 10px;
+}
+
+.panel-header h2 {
+    font-size: 23px;
+    font-weight: 600;
+}
+
+.view-all {
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+/* ================= DONUT CHART ================= */
+
+.chart-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0 30px;
+}
+
+.donut-chart {
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+
+    background: conic-gradient(
+        #a9fa91 0% 82.0513%,
+        #ffd6b8 82.0513% 100%
+    );
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.donut-center {
+    width: 57%;
+    height: 57%;
+    border-radius: 50%;
+    background: white;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.donut-center strong {
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.donut-center span {
+    font-size: 15px;
+    color: #333333;
+}
+
+/* ================= CHART LEGEND ================= */
+
+.chart-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 10px 6px;
+}
+
+.legend-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+}
+
+.legend-row strong {
+    margin-left: auto;
+    font-weight: 500;
+}
+
+.legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.green {
+    background: #a9fa91;
+}
+
+.orange {
+    background: #ffd6b8;
+}
+
+/* ================= RECENT ACTIVITIES ================= */
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.activity-row {
+    padding: 14px 4px;
+    border-bottom: 1px solid #999999;
+}
+
+.activity-row h3 {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+.activity-row p {
+    font-size: 14px;
+    color: #737373;
+    line-height: 1.4;
+}
+
+.activity-row:hover {
+    background: #f8f6ff;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 1300px) {
+
+    .statistics {
+        gap: 12px;
+    }
+
+    .stat-card {
+        gap: 8px;
+    }
+
+    .stat-card h3 {
+        font-size: 13px;
+    }
+
+    .stat-card p {
+        font-size: 25px;
+    }
+
+    .dashboard-panels {
+        gap: 16px;
+    }
+
+    .panel-header h2 {
+        font-size: 19px;
+    }
+
+    .donut-chart {
+        width: 200px;
+        height: 200px;
+    }
+
+    .activity-row h3 {
+        font-size: 14px;
+    }
+
+    .activity-row p {
+        font-size: 13px;
+    }
+
+    .legend-row {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 1000px) {
+
+    .dashboard-panels {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-panels .panel {
+        min-height: auto;
+    }
+}
+
+@media (max-width: 700px) {
+
+    .header h1 {
+        font-size: 20px;
+    }
+
+    .header-actions {
+        gap: 12px;
+    }
+
+    .user-info strong {
+        font-size: 15px;
+    }
+
+    .user-info span {
+        font-size: 12px;
+    }
+
+    .welcome-banner h2 {
+        font-size: 20px;
+    }
+
+    .welcome-banner p {
+        font-size: 14px;
+    }
+
+    .dashboard-content {
+        padding: 16px;
+    }
+
+    .dashboard-panels .panel {
+        padding: 16px;
+    }
+}
