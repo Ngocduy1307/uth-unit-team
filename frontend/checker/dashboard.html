@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checker Dashboard | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./dashboard.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script type="module" src="./dashboard.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <img src="../assets/logo.svg" alt="FinSight AI">
+                <h2>FinSight AI</h2>
+            </div>
+
+            <nav class="sidebar-menu">
+
+                <button class="menu-item active" type="button">
+                    <i data-lucide="house"></i>
+                    <span>Dashboard</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="folder-plus"></i>
+                    <span>Customer Cases</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="clipboard-check"></i>
+                    <span>Document Review</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="chart-no-axes-combined"></i>
+                    <span>Income Analysis</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="wallet"></i>
+                    <span>Expenses &amp; Liabilities</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="calculator"></i>
+                    <span>Affordability Analysis</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="file-check"></i>
+                    <span>Review &amp; Approval</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="clipboard-list"></i>
+                    <span>Report &amp; Audit</span>
+                </button>
+
+            </nav>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="header">
+                <h1>Dashboard</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification" type="button" aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong>Checker01</strong>
+                            <span>Checker</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+                    </div>
+
+                </div>
+            </header>
+
+            <div class="dashboard-content">
+
+                <!-- STATISTICS -->
+                <section class="statistics">
+
+                    <div class="stat-card pending">
+                        <div class="stat-top">
+                            <i data-lucide="clock"></i>
+                            <p id="pendingReview">12</p>
+                        </div>
+                        <h3>Pending Review</h3>
+                    </div>
+
+                    <div class="stat-card total selected">
+                        <div class="stat-top">
+                            <i data-lucide="folder-open"></i>
+                            <p id="inReview">08</p>
+                        </div>
+                        <h3>In Review</h3>
+                    </div>
+
+                    <div class="stat-card progress">
+                        <div class="stat-top">
+                            <i data-lucide="circle-dashed"></i>
+                            <p id="changesRequested">03</p>
+                        </div>
+                        <h3>Changes Requested</h3>
+                    </div>
+
+                    <div class="stat-card completed">
+                        <div class="stat-top">
+                            <i data-lucide="circle-check"></i>
+                            <p id="completedCases">25</p>
+                        </div>
+                        <h3>Completed Cases</h3>
+                    </div>
+
+                </section>
+
+                <!-- REVIEW QUEUE -->
+                <section class="panel review-panel">
+
+                    <div class="panel-header">
+                        <h2>Review Queue</h2>
+                        <button class="view-all" type="button">
+                            View All
+                        </button>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Case / Customer</th>
+                                    <th>Submitted by</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="reviewQueue">
+
+                                <tr>
+                                    <td>
+                                        <strong>CASE-027</strong>
+                                        <small>Nguyen Van A</small>
+                                    </td>
+                                    <td>Maker01</td>
+                                    <td>
+                                        <span class="status pending-status">
+                                            Pending
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="review-btn" type="button">
+                                            Review
+                                        </button>
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        <strong>CASE-026</strong>
+                                        <small>Tran Thi B</small>
+                                    </td>
+                                    <td>Maker02</td>
+                                    <td>
+                                        <span class="status pending-status">
+                                            Pending
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="review-btn" type="button">
+                                            Review
+                                        </button>
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td>
+                                        <strong>CASE-025</strong>
+                                        <small>Le Van C</small>
+                                    </td>
+                                    <td>Maker01</td>
+                                    <td>
+                                        <span class="status review-status">
+                                            In Review
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="review-btn" type="button">
+                                            Continue
+                                        </button>
+                                    </td>
+                                </tr>
+
+                            </tbody>
+                        </table>
+                    </div>
+
+                </section>
+
+                <!-- CASE STATUS OVERVIEW -->
+                <section class="panel overview-panel">
+
+                    <div class="panel-header">
+                        <h2>Case Status Overview</h2>
+                    </div>
+
+                    <div class="overview-content">
+
+                        <div class="donut-chart" id="caseChart">
+                            <div class="donut-center">
+                                <strong id="totalCases">48</strong>
+                                <span>Total Cases</span>
+                            </div>
+                        </div>
+
+                        <div class="chart-legend">
+
+                            <div class="legend-row">
+                                <span class="legend-dot orange"></span>
+                                <span>Pending Review</span>
+                                <strong id="legendPending">12</strong>
+                            </div>
+
+                            <div class="legend-row">
+                                <span class="legend-dot blue"></span>
+                                <span>In Review</span>
+                                <strong id="legendReview">08</strong>
+                            </div>
+
+                            <div class="legend-row">
+                                <span class="legend-dot purple"></span>
+                                <span>Changes Requested</span>
+                                <strong id="legendChanges">03</strong>
+                            </div>
+
+                            <div class="legend-row">
+                                <span class="legend-dot green"></span>
+                                <span>Completed Cases</span>
+                                <strong id="legendCompleted">25</strong>
+                            </div>
+
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+</body>
+</html>

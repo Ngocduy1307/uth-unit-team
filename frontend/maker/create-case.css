@@ -1,0 +1,411 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #edf2fc;
+    color: #182033;
+}
+
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* ================= SIDEBAR ================= */
+
+.sidebar {
+    width: 260px;
+    min-height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    padding: 24px 16px;
+
+    background: linear-gradient(
+        180deg,
+        #304d9e 0%,
+        #6538c5 50%,
+        #9224db 100%
+    );
+
+    color: white;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 0 12px;
+    margin-bottom: 40px;
+}
+
+.logo img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+}
+
+.logo span {
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.menu a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 14px 12px;
+    border-radius: 8px;
+
+    color: white;
+    text-decoration: none;
+    font-size: 14px;
+
+    transition: background 0.2s;
+}
+
+.menu a svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+}
+
+.menu a:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.menu a.active {
+    background: #6893ff;
+}
+
+/* ================= MAIN ================= */
+
+.main {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+    min-height: 100vh;
+
+    background:
+        linear-gradient(
+            135deg,
+            #e3efff 0%,
+            #e8e4fa 45%,
+            #f5f8ff 75%,
+            #a9d6ff 100%
+        );
+}
+
+/* ================= HEADER ================= */
+
+.header {
+    height: 72px;
+    padding: 0 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    background: rgba(255, 255, 255, 0.45);
+    border-bottom: 1px solid #d8dfed;
+}
+
+.header h1 {
+    font-size: 25px;
+    font-weight: 600;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-right > svg {
+    width: 20px;
+    cursor: pointer;
+}
+
+.avatar {
+    width: 34px;
+    height: 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+    background: #2999ff;
+    color: white;
+}
+
+.avatar svg {
+    width: 20px;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.user-info strong {
+    font-size: 14px;
+}
+
+.user-info span {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+/* ================= CONTENT ================= */
+
+.content {
+    padding: 24px 30px;
+    max-width: 1500px;
+    margin: auto;
+}
+
+.intro {
+    background: #eee3fc;
+    border-radius: 8px;
+    padding: 20px 28px;
+    margin-bottom: 26px;
+
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+.intro h2 {
+    font-size: 21px;
+    margin-bottom: 6px;
+}
+
+.intro p {
+    color: #727687;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ================= FORM CARD ================= */
+
+.case-form {
+    background: white;
+    border-radius: 10px;
+    padding: 24px;
+
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.10);
+}
+
+.case-form h2 {
+    font-size: 21px;
+    margin-bottom: 16px;
+}
+
+.form-grid {
+    display: grid;
+    gap: 18px 28px;
+}
+
+.two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.three-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.form-group label {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.form-group label span {
+    color: #ef4444;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px 14px;
+
+    background: #f6f8fb;
+    border: 1px solid #dce3ef;
+    border-radius: 6px;
+
+    font-size: 14px;
+    color: #182033;
+
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.form-group input,
+.form-group select {
+    height: 44px;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+    color: #9ba8bc;
+}
+
+.form-group select:invalid {
+    color: #9ba8bc;
+}
+
+.form-group select option {
+    color: #182033;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: #6893ff;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(104, 147, 255, 0.12);
+}
+
+.form-group textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+
+.full-width {
+    margin-top: 18px;
+}
+
+hr {
+    border: none;
+    height: 1px;
+    background: #dce1e9;
+    margin: 22px 0;
+}
+
+/* ================= BUTTONS ================= */
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.form-actions button {
+    height: 42px;
+    padding: 0 24px;
+    border-radius: 6px;
+
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    transition: background 0.2s;
+}
+
+.btn-cancel {
+    background: #f5f7fa;
+    color: #182033;
+    border: 1px solid #dce3ef;
+}
+
+.btn-cancel:hover {
+    background: #e8edf5;
+}
+
+.btn-create {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    border: none;
+    background: #6893ff;
+    color: white;
+}
+
+.btn-create:hover {
+    background: #4879ef;
+}
+
+.btn-create svg {
+    width: 17px;
+    height: 17px;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 1100px) {
+    .sidebar {
+        width: 230px;
+    }
+
+    .main {
+        margin-left: 230px;
+        width: calc(100% - 230px);
+    }
+
+    .three-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        width: 70px;
+        padding: 20px 10px;
+    }
+
+    .logo {
+        padding: 0;
+    }
+
+    .logo span {
+        display: none;
+    }
+
+    .menu a {
+        font-size: 0;
+        justify-content: center;
+    }
+
+    .main {
+        margin-left: 70px;
+        width: calc(100% - 70px);
+    }
+
+    .two-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .content {
+        padding: 15px;
+    }
+
+    .header {
+        padding: 0 15px;
+    }
+
+    .header h1 {
+        font-size: 18px;
+    }
+
+    .form-actions {
+        flex-wrap: wrap;
+    }
+}
