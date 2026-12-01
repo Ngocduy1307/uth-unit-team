@@ -17,21 +17,23 @@ services:
       timeout: 5s
       retries: 5
 
-  zeebe:
-    image: camunda/zeebe:8.5.7
+  camunda-zeebe:
+    image: camunda/zeebe:8.9.0
     container_name: affordability-camunda-zeebe
     restart: unless-stopped
     environment:
-      - ZEEBE_BROKER_GATEWAY_SECURITY_PLAINTEXT=true
-      - ZEEBE_BROKER_NETWORK_HOST=0.0.0.0
-      - ZEEBE_BROKER_DATA_DISKUSAGECOMMANDWATERMARK=0.998
-      - ZEEBE_BROKER_DATA_DISKUSAGEREPLICATIONWATERMARK=0.999
+      ZEEBE_BROKER_NETWORK_HOST: "0.0.0.0"
+      ZEEBE_BROKER_GATEWAY_ENABLE: "true"
+      CAMUNDA_DATA_SECONDARYSTORAGE_TYPE: "none"
+      CAMUNDA_SECURITY_AUTHENTICATION_UNPROTECTEDAPI: "false"
+      CAMUNDA_SECURITY_AUTHENTICATION_METHOD: "basic"
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_USERNAME: "demo"
+      CAMUNDA_SECURITY_INITIALIZATION_USERS_0_PASSWORD: "demo"
+      CAMUNDA_SECURITY_AUTHORIZATIONS_ENABLED: "false"
     ports:
-      - "${ZEEBE_PORT:-26500}:26500"
-      - "${ZEEBE_MANAGEMENT_PORT:-9600}:9600"
-    volumes:
-      - zeebe_data:/usr/local/zeebe/data
+      - "26500:26500"
+      - "9600:9600"
+      - "8081:8080"
 
 volumes:
   postgres_data:
-  zeebe_data:
