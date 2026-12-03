@@ -1,0 +1,252 @@
+
+/* ================= HEADER ================= */
+
+.header {
+    justify-content: space-between;
+}
+
+.header h1 {
+    font-size: 28px;
+    font-weight: 700;
+}
+
+/* ================= STATISTICS ================= */
+
+.statistics {
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-height: 95px;
+    border: 3px solid transparent;
+}
+
+.stat-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.stat-card h3 {
+    margin-bottom: 0;
+    font-size: 15px;
+}
+
+.stat-card p {
+    font-size: 27px;
+}
+
+.stat-card.selected {
+    border-color: #009dff;
+}
+
+/* ================= REVIEW QUEUE ================= */
+
+.panel {
+    padding: 18px 22px 24px;
+    margin-bottom: 20px;
+}
+
+.panel-header h2 {
+    font-size: 24px;
+}
+
+.review-panel table {
+    font-size: 16px;
+}
+
+.review-panel th {
+    padding: 12px;
+}
+
+.review-panel td {
+    padding: 14px 12px;
+}
+
+.review-panel td strong {
+    display: block;
+    font-weight: 500;
+}
+
+.review-panel td small {
+    display: block;
+    font-size: 14px;
+    margin-top: 5px;
+}
+
+.review-panel th:nth-child(2),
+.review-panel td:nth-child(2),
+.review-panel th:nth-child(3),
+.review-panel td:nth-child(3) {
+    text-align: center;
+}
+
+.review-status {
+    background: #d6f1fc;
+    color: #006ca8;
+}
+
+.status {
+    font-size: 14px;
+}
+
+.review-btn {
+    padding: 5px 18px;
+    border: none;
+    border-radius: 20px;
+    background: #efe3fc;
+    color: #7022bd;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.review-btn:hover {
+    background: #dfc8fa;
+}
+
+/* ================= CASE STATUS OVERVIEW ================= */
+
+.overview-content {
+    display: flex;
+    align-items: center;
+    gap: 60px;
+    padding: 12px 8px;
+}
+
+/* ================= DONUT CHART ================= */
+
+.donut-chart {
+    width: 220px;
+    height: 220px;
+    flex-shrink: 0;
+    border-radius: 50%;
+
+    background: conic-gradient(
+        #ffc38b 0% 25%,
+        #8bdcff 25% 41.6667%,
+        #d26aff 41.6667% 47.9167%,
+        #a9ff87 47.9167% 100%
+    );
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.donut-center {
+    width: 57%;
+    height: 57%;
+    border-radius: 50%;
+    background: white;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.donut-center strong {
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.donut-center span {
+    font-size: 14px;
+}
+
+/* ================= CHART LEGEND ================= */
+
+.chart-legend {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.legend-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+}
+
+.legend-row strong {
+    margin-left: auto;
+    font-weight: 500;
+}
+
+.legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.orange {
+    background: #ffc38b;
+}
+
+.blue {
+    background: #8bdcff;
+}
+
+.purple {
+    background: #d26aff;
+}
+
+.green {
+    background: #a9ff87;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 1300px) {
+
+    .stat-card h3 {
+        font-size: 13px;
+    }
+
+    .overview-content {
+        gap: 30px;
+    }
+
+    .donut-chart {
+        width: 190px;
+        height: 190px;
+    }
+}
+
+@media (max-width: 1000px) {
+
+    .overview-content {
+        flex-direction: column;
+    }
+
+    .chart-legend {
+        width: 100%;
+    }
+}
+
+@media (max-width: 700px) {
+
+    .header h1 {
+        font-size: 20px;
+    }
+
+    .header-actions {
+        gap: 12px;
+    }
+
+    .panel-header h2 {
+        font-size: 19px;
+    }
+
+    .statistics {
+        gap: 12px;
+    }
+}

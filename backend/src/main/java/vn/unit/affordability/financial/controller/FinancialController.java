@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +31,7 @@ public class FinancialController {
     private final FinancialService financialService;
 
     @PostMapping("/obligations")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Thêm nghĩa vụ nợ hiện tại (tự khai hoặc CIC)")
     public ResponseEntity<ApiResponse<ObligationResponse>> createObligation(
             @Valid @RequestBody CreateObligationRequest request) {
@@ -38,6 +40,7 @@ public class FinancialController {
     }
 
     @GetMapping("/dossiers/{dossierId}/obligations")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy danh sách nghĩa vụ nợ của hồ sơ")
     public ResponseEntity<ApiResponse<List<ObligationResponse>>> getObligations(
             @PathVariable String dossierId) {
@@ -46,6 +49,7 @@ public class FinancialController {
     }
 
     @PostMapping("/financial/evaluate")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Tính toán khả năng trả nợ: DTI, Thặng dư R và 3 kịch bản Stress-test (AFF 01-09)")
     public ResponseEntity<ApiResponse<AffordabilitySnapshotResponse>> evaluate(
             @Valid @RequestBody EvaluateAffordabilityRequest request) {
@@ -54,6 +58,7 @@ public class FinancialController {
     }
 
     @GetMapping("/dossiers/{dossierId}/snapshots")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy lịch sử toàn bộ phiên bản thẩm định của hồ sơ")
     public ResponseEntity<ApiResponse<List<AffordabilitySnapshotResponse>>> getSnapshots(
             @PathVariable String dossierId) {
@@ -62,6 +67,7 @@ public class FinancialController {
     }
 
     @GetMapping("/dossiers/{dossierId}/snapshots/latest")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy kết quả thẩm định mới nhất của hồ sơ")
     public ResponseEntity<ApiResponse<AffordabilitySnapshotResponse>> getLatestSnapshot(
             @PathVariable String dossierId) {

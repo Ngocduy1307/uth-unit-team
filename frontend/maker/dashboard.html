@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maker Dashboard | FinSight AI</title>
+
+    <link rel="stylesheet" href="./dashboard.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script type="module" src="./dashboard.js"></script>
+</head>
+<body>
+
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <img src="../assets/logo.svg" alt="FinSight AI">
+                <h2>FinSight AI</h2>
+            </div>
+
+            <nav class="sidebar-menu">
+
+                <button class="menu-item active" type="button">
+                    <i data-lucide="house"></i>
+                    <span>Dashboard</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="folder"></i>
+                    <span>Customer Cases</span>
+                </button>
+
+                <button class="menu-item" type="button" id="createCaseBtn">
+                    <i data-lucide="square-plus"></i>
+                    <span>Create Cases</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="upload"></i>
+                    <span>Document Upload</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="clipboard-check"></i>
+                    <span>Document Review</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="chart-no-axes-combined"></i>
+                    <span>Income</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="wallet"></i>
+                    <span>Expenses &amp; Liabilities</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="calculator"></i>
+                    <span>Affordability Analysis</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="file-check"></i>
+                    <span>Review &amp; Submit</span>
+                </button>
+
+            </nav>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="header">
+
+                <div class="header-actions">
+
+                    <button class="notification" type="button" aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong>MAK001</strong>
+                            <span>Maker</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <div class="dashboard-content">
+
+                <!-- STATISTICS -->
+                <section class="statistics" aria-label="Case statistics">
+
+                    <div class="stat-card total">
+                        <i data-lucide="folder-open"></i>
+                        <div>
+                            <h3>Total Cases</h3>
+                            <p id="totalCases">--</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card progress">
+                        <i data-lucide="circle-dashed"></i>
+                        <div>
+                            <h3>In Progress</h3>
+                            <p id="inProgress">--</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card pending">
+                        <i data-lucide="clock"></i>
+                        <div>
+                            <h3>Pending Review</h3>
+                            <p id="pendingReview">--</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card completed">
+                        <i data-lucide="circle-check"></i>
+                        <div>
+                            <h3>Completed Cases</h3>
+                            <p id="completedCases">--</p>
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- MY TASKS -->
+                <section class="panel tasks-panel">
+
+                    <div class="panel-header">
+                        <h2>My Tasks</h2>
+                        <button class="view-all" type="button">View All</button>
+                    </div>
+
+                    <div class="task-row">
+                        <span>Review uploaded documents</span>
+                        <span class="status pending-status">Pending</span>
+                    </div>
+
+                    <div class="task-row">
+                        <span>Verify income information</span>
+                        <span class="status pending-status">Pending</span>
+                    </div>
+
+                    <div class="task-row">
+                        <span>Complete expense analysis</span>
+                        <span class="status progress-status">In Progress</span>
+                    </div>
+
+                </section>
+
+                <!-- RECENT CASES -->
+                <section class="panel cases-panel">
+
+                    <div class="panel-header">
+                        <h2>Recent Cases</h2>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Case ID</th>
+                                    <th>Customer</th>
+                                    <th>Application Type</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                <tr>
+                                    <td>CASE-027</td>
+                                    <td>Nguyen Van A</td>
+                                    <td>Personal Loan</td>
+                                    <td>
+                                        <span class="status complete-status">Complete</span>
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td>CASE-026</td>
+                                    <td>Tran Thi B</td>
+                                    <td>Installment Loan</td>
+                                    <td>
+                                        <span class="status progress-status">In Progress</span>
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td>CASE-025</td>
+                                    <td>Le Van C</td>
+                                    <td>Personal Loan</td>
+                                    <td>
+                                        <span class="status pending-status">Pending</span>
+                                    </td>
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

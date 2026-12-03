@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,7 @@ public class DossierController {
     private final DossierService dossierService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Tạo mới hồ sơ thẩm định")
     public ResponseEntity<ApiResponse<DossierResponse>> createDossier(
             @Valid @RequestBody CreateDossierRequest request) {
@@ -40,12 +42,14 @@ public class DossierController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy hồ sơ theo ID")
     public ResponseEntity<ApiResponse<DossierResponse>> getDossierById(@PathVariable String id) {
         return ResponseEntity.ok(ApiResponse.success(dossierService.getDossierById(id)));
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Tìm kiếm hồ sơ theo applicantId hoặc status")
     public ResponseEntity<ApiResponse<List<DossierResponse>>> getDossiers(
             @RequestParam(required = false) String applicantId,
@@ -62,6 +66,7 @@ public class DossierController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Cập nhật trạng thái hồ sơ (Maker/Checker)")
     public ResponseEntity<ApiResponse<DossierResponse>> updateStatus(
             @PathVariable String id,
