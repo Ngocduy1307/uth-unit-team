@@ -1,0 +1,477 @@
+
+/* ================= RESET ================= */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #111111;
+    background: #e7ebfa;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+}
+
+/* ================= LAYOUT ================= */
+
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* ================= SIDEBAR ================= */
+
+.sidebar {
+    width: 24.6%;
+    flex-shrink: 0;
+    min-height: 100vh;
+    padding: 22px 28px;
+    background: linear-gradient(
+        165deg,
+        #344b9b 0%,
+        #623bb6 45%,
+        #9325dd 75%
+    );
+    color: white;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin: 0 8px 42px;
+}
+
+.brand img {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+}
+
+.brand h2 {
+    font-size: 28px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sidebar-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: white;
+    font-size: 20px;
+    font-weight: 500;
+    text-align: left;
+    transition: background 0.2s;
+}
+
+.menu-item svg {
+    width: 25px;
+    height: 25px;
+    flex-shrink: 0;
+    stroke-width: 1.7;
+}
+
+.menu-item.active {
+    background: #6995f8;
+}
+
+.menu-item:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.menu-item.active:hover {
+    background: #6995f8;
+}
+
+/* ================= MAIN CONTENT ================= */
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 100vh;
+    background-color: #e7ebfa;
+    background-image: url("../assets/finance-background.webp");
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+
+/* ================= HEADER ================= */
+
+.header {
+    height: 66px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 24px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.notification {
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+}
+
+.notification svg {
+    width: 28px;
+    height: 28px;
+}
+
+.user-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.avatar {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    background: #159bff;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.user-info strong {
+    font-size: 20px;
+}
+
+.user-info span {
+    font-size: 16px;
+    color: #737b8b;
+}
+
+.user-profile > svg {
+    width: 20px;
+}
+
+/* ================= DASHBOARD ================= */
+
+.dashboard-content {
+    padding: 30px;
+}
+
+/* ================= STATISTICS ================= */
+
+.statistics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin-bottom: 28px;
+}
+
+.stat-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-height: 100px;
+    padding: 14px 12px;
+    border-radius: 10px;
+    box-shadow: 0 4px 3px rgba(0, 0, 0, 0.20);
+}
+
+.stat-card svg {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    stroke-width: 1.6;
+}
+
+.stat-card h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.stat-card p {
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.total {
+    background: #d6f1fc;
+}
+
+.total svg {
+    color: #009dff;
+}
+
+.progress {
+    background: #efe3fc;
+}
+
+.progress svg {
+    color: #a855f7;
+}
+
+.pending {
+    background: #fff0d7;
+}
+
+.pending svg {
+    color: #ff9800;
+}
+
+.completed {
+    background: #d8fdd3;
+}
+
+.completed svg {
+    color: #16c74a;
+}
+
+/* ================= PANELS ================= */
+
+.panel {
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 10px;
+    padding: 16px 26px 32px;
+    box-shadow: 0 4px 3px rgba(0, 0, 0, 0.18);
+    margin-bottom: 38px;
+}
+
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.panel-header h2 {
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.view-all {
+    color: #7045ff;
+    border: none;
+    background: transparent;
+    font-size: 18px;
+}
+
+.view-all:hover {
+    text-decoration: underline;
+}
+
+/* ================= MY TASKS ================= */
+
+.tasks-panel {
+    min-height: 290px;
+}
+
+.task-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 6px 15px 0;
+    border-bottom: 1px solid #858585;
+    font-size: 21px;
+}
+
+.task-row:first-of-type {
+    border-top: 1px solid #858585;
+}
+
+/* ================= STATUS ================= */
+
+.status {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 18px;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+.pending-status {
+    background: #ffe7c4;
+    color: #95610b;
+}
+
+.progress-status {
+    background: #e3c6ff;
+    color: #7541a8;
+}
+
+.complete-status {
+    background: #caffc4;
+    color: #227b28;
+}
+
+/* ================= RECENT CASES ================= */
+
+.cases-panel {
+    min-height: 330px;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 20px;
+}
+
+thead {
+    background: #f5eafb;
+}
+
+th {
+    text-align: left;
+    padding: 14px 12px;
+    font-weight: 600;
+}
+
+th:first-child {
+    border-radius: 10px 0 0 10px;
+}
+
+th:last-child {
+    border-radius: 0 10px 10px 0;
+    text-align: center;
+}
+
+td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #858585;
+    font-weight: 500;
+}
+
+td:last-child {
+    text-align: center;
+}
+
+tbody tr:hover {
+    background: #f8f6ff;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 1300px) {
+    .sidebar {
+        padding: 20px 16px;
+    }
+
+    .brand {
+        gap: 12px;
+    }
+
+    .brand img {
+        width: 52px;
+        height: 52px;
+    }
+
+    .brand h2 {
+        font-size: 22px;
+    }
+
+    .menu-item {
+        font-size: 16px;
+        padding: 15px 10px;
+    }
+
+    .dashboard-content {
+        padding: 22px;
+    }
+
+    .statistics {
+        gap: 14px;
+    }
+
+    .stat-card {
+        gap: 8px;
+    }
+
+    .stat-card h3 {
+        font-size: 14px;
+    }
+
+    .stat-card svg {
+        width: 23px;
+        height: 23px;
+    }
+
+    .task-row,
+    table {
+        font-size: 16px;
+    }
+
+    .status {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 1000px) {
+    .sidebar {
+        width: 240px;
+    }
+
+    .statistics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    .app-layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        min-height: auto;
+    }
+
+    .sidebar-menu {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .brand {
+        margin-bottom: 20px;
+    }
+
+    .panel {
+        padding: 16px;
+    }
+
+    table {
+        min-width: 550px;
+    }
+}

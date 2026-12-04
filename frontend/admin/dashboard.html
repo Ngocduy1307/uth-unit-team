@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./dashboard.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script type="module" src="./dashboard.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <img src="../assets/logo.svg" alt="FinSight AI">
+                <h2>FinSight AI</h2>
+            </div>
+
+            <nav class="sidebar-menu">
+
+                <button class="menu-item active" type="button">
+                    <i data-lucide="house"></i>
+                    <span>Dashboard</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="users"></i>
+                    <span>User Management</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="folder-plus"></i>
+                    <span>Customer Cases</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="workflow"></i>
+                    <span>Workflow Monitoring</span>
+                </button>
+
+                <button class="menu-item" type="button">
+                    <i data-lucide="clipboard-check"></i>
+                    <span>Report &amp; Audit</span>
+                </button>
+
+            </nav>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="header">
+
+                <h1>Dashboard</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification" type="button"
+                            aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong id="adminName">Admin01</strong>
+                            <span>Administrator</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <div class="dashboard-content">
+
+                <!-- WELCOME BANNER -->
+                <section class="welcome-banner">
+                    <h2>Welcome back, Admin!</h2>
+                    <p>Here's what's happening across your system.</p>
+                </section>
+
+                <!-- STATISTICS -->
+                <section class="statistics" aria-label="System statistics">
+
+                    <div class="stat-card progress">
+                        <i data-lucide="users"></i>
+                        <div>
+                            <h3>Total Users</h3>
+                            <p id="totalUsers">18</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card total">
+                        <i data-lucide="folder-open"></i>
+                        <div>
+                            <h3>Total Cases</h3>
+                            <p id="totalCases">156</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card pending">
+                        <i data-lucide="clock"></i>
+                        <div>
+                            <h3>Pending Review</h3>
+                            <p id="pendingReview">28</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card completed">
+                        <i data-lucide="circle-check"></i>
+                        <div>
+                            <h3>Completed Cases</h3>
+                            <p id="completedCases">128</p>
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- DASHBOARD PANELS -->
+                <div class="dashboard-panels">
+
+                    <!-- CASE STATUS OVERVIEW -->
+                    <section class="panel overview-panel">
+
+                        <div class="panel-header">
+                            <h2>Case Status Overview</h2>
+                        </div>
+
+                        <div class="chart-container">
+
+                            <div class="donut-chart" id="caseChart">
+
+                                <div class="donut-center">
+                                    <strong id="chartTotal">156</strong>
+                                    <span>Total Cases</span>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="chart-legend">
+
+                            <div class="legend-row">
+                                <span class="legend-dot green"></span>
+                                <span>Completed</span>
+                                <strong id="legendCompleted">128</strong>
+                            </div>
+
+                            <div class="legend-row">
+                                <span class="legend-dot orange"></span>
+                                <span>Pending Review</span>
+                                <strong id="legendPending">28</strong>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- RECENT ACTIVITIES -->
+                    <section class="panel activities-panel">
+
+                        <div class="panel-header">
+                            <h2>Recent Activities</h2>
+
+                            <button class="view-all" type="button">
+                                View All
+                            </button>
+                        </div>
+
+                        <div class="activity-list" id="activityList">
+
+                            <div class="activity-row">
+                                <h3>CASE-002 review completed</h3>
+                                <p>Checker01 · 10 min ago</p>
+                            </div>
+
+                            <div class="activity-row">
+                                <h3>CASE-003 returned for revision</h3>
+                                <p>Checker01 · 30 min ago</p>
+                            </div>
+
+                            <div class="activity-row">
+                                <h3>New case created</h3>
+                                <p>Maker02 · 1 hour ago</p>
+                            </div>
+
+                            <div class="activity-row">
+                                <h3>New user added: Maker03</h3>
+                                <p>Admin · 2 hours ago</p>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+</body>
+</html>
