@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Upload | FinSight AI</title>
+  <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="./document-upload.css">
+  <script defer src="./document-upload.js"></script>
+  <link rel="stylesheet" href="./maker-sidebar.css">
+  <script defer src="./maker-sidebar.js"></script>
+</head>
+<body>
+  <aside id="maker-sidebar" class="sidebar"></aside>
+  <main>
+    <header class="topbar">
+      <h1>Document Upload</h1>
+      <div class="upload-account">
+        <i data-lucide="bell" aria-hidden="true"></i>
+
+        <span class="upload-account-avatar" aria-hidden="true">
+            <i data-lucide="user-round"></i>
+        </span>
+
+        <div>
+            <strong>MAK001</strong>
+            <small>Maker</small>
+        </div>
+
+        <i data-lucide="chevron-down" aria-hidden="true"></i>
+        </div>
+    </header>
+
+    <div class="content">
+      <p id="notice" role="status"></p>
+
+      <section id="queue" aria-label="Upload queue">
+        <div class="banner">
+          <strong id="count">04</strong>
+          <small>Cases awaiting documents</small>
+        </div>
+        <div class="panel">
+          <h2>Upload Queue</h2>
+          <select id="filter" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <option>Not Uploaded</option>
+            <option>Incomplete</option>
+            <option>Submitted</option>
+          </select>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Case ID / Customer</th>
+                  <th scope="col">Created Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody id="case-rows"></tbody>
+            </table>
+          </div>
+          <p id="empty-queue" hidden>No cases match this status.</p>
+        </div>
+      </section>
+
+      <section id="detail" aria-labelledby="case-title" hidden>
+        <div class="banner">
+          <strong id="case-title"></strong>
+          <small id="case-date"></small>
+        </div>
+
+        <div class="columns">
+          <section class="panel">
+            <h2>Upload center</h2>
+            <label for="category">Document type</label>
+            <select id="category">
+              <option value="salary">Salary Slips</option>
+              <option value="bank">Bank Statements</option>
+              <option value="supporting">Supporting Documents</option>
+            </select>
+            <div id="drop-zone" class="drop-zone">
+              <span class="upload-icon" aria-hidden="true">⇧</span>
+              <strong>Drag &amp; drop files here</strong>
+              <small>or browse from your computer</small>
+              <button type="button" id="browse" class="primary">Browse Files</button>
+              <input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.csv" multiple hidden>
+              <small>PDF, JPG, PNG, CSV</small>
+            </div>
+            <h2 id="file-count">Uploaded Files (0)</h2>
+            <p id="empty-files">No documents uploaded yet</p>
+            <ul id="file-list"></ul>
+          </section>
+
+          <section class="panel checklist">
+            <h2>Document Checklist</h2>
+            <div>
+              <span><strong>Salary Slips</strong><small>Salary evidence</small></span>
+              <span id="salary-status" class="missing">Missing</span>
+            </div>
+            <div>
+              <span><strong>Bank Statements</strong><small>Latest 6 full months</small></span>
+              <span id="bank-status" class="missing">Missing</span>
+            </div>
+            <div>
+              <span><strong>Supporting Documents</strong><small>Additional evidence</small></span>
+              <span id="supporting-status">If required</span>
+            </div>
+            <p>Add salary slips and bank statements before submitting.</p>
+          </section>
+        </div>
+
+        <footer>
+          <button type="button" id="save">Save &amp; Exit</button>
+          <button type="button" id="submit" class="primary" disabled>Submit Document</button>
+        </footer>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
