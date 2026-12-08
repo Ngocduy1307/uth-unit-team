@@ -20,7 +20,15 @@ services:
 
   flyway:
     image: flyway/flyway:10
-    command: -url=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-income_assistant} -user=${POSTGRES_USER:-data_ai} -password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env} -schemas=data_ai -defaultSchema=data_ai -createSchemas=true -locations=filesystem:/flyway/sql migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-income_assistant}
+      FLYWAY_USER: ${POSTGRES_USER:-data_ai}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FLYWAY_SCHEMAS: data_ai
+      FLYWAY_DEFAULT_SCHEMA: data_ai
+      FLYWAY_CREATE_SCHEMAS: "true"
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    command: migrate
     volumes:
       - ./db/migration:/flyway/sql:ro
     depends_on:
@@ -32,7 +40,7 @@ services:
     container_name: unit-data-ai-api
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env (use sslmode=verify-full in production)}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql+psycopg://data_ai:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-income_assistant}}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN in .env}
       SERVICE_ASSERTION_KEYS: ${SERVICE_ASSERTION_KEYS:-}
       SERVICE_ASSERTION_MAX_SKEW_SECONDS: ${SERVICE_ASSERTION_MAX_SKEW_SECONDS:-120}

@@ -3,6 +3,7 @@ from pathlib import Path
 from pydantic import Field
 
 class Settings(BaseSettings):
+    # Host-run API uses localhost; Docker API overrides this with DATABASE_URL_DOCKER.
     database_url: str = "postgresql+psycopg://data_ai:data_ai_dev_password@localhost:5432/income_assistant?options=-csearch_path%3Ddata_ai"
     storage_dir: Path = Path("./storage")
     max_file_mb: int = 20
@@ -46,7 +47,11 @@ class Settings(BaseSettings):
     # Enforce Backend scope + consent attestation before any OCR processing in production.
     require_scope_consent: bool = False
     max_request_body_mb: int = Field(default=28, ge=1, le=300)
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 settings = Settings()
 settings.storage_dir.mkdir(parents=True, exist_ok=True, mode=0o700)

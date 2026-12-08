@@ -72,6 +72,9 @@ class ExtractedField(Base):
     extraction_decision: Mapped[str] = mapped_column(String(16), default="ABSTAIN")
     abstain_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     extraction_rule_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Stable key for one OCR output within a document and rule version.
+    # Nullable keeps legacy/manual rows compatible.
+    output_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_line: Mapped[int | None] = mapped_column(Integer, nullable=True)
     review_status: Mapped[str] = mapped_column(String(30), default="NEEDS_REVIEW")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
@@ -123,6 +126,11 @@ class AuditEvent(Base):
 Index("ix_transactions_case_date", Transaction.case_id, Transaction.transaction_date)
 Index("ix_extracted_fields_decision_review", ExtractedField.document_id,
       ExtractedField.extraction_decision, ExtractedField.review_status)
+Index("uq_extracted_fields_output_key", ExtractedField.output_key, unique=True,
+      postgresql_where=ExtractedField.output_key.isnot(None))
+Index("uq_processing_results_document_version", ProcessingResult.document_id,
+      ProcessingResult.pipeline_version, unique=True,
+      postgresql_where=ProcessingResult.document_id.isnot(None))
 
 class ApplicantSubmission(Base):
     """Immutable snapshot of customer-entered form data; schema is versioned by Backend."""
@@ -183,6 +191,9 @@ class PayrollEvidence(Base):
     reviewed_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+Index("uq_payroll_evidence_document", PayrollEvidence.document_id, unique=True,
+      postgresql_where=PayrollEvidence.document_id.isnot(None))
 
 class IncomeLedgerMonth(Base):
     __tablename__ = "income_ledger_months"

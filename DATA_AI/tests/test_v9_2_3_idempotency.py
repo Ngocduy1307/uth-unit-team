@@ -183,3 +183,58 @@ def test_old_in_progress_reservation_becomes_outcome_unknown(tmp_path):
     assert response.status_code == 409
     assert response.json()["code"] == "IDEMPOTENCY_OUTCOME_UNKNOWN"
     assert calls["count"] == 1
+
+
+def test_expired_idempotency_key_can_be_reused_for_a_new_request(tmp_path):
+    client, calls, sessions, _ = build_client(tmp_path)
+    first = client.post("/api/v1/commands", json={"value": 1}, headers=headers("expired-key-0001"))
+    assert first.status_code == 200
+
+    with sessions() as db:
+        row = db.query(ApiIdempotencyRecord).one()
+        row.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+
+    # The key's retention window has ended, so it can safely identify a new
+    # request. The new payload must execute once rather than replay old output.
+    second = client.post("/api/v1/commands", json={"value": 2}, headers=headers("expired-key-0001"))
+    assert second.status_code == 200
+    assert second.json()["payload"]["value"] == 2
+    assert calls["count"] == 2
+
+    with sessions() as db:
+        rows = db.query(ApiIdempotencyRecord).all()
+        assert len(rows) == 1
+        assert rows[0].state == "COMPLETED"
+
+
+def test_concurrent_first_requests_have_exactly_one_idempotency_owner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from fastapi import FastAPI
+    from app.idempotency import IdempotencyMiddleware
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'idempotency-race.db'}",
+        connect_args={"check_same_thread": False, "timeout": 15},
+    )
+    ApiIdempotencyRecord.__table__.create(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    middleware = IdempotencyMiddleware(
+        FastAPI(), session_factory=lambda: sessions, authenticator=lambda request: None
+    )
+    workers = 8
+    barrier = Barrier(workers)
+
+    def reserve(_):
+        barrier.wait()
+        return middleware._reserve("scope-race", "key-race", "request-race")["kind"]
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        outcomes = list(pool.map(reserve, range(workers)))
+
+    assert outcomes.count("OWNER") == 1
+    assert outcomes.count("IN_PROGRESS") == workers - 1
+    with sessions() as db:
+        assert db.query(ApiIdempotencyRecord).count() == 1
+        assert db.query(ApiIdempotencyRecord).one().state == "IN_PROGRESS"

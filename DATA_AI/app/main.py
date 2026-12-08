@@ -4,7 +4,7 @@ from pathlib import Path
 import secrets
 from contextlib import asynccontextmanager
 from sqlalchemy import and_, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, Request, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -227,16 +227,26 @@ app.add_middleware(
 
 @app.get("/health", tags=["operations"])
 def health():
-    return {"status": "ok", "service": "data-ai", "version": "1.0.0"}
+    # Liveness only: this endpoint must remain available while dependencies recover.
+    return {"status": "ok", "service": "data-ai", "version": app.version}
 
 @app.get("/ready", tags=["operations"])
 def ready(db: Session = Depends(get_db)):
     from sqlalchemy import text
-    db.execute(text("SELECT 1"))
     try:
-        migration_version = db.execute(text("SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1")).scalar()
-    except Exception:
-        raise HTTPException(503, "Database reachable but Flyway migrations are not applied")
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "Database is unavailable") from exc
+    try:
+        migration_row = db.execute(text(
+            "SELECT version, success FROM flyway_schema_history "
+            "ORDER BY installed_rank DESC LIMIT 1"
+        )).first()
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "Database reachable but Flyway migrations are not applied") from exc
+    if migration_row is None or not migration_row.success:
+        raise HTTPException(503, "Database reachable but the latest Flyway migration is not successful")
+    migration_version = migration_row.version
     if str(migration_version) != str(settings.required_flyway_version):
         raise HTTPException(503, f"Database migration V{settings.required_flyway_version} is required")
     scanner_status = "NOT_CONFIGURED"
@@ -267,10 +277,18 @@ def create_case(payload: CaseCreate, db: Session = Depends(get_db),
     if db.query(models.Case).filter_by(external_case_id=payload.external_case_id).first():
         raise HTTPException(409, "external_case_id already exists")
     try:
-        return repository.create_case(db, payload.external_case_id, payload.bank_id, payload.analysis_date)
+        case = repository.create_case(db, payload.external_case_id, payload.bank_id, payload.analysis_date)
+        # The route owns the transaction boundary. This keeps repository writes
+        # composable with audit/outbox writes added to this operation later.
+        db.commit()
+        db.refresh(case)
+        return case
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(409, "external_case_id already exists") from exc
+    except Exception:
+        db.rollback()
+        raise
 
 @app.get("/api/v1/cases/{case_id}", dependencies=[Depends(require_internal_token)])
 def get_case(case_id: UUID, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),

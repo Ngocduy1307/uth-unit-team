@@ -1,11 +1,27 @@
+# Environment secrets
 .env
+.env.*
+!.env.example
+
+# Python environments and cache
+venv/
 .venv/
 __pycache__/
-.pytest_cache/
 *.py[cod]
-storage/
-*.log
-exports/
-test-*.db
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-.env
+# Local runtime data
+storage/
+exports/
+*.log
+test-*.db
+*.sqlite3
+
+# Build artefacts
+build/
+dist/
+*.egg-info/

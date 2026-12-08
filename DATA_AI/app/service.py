@@ -287,6 +287,15 @@ def _verified_processing_copy(doc: models.Document) -> Path:
 
 
 
+
+def _ocr_output_key(document_id: uuid.UUID, payload: dict) -> str:
+    """Stable identity for one OCR output; independent of retry attempt."""
+    canonical = json.dumps(
+        {"document_id": str(document_id), "pipeline_version": PIPELINE_VERSION, "payload": payload},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
 def create_payroll_evidence_candidate(db: Session, doc: models.Document, extracted_fields: list[models.ExtractedField]):
     """Persist OCR-derived payslip evidence as an unverified candidate only.
 
@@ -373,6 +382,18 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
                             models.DocumentSecurityEvent.engine_version.isnot(None)).first())
     if doc.malware_scan_status != "CLEAN" or trusted_scan is None:
         raise ValueError("OCR/processing is blocked until a byte-bound ClamAV CLEAN attestation exists")
+    # Serialize processing attempts for this document. PostgreSQL holds this row
+    # lock until the pipeline transaction commits or rolls back, so a concurrent
+    # worker re-checks PipelineRun only after the first worker has finished.
+    locked_doc = (db.query(models.Document)
+                  .filter(models.Document.id == doc.id, models.Document.case_id == case.id)
+                  .with_for_update()
+                  .populate_existing()
+                  .first())
+    if locked_doc is None:
+        raise ValueError("Document does not belong to the supplied case or no longer exists")
+    doc = locked_doc
+
     idempotency_key = f"document:{doc.id}:{doc.sha256}:{PIPELINE_VERSION}"
     previous = db.query(models.PipelineRun).filter_by(idempotency_key=idempotency_key).first()
     if previous and previous.status == "COMPLETED":
@@ -407,22 +428,33 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
         doc.document_type = classification["document_type"]
         doc.layout_code = classification["layout_code"]
         for word in words:
-            db.add(models.ExtractedField(document_id=doc.id, field_name="ocr_token",
-                raw_value=word["text"], normalized_value=None, confidence=word["confidence"],
-                page_number=word["page_number"], bbox=word["bbox"],
-                coordinate_space=word.get("coordinate_space"),
-                extraction_method=word.get("extraction_method"),
-                confidence_basis=("NATIVE_TEXT_LAYER_UNCALIBRATED" if word.get("extraction_method") == "PDF_TEXT_LAYER"
-                                   else "OCR_ENGINE_UNCALIBRATED" if word.get("extraction_method") == "TESSERACT_OCR" else "UNKNOWN"),
-                validation_status="NOT_ASSESSED", extraction_decision="ABSTAIN",
-                abstain_reason="RAW_OCR_TOKEN_REQUIRES_FIELD_MAPPING_AND_MAKER_REVIEW",
-                extraction_rule_version=PIPELINE_VERSION, review_status="NEEDS_REVIEW"))
+            token_payload = {
+                "field_name": "ocr_token", "raw_value": word["text"],
+                "page_number": word["page_number"], "bbox": word.get("bbox"),
+                "extraction_method": word.get("extraction_method"),
+            }
+            output_key = _ocr_output_key(doc.id, token_payload)
+            existing_token = db.query(models.ExtractedField).filter_by(output_key=output_key).first()
+            if existing_token is None:
+                db.add(models.ExtractedField(document_id=doc.id, field_name="ocr_token",
+                    raw_value=word["text"], normalized_value=None, confidence=word["confidence"],
+                    page_number=word["page_number"], bbox=word["bbox"],
+                    coordinate_space=word.get("coordinate_space"),
+                    extraction_method=word.get("extraction_method"),
+                    confidence_basis=("NATIVE_TEXT_LAYER_UNCALIBRATED" if word.get("extraction_method") == "PDF_TEXT_LAYER"
+                                       else "OCR_ENGINE_UNCALIBRATED" if word.get("extraction_method") == "TESSERACT_OCR" else "UNKNOWN"),
+                    validation_status="NOT_ASSESSED", extraction_decision="ABSTAIN",
+                    abstain_reason="RAW_OCR_TOKEN_REQUIRES_FIELD_MAPPING_AND_MAKER_REVIEW",
+                    extraction_rule_version=PIPELINE_VERSION, output_key=output_key, review_status="NEEDS_REVIEW"))
 
         extracted = extract_labeled_fields(words)
         persisted_fields = []
         for item in extracted:
-            field_row = models.ExtractedField(document_id=doc.id, **item)
-            db.add(field_row)
+            output_key = _ocr_output_key(doc.id, item)
+            field_row = db.query(models.ExtractedField).filter_by(output_key=output_key).first()
+            if field_row is None:
+                field_row = models.ExtractedField(document_id=doc.id, output_key=output_key, **item)
+                db.add(field_row)
             persisted_fields.append(field_row)
         db.flush()
         payroll_candidate = create_payroll_evidence_candidate(db, doc, persisted_fields)
@@ -475,8 +507,11 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
                 f"Có {len(abstained_fields)} trường không đủ điều kiện gợi ý tự động; cần Maker review.",
                 {"document_id": str(doc.id), "field_names": [x["field_name"] for x in abstained_fields],
                  "reasons": sorted({r for x in abstained_fields for r in (x.get("abstain_reason") or "").split(",") if r})})
-        db.add(models.ProcessingResult(case_id=case.id, document_id=doc.id,
-            pipeline_version=PIPELINE_VERSION, result_status="COMPLETED", summary=summary))
+        existing_result = (db.query(models.ProcessingResult)
+                           .filter_by(document_id=doc.id, pipeline_version=PIPELINE_VERSION).first())
+        if existing_result is None:
+            db.add(models.ProcessingResult(case_id=case.id, document_id=doc.id,
+                pipeline_version=PIPELINE_VERSION, result_status="COMPLETED", summary=summary))
         run.status = "COMPLETED"
         run.metrics = summary
         run.completed_at = datetime.now(timezone.utc)
@@ -620,8 +655,11 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
         "automation_decision": "SUGGEST_ONLY", "maker_review_required": True,
         "schema_approval": "PENDING_BANK_SIGNOFF",
         "note": "Classification is advisory; income eligibility remains false pending authorized review."}
-    db.add(models.ProcessingResult(case_id=case.id, document_id=doc.id,
-        pipeline_version=PIPELINE_VERSION, result_status="COMPLETED", summary=summary))
+    existing_result = (db.query(models.ProcessingResult)
+                       .filter_by(document_id=doc.id, pipeline_version=PIPELINE_VERSION).first())
+    if existing_result is None:
+        db.add(models.ProcessingResult(case_id=case.id, document_id=doc.id,
+            pipeline_version=PIPELINE_VERSION, result_status="COMPLETED", summary=summary))
     from app.ledger import rebuild_observed_income_ledger, generate_payroll_match_candidates
     ledger_months = rebuild_observed_income_ledger(db, case.id)
     match_candidates = generate_payroll_match_candidates(db, case.id)

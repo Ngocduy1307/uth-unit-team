@@ -24,7 +24,8 @@ docker compose up --build -d
 
 Services:
 - API + Swagger: http://localhost:8001/docs
-- Health: http://localhost:8001/health
+- Liveness: http://localhost:8001/health (checks that the API process responds; it does not require PostgreSQL).
+- Readiness: http://localhost:8001/ready (checks PostgreSQL, the latest successful Flyway migration, configured production prerequisites and ClamAV when configured).
 - PostgreSQL: localhost:5432, database `income_assistant`, schema `data_ai`
 
 The published API/database/pgAdmin ports bind to 127.0.0.1 by default. The API container runs as UID 10001 with a read-only root filesystem. Compose intentionally has no fallback database/admin passwords or internal service token.
@@ -161,9 +162,13 @@ For ERD review, prefer the five domain-specific diagrams listed in `docs/ERD_V9_
 
 ## V9.2.3 API reliability update
 
-See `docs/V9_2_3_API_RELIABILITY_FOUNDATION.md`, `docs/V9_2_3_TRANSACTION_AUDIT.md` and `docs/V9_2_3_RELEASE_NOTES.md`. V9.2.3 adds optional durable idempotency for mutation APIs, Signed Assertion V2 binding, Backend retry/circuit-breaker examples and transaction-boundary fixes. Apply Flyway V11 after V10. This source-level release is not a production sign-off: PostgreSQL concurrency/load, migration rehearsal, backup/restore and Spring Boot target integration remain acceptance gates.
+See `docs/V9_2_3_API_RELIABILITY_FOUNDATION.md`, `docs/V9_2_3_TRANSACTION_AUDIT.md` and `docs/V9_2_3_RELEASE_NOTES.md`. V9.2.3 adds optional durable idempotency for mutation APIs, Signed Assertion V2 binding, Backend retry/circuit-breaker examples and transaction-boundary fixes. Apply Flyway V11 after V10. This source-level release is not a production sign-off: PostgreSQL concurrency/load, migration rehearsal, backup/restore and Spring Boot target integration remain acceptance gates. The Step 5 reliability update reserves idempotency keys with a database-native `INSERT .. ON CONFLICT DO NOTHING` on PostgreSQL (and SQLite for tests), so concurrent first requests have exactly one owner. Expired keys are recycled only for the matching actor/bank scope and key; mismatched payloads remain HTTP 409. No new migration is required because V11 already provides the scoped unique constraint. Rehearse concurrency against the target PostgreSQL instance before production.
 
 The V9.5.2 historical mapping is preserved at `docs/WORKFLOW_API_TRACEABILITY_V9_5_2.md`. The current user-supplied Workflow(4) diagram is preserved at `docs/Workflow.drawio`; see `docs/WORKFLOW_API_TRACEABILITY.md` and `docs/V10_0_WORKFLOW_TRACEABILITY.md` for the current DATA-AI-owned support and external owner boundaries. In particular, DATA-AI does not currently implement the full Camunda workflow or DSR/credit decisions.
+
+## Step 6: document-processing concurrency guard
+
+`process_document` now locks the matching `documents` row with PostgreSQL `SELECT ... FOR UPDATE` before reading or creating its `PipelineRun`. Concurrent workers for the same document therefore serialize at the database row: after waiting, the next worker re-reads the committed pipeline state and can return the completed result instead of running OCR a second time. The lock is scoped by both document ID and case ID. No schema change or Flyway migration is required. The regression tests compile the lock query with the PostgreSQL dialect; this is not a substitute for a live multi-connection PostgreSQL concurrency test.
 
 ## V9.3.1 OCR governance foundation
 
@@ -214,3 +219,24 @@ Apply `V18__data_ai_workflow_input_handoff.sql` after V17. V1–V17 are retained
 The OCR source implementation is preserved: native PDF text extraction and existing scanned-document OCR paths remain in place, with the existing provisional generic layout/field catalog, bounding-box provenance and abstention behavior. The six generic profiles are not yet bank-approved templates. Do not represent OCR quality targets as achieved without the independent bank-labeled validation set described in the project report.
 
 The V10.0 source tests and PostgreSQL-dialect DDL compilation do not substitute for a live Flyway V18 run. Before staging/production, execute V18 on a disposable PostgreSQL clone, test all append-only and same-case triggers/FKs, re-run OCR/scan integration, test duplicate callback/retry and concurrent version/bundle creation, and verify coordinated database + document-store backup/restore. Real Backend/SSO, Camunda BPMN/DMN, ClamAV, Business Engine, KMS and bank release gates remain external integrations unless separately deployed and tested.
+
+### PostgreSQL connection: host vs Docker
+
+The project uses the same PostgreSQL database and Flyway migrations in both run modes, but the database hostname differs:
+
+- Running Uvicorn directly on your computer: set `DATABASE_URL` to `localhost`.
+- Running the API through Docker Compose: set `DATABASE_URL_DOCKER` to hostname `postgres` (the Compose service name). Compose passes this value to the API container.
+
+Set both values in your local `.env` if you use both run modes. Keep the database name, user, and password consistent with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. URL-encode reserved characters in passwords inside either URL (for example, `@` as `%40`). Do not commit `.env`.
+
+Docker Compose starts PostgreSQL, waits for its health check, runs Flyway, and only then starts the API. If Flyway fails, the API service is not started.
+
+## Step 4 - Repository and transaction boundaries
+
+- Repository write helpers stage changes with `flush()` and do not call `commit()`.
+- The API/service operation that owns the complete unit of work is responsible for `commit()` or `rollback()`.
+- `create_case` now commits and refreshes the new case at the API route boundary. A failed insert is rolled back before returning an HTTP error.
+- Case document and transaction list ordering now has a stable secondary key so repeated reads do not depend on database row order when timestamps/source rows tie.
+- No database tables or Flyway migrations were changed in this step.
+
+Run the focused checks with `pytest -q tests/test_repository_transaction_boundaries.py`, or run the complete suite with `pytest -q`.

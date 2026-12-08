@@ -15,6 +15,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable
 from uuid import UUID, uuid4
 
+from sqlalchemy import delete, insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -293,64 +296,103 @@ class IdempotencyMiddleware:
             return status, headers, default_body
         return status, headers, b"".join(body_parts)
 
+    @staticmethod
+    def _reservation_for_existing_row(row: ApiIdempotencyRecord, request_hash: str,
+                                      now: datetime, timeout_seconds: int) -> dict:
+        if row.request_hash != request_hash:
+            return {"kind": "MISMATCH"}
+        if row.state == "COMPLETED":
+            return {"kind": "COMPLETED", "status": row.response_status,
+                    "headers": row.response_headers or [],
+                    "body": bytes(row.response_body) if row.response_body is not None else None,
+                    "replayable": bool(row.response_replayable)}
+        if row.state == "OUTCOME_UNKNOWN":
+            return {"kind": "UNKNOWN"}
+        created_at = row.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        if (now - created_at).total_seconds() > timeout_seconds:
+            row.state = "OUTCOME_UNKNOWN"
+            return {"kind": "UNKNOWN", "_commit": True}
+        return {"kind": "IN_PROGRESS"}
+
     def _reserve(self, scope_hash: str, key_hash: str, request_hash: str) -> dict:
+        """Atomically reserve a scoped key, including concurrent first requests.
+
+        PostgreSQL and SQLite use INSERT .. ON CONFLICT DO NOTHING. The unique
+        constraint remains the final arbiter, so two workers cannot both own the
+        same key. Expired records are recycled inside the same transaction.
+        """
         now = datetime.now(timezone.utc)
-        try:
-            with self.session_factory()() as db:
-                # Avoid a table-wide expiry DELETE on every mutation request.
-                # Expired rows for this key are recycled here; a separate
-                # bounded maintenance statement prunes unrelated expired keys.
-                row = db.query(ApiIdempotencyRecord).filter_by(scope_hash=scope_hash, idempotency_key_hash=key_hash).first()
-                if row is not None:
-                    expiry = row.expires_at
-                    if expiry.tzinfo is None:
-                        expiry = expiry.replace(tzinfo=timezone.utc)
-                    if expiry <= now:
-                        db.delete(row)
-                        db.commit()
-                        row = None
-                    else:
-                        if row.request_hash != request_hash:
-                            db.commit()
-                            return {"kind": "MISMATCH"}
-                        if row.state == "COMPLETED":
-                            data = {"kind": "COMPLETED", "status": row.response_status,
-                                    "headers": row.response_headers or [], "body": bytes(row.response_body) if row.response_body is not None else None,
-                                    "replayable": bool(row.response_replayable)}
-                            db.commit()
-                            return data
-                        age = (now - row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else now - row.created_at)
-                        if row.state == "OUTCOME_UNKNOWN" or age.total_seconds() > self.in_progress_timeout_seconds:
-                            row.state = "OUTCOME_UNKNOWN"
-                            db.commit()
-                            return {"kind": "UNKNOWN"}
-                        db.commit()
-                        return {"kind": "IN_PROGRESS"}
-                if row is None:
-                    db.add(ApiIdempotencyRecord(
-                        scope_hash=scope_hash, idempotency_key_hash=key_hash,
-                        request_hash=request_hash, state="IN_PROGRESS",
-                        expires_at=now + timedelta(hours=self.ttl_hours),
-                        response_replayable=True,
-                    ))
+        with self.session_factory()() as db:
+            # Only prune this exact expired key. Do not issue an unbounded table
+            # cleanup on every API mutation.
+            db.execute(
+                delete(ApiIdempotencyRecord).where(
+                    ApiIdempotencyRecord.scope_hash == scope_hash,
+                    ApiIdempotencyRecord.idempotency_key_hash == key_hash,
+                    ApiIdempotencyRecord.expires_at <= now,
+                )
+            )
+            values = {
+                "id": uuid4(),
+                "scope_hash": scope_hash,
+                "idempotency_key_hash": key_hash,
+                "request_hash": request_hash,
+                "state": "IN_PROGRESS",
+                "created_at": now,
+                "expires_at": now + timedelta(hours=self.ttl_hours),
+                "response_replayable": True,
+            }
+            dialect = db.get_bind().dialect.name
+            if dialect == "postgresql":
+                statement = pg_insert(ApiIdempotencyRecord).values(**values).on_conflict_do_nothing(
+                    index_elements=["scope_hash", "idempotency_key_hash"]
+                )
+            elif dialect == "sqlite":
+                statement = sqlite_insert(ApiIdempotencyRecord).values(**values).on_conflict_do_nothing(
+                    index_elements=["scope_hash", "idempotency_key_hash"]
+                )
+            else:
+                # The application is PostgreSQL-first. Retain a portable fallback
+                # for other SQLAlchemy test/development dialects.
+                statement = insert(ApiIdempotencyRecord).values(**values)
+
+            try:
+                result = db.execute(statement)
+                if result.rowcount == 1:
                     db.commit()
                     return {"kind": "OWNER"}
-        except IntegrityError:
-            # A concurrent request won the unique-key insert. Read its state in
-            # a fresh transaction instead of attempting the operation twice.
-            with self.session_factory()() as db:
-                row = db.query(ApiIdempotencyRecord).filter_by(scope_hash=scope_hash, idempotency_key_hash=key_hash).first()
+                row = db.query(ApiIdempotencyRecord).filter_by(
+                    scope_hash=scope_hash, idempotency_key_hash=key_hash
+                ).with_for_update().first()
                 if row is None:
-                    raise
-                if row.request_hash != request_hash:
-                    return {"kind": "MISMATCH"}
-                if row.state == "COMPLETED":
-                    return {"kind": "COMPLETED", "status": row.response_status,
-                            "headers": row.response_headers or [], "body": bytes(row.response_body) if row.response_body is not None else None,
-                            "replayable": bool(row.response_replayable)}
-                if row.state == "OUTCOME_UNKNOWN":
-                    return {"kind": "UNKNOWN"}
-                return {"kind": "IN_PROGRESS"}
+                    # A concurrent expiry cleanup may have removed the row
+                    # between conflict detection and lookup. Let the caller
+                    # return a safe 503 rather than executing without a claim.
+                    raise RuntimeError("Idempotency conflict row disappeared")
+                reservation = self._reservation_for_existing_row(
+                    row, request_hash, now, self.in_progress_timeout_seconds
+                )
+                db.commit()
+                reservation.pop("_commit", None)
+                return reservation
+            except IntegrityError:
+                db.rollback()
+                # This fallback is only expected on dialects without native
+                # ON CONFLICT support. Read the winning reservation afresh.
+                with self.session_factory()() as read_db:
+                    row = read_db.query(ApiIdempotencyRecord).filter_by(
+                        scope_hash=scope_hash, idempotency_key_hash=key_hash
+                    ).with_for_update().first()
+                    if row is None:
+                        raise
+                    reservation = self._reservation_for_existing_row(
+                        row, request_hash, now, self.in_progress_timeout_seconds
+                    )
+                    read_db.commit()
+                    reservation.pop("_commit", None)
+                    return reservation
 
     def _complete(self, scope_hash: str, key_hash: str, request_hash: str, status: int, headers: list[list[str]], body: bytes | None, *, replayable: bool) -> None:
         with self.session_factory()() as db:
