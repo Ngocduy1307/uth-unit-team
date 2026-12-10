@@ -8,7 +8,7 @@ if (sidebar) {
     ["create-case.html", "Create Cases", "square-plus", "createCaseBtn"],
     ["document-upload.html", "Document Upload", "upload"],
     ["document-review.html", "Document Review", "clipboard-check"],
-    ["income-analysis.html", "Income", "chart-no-axes-combined"],
+    ["income-analysis.html", "Income Analysis", "chart-no-axes-combined"],
     ["expenses-liabilities.html", "Expenses & Liabilities", "wallet"],
     ["affordability-analysis.html", "Affordability Analysis", "calculator"],
     ["review-submit.html", "Review & Submit", "file-check"],

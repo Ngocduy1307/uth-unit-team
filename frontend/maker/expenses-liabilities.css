@@ -1,0 +1,250 @@
+*{box-sizing:border-box}[hidden]
+
+{display:none!important}
+body{
+    margin:0;
+    min-height:100vh;
+    font:15px/1.45 "Segoe UI",Arial,sans-serif;
+    color:#172033;
+    background:#e8edff
+}
+
+main{
+    min-height:100vh;
+    background:linear-gradient(135deg,#eff2ffb8,#e4eafa99),
+    url('../assets/finance-background.webp') center/cover no-repeat
+}
+.topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:10px 20px;
+    border-bottom:1px solid #c7d2ef
+}
+
+h1,h2,p{margin-top:0}
+
+h1{margin-bottom:0;
+    font-size:23px
+}
+
+h2{font-size:19px;
+    margin-bottom:12px
+}
+
+small{display:block;
+    color:#566176
+}
+
+.upload-account{
+    display:flex;
+    align-items:center;
+    gap:clamp(6px,1.1vw,14px);
+    line-height:1.2
+}
+
+.upload-account-avatar{
+    display:grid;
+    place-items:center;
+    width:38px;
+    height:38px;
+    flex:none;
+    border-radius:50%;
+    color:white;
+    background:#2596f5
+}
+
+.upload-account svg{
+    width:20px;
+    height:20px;
+    flex:none
+}
+
+.content{padding:16px 20px 24px;
+    display:grid;
+    gap:14px
+}
+
+.panel,.stat{
+    border-radius:8px;
+    padding:14px;
+    background:white;
+    box-shadow:0 2px 4px #17203322
+}
+
+.case-picker{
+    display:flex;
+    align-items:center;
+    gap:14px
+}
+
+.case-picker select{flex:1;
+    min-width:0
+}
+
+.stats{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px
+}
+
+.stat{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    font-size:13px
+}
+
+.stat strong{
+    display:block;
+    font-size:17px;
+    overflow-wrap:anywhere
+}
+
+.stat svg{width:24px;
+    flex:none
+}
+
+.blue{background:#d8f2fc}
+
+.blue svg{color:#159bdb}
+
+.purple{background:#f1e5fa}
+
+.purple svg{color:#9957df}
+
+.green{background:#dcfbd5}
+
+.green svg{color:#478c4c}
+
+.columns{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px
+}
+
+.table-wrap{overflow-x:auto}
+table{
+    width:100%;
+    border-collapse:collapse;
+    text-align:left;
+    font-size:14px
+}
+
+th{
+    background:#f3e8fa;
+    white-space:nowrap
+}
+th,td{padding:9px 6px;
+    border-bottom:1px solid #dce1ea
+}
+
+input,select,button{
+    font:inherit;
+    color:inherit;
+    border:1px solid #9ba5b9;
+    border-radius:6px;
+    background:white;
+    padding:7px 10px
+}
+
+td input{
+    width:100%;
+    min-width:100px;
+    padding:5px 7px
+}
+
+button{cursor:pointer}
+
+button:hover{border-color:#6447c7}
+
+:focus-visible{outline:2px solid #345cff;
+    outline-offset:2px
+}
+
+.badge{
+    border:0;
+    border-radius:20px;
+    padding:4px 9px;
+    font-size:12px;
+    white-space:nowrap
+}
+
+.verified{background:#dcf8d3;
+    color:#23703b
+}
+
+.needs-review{background:#ffebc9;
+    color:#97621e
+}
+
+.total{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+    background:#f0e4fc;
+    padding:10px;
+    margin-top:12px;
+    border-radius:6px;
+    font-size:14px
+}
+
+.warning{
+    background:#ffebcf;
+    color:#97621e;
+    padding:9px 12px;
+    border-radius:6px;
+    margin:0
+}
+
+#warning:empty,#notice:empty{display:none}
+
+#notice{margin:0;
+    color:#17664b
+}
+
+footer{display:flex;
+    justify-content:flex-end;
+    gap:10px
+}
+
+.primary{
+    color:white;
+    background:linear-gradient(100deg,#4164c6,#8527cb);
+    border-color:transparent;
+    display:inline-flex;
+    align-items:center;
+    gap:7px
+}
+
+.primary svg{width:17px;
+    height:17px
+}
+
+dialog{
+    border:0;
+    border-radius:12px;
+    padding:24px;
+    width:min(440px,92vw);
+    color:#172033;
+    box-shadow:0 12px 50px #17203344
+}
+
+dialog::backdrop{background:#17203366}
+
+dialog select{width:100%;
+    margin:8px 0 16px
+}
+
+@media(max-width:1000px){
+    .columns{grid-template-columns:1fr}
+}
+
+@media(max-width:600px){
+    .stats{grid-template-columns:1fr}
+    .topbar,.content{padding-inline:12px}
+    h1{font-size:18px}
+    .upload-account-avatar{width:38px;height:38px}
+}
