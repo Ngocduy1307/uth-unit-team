@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,6 +31,7 @@ public class StatementController {
     private final StatementService statementService;
 
     @GetMapping("/dossiers/{dossierId}/statement-accounts")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy danh sách tài khoản sao kê của hồ sơ")
     public ResponseEntity<ApiResponse<List<StatementAccountResponse>>> getAccounts(
             @PathVariable String dossierId) {
@@ -38,6 +40,7 @@ public class StatementController {
     }
 
     @PatchMapping("/statement-accounts/{accountId}/verify")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Maker xác minh tài khoản sao kê khớp CCCD (INC 02)")
     public ResponseEntity<ApiResponse<StatementAccountResponse>> verifyAccount(
             @PathVariable String accountId,
@@ -47,6 +50,7 @@ public class StatementController {
     }
 
     @GetMapping("/dossiers/{dossierId}/transactions")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy sổ cái giao dịch 6 tháng của hồ sơ")
     public ResponseEntity<ApiResponse<List<TransactionRecordResponse>>> getTransactions(
             @PathVariable String dossierId,
@@ -58,6 +62,7 @@ public class StatementController {
     }
 
     @PatchMapping("/transactions/{transactionId}/adjust")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Maker điều chỉnh / loại trừ giao dịch (INC 06)")
     public ResponseEntity<ApiResponse<TransactionRecordResponse>> adjustTransaction(
             @PathVariable String transactionId,

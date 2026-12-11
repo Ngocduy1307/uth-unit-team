@@ -62,6 +62,10 @@ app:
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
     connect-timeout-ms: 5000 # 5s to establish TCP connection
     read-timeout-ms: 30000 # 30s
+  security:
+    jwt:
+      secret: ${JWT_SECRET:unit-affordability-assistant-super-secret-jwt-key-2026-minimum-32-bytes}
+      expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 springdoc:
   api-docs:

@@ -70,7 +70,7 @@ form.addEventListener("submit", async (event) => {
         Accept: "application/json",
       },
 
-      credentials: "same-origin",
+      credentials: "include",
       redirect: "error",
       signal: AbortSignal.timeout(15000),
 
