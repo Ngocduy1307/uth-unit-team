@@ -67,6 +67,17 @@ app:
       secret: ${JWT_SECRET:unit-affordability-assistant-super-secret-jwt-key-2026-minimum-32-bytes}
       expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
+services:
+  data-ai:
+    base-url: ${DATA_AI_URL:http://localhost:8001}
+    internal-token: ${DATA_AI_INTERNAL_TOKEN:local-dev-internal-token-hkdn-2026-secret}
+    assertion-key-id: ${DATA_AI_ASSERTION_KEY_ID:backend-2026-01}
+    assertion-secret: ${DATA_AI_ASSERTION_SECRET:local-dev-assertion-signing-key-hkdn-2026-32bytes}
+    assertion-issuer: ${DATA_AI_ASSERTION_ISSUER:spring-boot-backend}
+    assertion-audience: ${DATA_AI_ASSERTION_AUDIENCE:data-ai}
+    connect-timeout-seconds: 3
+    read-timeout-seconds: 30
+
 springdoc:
   api-docs:
     path: /v3/api-docs

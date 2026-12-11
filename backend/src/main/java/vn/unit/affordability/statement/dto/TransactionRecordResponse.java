@@ -29,9 +29,17 @@ public class TransactionRecordResponse {
     private String direction;
     private BigDecimal runningBalance;
     private String description;
+    private String normalizedDescription;
     private String classification;
+    private String normalizedCategory;
     private BigDecimal confidenceScore;
     private Boolean isRecurringSalary;
+    private Boolean isDuplicate;
+    private String duplicateGroupId;
+    private Boolean isAnomaly;
+    private String anomalyReason;
+    private String externalTransactionId;
+    private OffsetDateTime normalizedAt;
     private Integer sourcePage;
     private Integer sourceRow;
     private Boolean isAccepted;

@@ -93,6 +93,32 @@ public class TransactionRecord {
     @Column(name = "adjustment_reason", columnDefinition = "TEXT")
     private String adjustmentReason;
 
+    @Column(name = "normalized_description", columnDefinition = "TEXT")
+    private String normalizedDescription;
+
+    @Column(name = "normalized_category", length = 32)
+    private String normalizedCategory;
+
+    @Column(name = "is_duplicate", nullable = false)
+    @Builder.Default
+    private Boolean isDuplicate = false;
+
+    @Column(name = "duplicate_group_id", length = 64)
+    private String duplicateGroupId;
+
+    @Column(name = "is_anomaly", nullable = false)
+    @Builder.Default
+    private Boolean isAnomaly = false;
+
+    @Column(name = "anomaly_reason", length = 255)
+    private String anomalyReason;
+
+    @Column(name = "external_transaction_id", length = 64)
+    private String externalTransactionId;
+
+    @Column(name = "normalized_at")
+    private OffsetDateTime normalizedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

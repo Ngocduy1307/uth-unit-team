@@ -85,6 +85,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/evidences").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/evidences/*/ocr-results").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/statement-accounts/*/verify").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/statements/normalize").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/transactions/*").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/transactions/*/adjust").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/obligations", "/api/v1/financial/evaluate").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("MAKER", "CHECKER", "ADMIN")
@@ -105,7 +107,15 @@ public class SecurityConfig {
                 "http://127.0.0.1:5500"
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"));
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "X-Requested-With",
+                "X-Actor-Id",
+                "X-Actor-Roles",
+                "X-Bank-Id"
+        ));
         config.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);

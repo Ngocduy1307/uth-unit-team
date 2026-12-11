@@ -13,5 +13,9 @@ public interface TransactionRecordRepository extends JpaRepository<TransactionRe
 
     List<TransactionRecord> findByDossierId(String dossierId);
 
+    List<TransactionRecord> findByDossierIdOrderByTransactionDateAsc(String dossierId);
+
     List<TransactionRecord> findByDossierIdAndClassification(String dossierId, String classification);
+
+    List<TransactionRecord> findByDossierIdAndNormalizedCategory(String dossierId, String normalizedCategory);
 }
