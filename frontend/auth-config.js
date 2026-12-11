@@ -1,8 +1,8 @@
 
 export const authConfig = {
   demoMode: false,
-  loginEndpoint: "/api/auth/login",
-  sessionEndpoint: "/api/auth/session",
+  loginEndpoint: "http://localhost:8080/api/auth/login",
+  sessionEndpoint: "http://localhost:8080/api/auth/session",
 };
 
 // Chuẩn hóa role từ Backend
@@ -27,7 +27,7 @@ export async function getSessionRole() {
     headers: {
       Accept: "application/json",
     },
-    credentials: "same-origin",
+    credentials: "include",
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(15000),
