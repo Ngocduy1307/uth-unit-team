@@ -1,0 +1,266 @@
+*{box-sizing:border-box}[hidden]
+
+{display:none!important}
+
+body{
+    margin:0;
+    min-height:100vh;
+    font:15px/1.45 "Segoe UI",Arial,sans-serif;
+    color:#172033;
+    background:#e8edff
+}
+
+main{
+    min-height:100vh;
+    background:linear-gradient(135deg,#eff2ffec,#e4eafaef),
+    url('../assets/finance-background.webp') center/cover no-repeat
+}
+
+.topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:10px 20px;
+    border-bottom:1px solid #c7d2ef
+}
+
+h1,h2,p{margin-top:0}
+
+h1{
+    margin-bottom:0;
+    font-size:23px
+}
+
+h2{
+    font-size:17px;
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:5px
+}
+
+h2 svg{
+    color:#159bdb;
+    width:19px;
+    height:19px
+}
+
+small{display:block;
+    color:#566176
+}
+
+.upload-account{
+    display:flex;
+    align-items:center;
+    gap:clamp(6px,1.1vw,14px);
+    line-height:1.2
+}
+
+.upload-account-avatar{
+    display:grid;
+    place-items:center;
+    width:38px;
+    height:38px;
+    flex:none;
+    border-radius:50%;
+    color:white;
+    background:#2596f5
+}
+
+.upload-account svg{
+    width:20px;
+    height:20px;
+    flex:none
+}
+
+.content{
+    padding:16px 20px 24px;
+    display:grid;
+    gap:14px
+}
+
+.panel,.metric{
+    background:#fff;
+    border-radius:8px;
+    padding:14px;
+    box-shadow:0 2px 4px #17203322
+}
+
+.case-picker{
+    display:flex;
+    align-items:center;
+    gap:14px
+}
+
+.case-picker select{flex:1;
+    min-width:0
+}
+
+.metrics{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px
+}
+
+.metric{
+    display:flex;
+    align-items:center;
+    gap:16px
+}
+
+.metric>svg{
+    color:#159bdb;
+    width:25px;
+    flex:none
+}
+
+.metric>div{border-left:1px solid #a9bbd0;
+    padding-left:16px
+}
+
+.metric b{display:block;
+    font-size:20px
+}
+
+.blue{background:#d8f2fc}
+
+.purple{background:#f1e5fa}
+
+button,select,input,textarea{
+    font:inherit;
+    color:inherit;
+    border:1px solid #9ba5b9;
+    border-radius:6px;
+    background:white;
+    padding:7px 10px
+}
+
+button{cursor:pointer}
+
+button:hover{border-color:#6447c7}
+
+:focus-visible{outline:2px solid #345cff;
+    outline-offset:3px
+}
+
+.section-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px
+}
+
+.text-button,.evidence{
+    color:#6844ca;
+    border:0;
+    background:none;
+    padding:4px;
+    text-align:left
+}
+
+.text-button:hover,.evidence:hover{text-decoration:underline}
+
+.table-wrap{overflow-x:auto}
+
+table{
+    border-collapse:collapse;
+    width:100%;
+    text-align:left
+}
+
+th,td{padding:8px;
+    border-bottom:1px solid #dce1ea
+}
+
+th{background:#c5e0fb;
+    white-space:nowrap
+}
+
+th:first-child{border-radius:6px 0 0 6px}
+
+th:last-child{border-radius:0 6px 6px 0}
+
+td:last-child,th:last-child{text-align:center}
+
+.badge{
+    border:0;
+    border-radius:20px;
+    padding:3px 10px;
+    font-size:13px;
+    white-space:nowrap
+}
+
+.verified{background:#dcf8d3;
+    color:#23703b
+}
+
+.needs-review{background:#ffebc9;
+    color:#97621e
+}
+
+.excluded{background:#e5e7eb;
+    color:#525866
+}
+
+.warning{
+    background:#ffebcf;
+    color:#9a611c;
+    border-radius:4px;
+    padding:7px 10px;
+    margin:8px 0 0
+}
+
+.warning:empty{display:none}
+
+.chart svg{
+    width:100%;
+    height:auto;
+    display:block;
+    max-height:290px
+}
+
+.chart{min-width:0}
+
+dialog{
+    border:0;
+    border-radius:12px;
+    padding:24px;
+    width:min(480px,92vw);
+    color:#172033;
+    box-shadow:0 12px 60px #17203344
+}
+
+dialog::backdrop{background:#17203366}
+
+dialog label{
+    display:grid;
+    gap:4px;
+    margin:10px 0
+}
+
+dialog input,dialog select,dialog textarea{width:100%}
+.actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:18px;
+    flex-wrap:wrap
+}
+
+.primary{
+    background:linear-gradient(100deg,#4164c6,#8527cb);
+    color:white;
+    border:0;
+    border-radius:6px;
+    padding:8px 12px;
+    text-decoration:none
+} 
+
+@media(max-width:540px){
+    .metrics{grid-template-columns:1fr}
+    .content,
+    .topbar{padding-inline:12px}
+    h1{font-size:19px}
+    .upload-account{gap:6px}
+}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Document Review | FinSight AI</title>
+        <link rel="stylesheet" href="maker-sidebar.css">
+        <link rel="stylesheet" href="document-review.css">
+        <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+        <script defer src="maker-sidebar.js"></script>
+        <script defer src="document-review.js"></script>
+    </head>
+    <body>
+        <div class="app-layout">
+            <aside id="maker-sidebar"></aside>
+            <main>
+                <header class="topbar">
+                    <h1>Document Review</h1>
+                    <div class="profile">
+                        <i data-lucide="bell"></i>
+                        <i class="avatar" data-lucide="user-round"></i>
+                        <div>
+                            <strong>Maker01</strong>
+                            <small>Maker</small>
+                        </div>
+                    </div>
+                </header>
+                <div class="content">
+                    <section class="card case-picker">
+                        <label for="caseSelect">Case</label>
+                        <select id="caseSelect"></select>
+                    </section>
+                    <section class="card">
+                        <div class="tabs" aria-label="Document type">
+                            <button data-type="salary" aria-pressed="true">Salary Slip</button>
+                            <button data-type="bank" aria-pressed="false">Bank Statement</button>
+                             <div class="ocr-status">
+                                <span>OCR Status:</span>
+                                <span id="ocrStatus" class="ocr-badge" role="status">
+                                Pending
+                                </span>
+                            </div>
+                        </div>
+                        <div class="review-grid">
+                            <section>
+                                <h2>Original Document</h2>
+                                <div class="viewer">
+                                    <div id="filename"></div>
+                                    <article id="original" class="paper"></article>
+                                    <div class="page-number">1/1</div>
+                                </div>
+                            </section>
+                            <section class="extracted">
+                                <h2>AI-Extracted Information</h2>
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Field</th>
+                                                <th>Extracted Value</th>
+                                                <th>Confidence</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="fields"></tbody>
+                                    </table>
+                                </div>
+                                <p id="warning" class="warning"></p>
+                                <p id="reviewState" role="status"></p>
+                            </section>
+                        </div>
+                        <footer>
+                            <button class="secondary" id="flag">Flag for Review</button>
+                            <button class="primary" id="verify">Verify Information</button>
+                        </footer>
+                    </section>
+                </div>
+            </main>
+        </div>
+        <dialog id="flagDialog">
+            <form id="flagForm">
+                <h2>Flag for Review</h2>
+                <p>Explain why this document needs further review.</p>
+                <label for="reason">Reason</label>
+                <textarea id="reason" required rows="4" placeholder="Enter review reason..."></textarea>
+                <footer>
+                    <button type="button" class="secondary" id="cancel">Cancel</button>
+                    <button class="primary" type="submit">Confirm Flag</button>
+                </footer>
+            </form>
+        </dialog>
+    </body>
+    </html>

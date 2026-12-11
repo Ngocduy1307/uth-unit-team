@@ -8,6 +8,8 @@
 
     <link rel="stylesheet" href="./create-case.css">
     <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <script defer src="./maker-sidebar.js"></script>
 </head>
 
 <body>
@@ -15,63 +17,7 @@
 <div class="app">
 
     <!-- SIDEBAR -->
-    <aside class="sidebar">
-
-        <div class="logo">
-            <img src="../assets/logo.svg" alt="Logo">
-            <span>FinSight AI</span>
-        </div>
-
-        <nav class="menu">
-
-            <a href="dashboard.html">
-                <i data-lucide="house"></i>
-                Dashboard
-            </a>
-
-            <a href="customer-cases.html">
-                <i data-lucide="folder"></i>
-                Customer Cases
-            </a>
-
-            <a href="create-case.html" class="active">
-                <i data-lucide="square-plus"></i>
-                Create Cases
-            </a>
-
-            <a href="document-upload.html">
-                <i data-lucide="upload"></i>
-                Document Upload
-            </a>
-
-            <a href="document-review.html">
-                <i data-lucide="file-check"></i>
-                Document Review
-            </a>
-
-            <a href="income-analysis.html">
-                <i data-lucide="chart-no-axes-combined"></i>
-                Income
-            </a>
-
-            <a href="expenses-liabilities.html">
-                <i data-lucide="wallet"></i>
-                Expenses & Liabilities
-            </a>
-
-            <a href="affordability-analysis.html">
-                <i data-lucide="calculator"></i>
-                Affordability Analysis
-            </a>
-
-            <a href="review-submit.html">
-                <i data-lucide="file-check-2"></i>
-                Review & Submit
-            </a>
-
-        </nav>
-
-    </aside>
+    <aside id="maker-sidebar" class="sidebar"></aside>
 
     <!-- MAIN CONTENT -->
     <main class="main">
@@ -249,7 +195,7 @@
 
 </div>
 
-<script src="create-case.js"></script>
+<script defer src="create-case.js"></script>
 
 </body>
 </html>

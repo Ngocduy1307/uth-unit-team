@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <title>Customer Cases | FinSight AI</title>
+
+        <link rel="stylesheet" href="maker-sidebar.css">
+        <link rel="stylesheet" href="customer-cases.css">
+
+        <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+        <script defer src="maker-sidebar.js"></script>
+        <script defer src="customer-cases.js"></script>
+        
+    </head>
+    <body>
+        <div class="app-layout">
+            <aside id="maker-sidebar"></aside>
+
+            <main>
+                <header class="topbar">
+                    <h1>Customer Cases</h1>
+                    <div class="profile">
+                        <i data-lucide="bell"></i>
+                        <i class="avatar" data-lucide="user-round"></i>
+                        <div>
+                            <strong>Maker01</strong>
+                            <small>Maker</small>
+                        </div>
+                    </div>
+                </header>
+                <section class="case-card">
+                    <div class="card-heading">
+                        <h2>Case List</h2>
+                        <a class="primary" href="create-case.html">
+                            <i data-lucide="plus"></i>Create Case
+                        </a>
+                    </div>
+                    <div class="filters">
+                        <label class="search">
+                            <i data-lucide="search"></i>
+                            <input id="search" aria-label="Search cases" placeholder="Search Case ID or Customer..."></label>
+                            <select id="status" aria-label="Filter by status">
+                                <option>All Statuses</option>
+                                <option>Needs Supplement</option>
+                                <option>Complete</option>
+                                <option>In Progress</option>
+                                <option>Pending</option>
+                            </select>
+                        </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Case ID</th>
+                                    <th>Customer</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="caseRows"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+        </div>
+        <dialog id="caseDialog">
+            <div class="dialog-heading">
+                <h2 id="dialogTitle"></h2>
+                <button id="closeIcon" class="close-icon" aria-label="Close">×</button>
+            </div>
+            <p id="dialogSubtitle"></p>
+            <div id="dialogBody"></div>
+            <footer>
+                <button id="closeDialog" class="secondary">Close</button>
+                <a id="uploadLink" class="primary" hidden>Upload Documents</a>
+            </footer>
+        </dialog>
+    </body>
+</html>

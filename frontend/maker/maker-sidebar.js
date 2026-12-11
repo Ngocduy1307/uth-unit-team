@@ -1,0 +1,45 @@
+const sidebar = document.querySelector("#maker-sidebar");
+
+if (sidebar) {
+  const page = location.pathname.split("/").pop();
+  const links = [
+    ["dashboard.html", "Dashboard", "house"],
+    ["customer-cases.html", "Customer Cases", "folder"],
+    ["create-case.html", "Create Cases", "square-plus", "createCaseBtn"],
+    ["document-upload.html", "Document Upload", "upload"],
+    ["document-review.html", "Document Review", "clipboard-check"],
+    ["income-analysis.html", "Income Analysis", "chart-no-axes-combined"],
+    ["expenses-liabilities.html", "Expenses & Liabilities", "wallet"],
+    ["affordability-analysis.html", "Affordability Analysis", "calculator"],
+    ["review-submit.html", "Review & Submit", "file-check"],
+  ];
+
+  const brand = document.createElement("div");
+  brand.className = "maker-brand";
+
+  const logo = document.createElement("img");
+  logo.src = "../assets/logo.svg";
+  logo.alt = "";
+  logo.addEventListener("error", () => logo.remove(), { once: true });
+  brand.append(logo, "FinSight AI");
+
+  const nav = document.createElement("nav");
+  nav.setAttribute("aria-label", "Maker navigation");
+
+  for (const [href, label, iconName, id] of links) {
+    const link = document.createElement("a");
+    link.href = "./" + href;
+    if (id) link.id = id;
+    if (page === href) link.setAttribute("aria-current", "page");
+
+    const icon = document.createElement("i");
+    icon.dataset.lucide = iconName;
+    icon.setAttribute("aria-hidden", "true");
+
+    link.append(icon, label);
+    nav.append(link);
+  }
+
+  sidebar.replaceChildren(brand, nav);
+  window.lucide?.createIcons();
+}

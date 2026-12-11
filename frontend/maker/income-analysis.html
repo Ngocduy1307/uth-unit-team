@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Income Analysis | FinSight AI</title>
+        <link rel="stylesheet" href="./maker-sidebar.css">
+        <link rel="stylesheet" href="./income-analysis.css">
+        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+        <script defer src="./maker-sidebar.js"></script>
+        <script defer src="./income-analysis.js"></script>
+    </head>
+    <body>
+        <aside id="maker-sidebar" class="sidebar"></aside>
+        <main>
+            <header class="topbar">
+                <h1>Income Analysis</h1>
+                <div class="upload-account">
+                    <i data-lucide="bell" aria-hidden="true"></i>
+                    <span class="upload-account-avatar" aria-hidden="true">
+                        <i data-lucide="user-round"></i>
+                    </span>
+                    <div>
+                        <strong>MAK001</strong>
+                        <small>Maker</small>
+                    </div>
+                    <i data-lucide="chevron-down" aria-hidden="true"></i>
+                </div>
+            </header>
+            <div class="content">
+                <section class="panel case-picker">
+                    <label for="caseSelect">Case</label>
+                    <select id="caseSelect"></select>
+                </section>
+                <div class="metrics">
+                    <section class="metric blue">
+                        <i data-lucide="wallet"></i>
+                        <div>
+                            <strong>Eligible Monthly Income</strong>
+                            <b id="eligible"></b>
+                            <small>Verified sources only</small>
+                        </div>
+                    </section>
+                    <section class="metric purple">
+                        <i data-lucide="calendar"></i>
+                        <div>
+                            <strong>Months Verified</strong>
+                            <b id="months"></b>
+                            <small id="missing"></small>
+                        </div>
+                    </section>
+                </div>
+                <section class="panel">
+                    <div class="section-head">
+                        <h2>
+                            <i data-lucide="layers"></i> Income Sources
+                        </h2>
+                        <button class="text-button" id="add">Add Income</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Source</th>
+                                    <th>Monthly Amount</th>
+                                    <th>Evidence</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sources"></tbody>
+                        </table>
+                    </div>
+                    <p id="warning" class="warning" role="status"></p>
+                </section>
+                <section class="panel">
+                    <h2>
+                        <i data-lucide="chart-column"></i> Monthly Eligible Income
+                    </h2>
+                    <div id="chart" class="chart"></div>
+                </section>
+            </div>
+        </main>
+        <dialog id="editor">
+            <form id="incomeForm">
+                <h2 id="editorTitle">Add Income</h2>
+                <label>Source
+                    <input id="source" required maxlength="80">
+                </label>
+                <label>Monthly Amount (VND)
+                    <input id="amount" type="number" min="0" max="1000000000000" step="1" required>
+                </label>
+                <label>Evidence filename
+                    <input id="evidence" required maxlength="120">
+                </label>
+                <label>Status
+                    <select id="status">
+                        <option>Needs Review</option>
+                        <option>Verified</option>
+                        <option>Excluded</option>
+                    </select>
+                </label>
+                <label>Review note
+                    <textarea id="note" rows="3"></textarea>
+                </label>
+                <div class="actions">
+                    <button type="button" id="cancel">Cancel</button>
+                    <button class="primary" type="submit">Save</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog id="evidenceDialog">
+            <h2>Evidence Details</h2>
+            <p id="evidenceName"></p>
+            <p id="evidenceInfo"></p>
+            <p>Demo only: original file is not available on this page.</p>
+            <div class="actions">
+                <button id="closeEvidence">Close</button>
+                <a id="reviewLink" class="primary" href="document-review.html">Document Review</a>
+            </div>
+        </dialog>
+    </body>
+</html>
