@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,6 +32,7 @@ public class EvidenceController {
     private final EvidenceService evidenceService;
 
     @PostMapping("/dossiers/{dossierId}/evidences")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Đăng ký tiếp nhận chứng từ mới (tự động tăng version theo fileType)")
     public ResponseEntity<ApiResponse<EvidenceRecordResponse>> registerEvidence(
             @PathVariable String dossierId,
@@ -41,6 +43,7 @@ public class EvidenceController {
     }
 
     @GetMapping("/dossiers/{dossierId}/evidences")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy danh sách chứng từ của hồ sơ")
     public ResponseEntity<ApiResponse<List<EvidenceRecordResponse>>> getEvidencesByDossier(
             @PathVariable String dossierId,
@@ -50,6 +53,7 @@ public class EvidenceController {
     }
 
     @GetMapping("/evidences/{evidenceId}")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Lấy chi tiết chứng từ theo ID")
     public ResponseEntity<ApiResponse<EvidenceRecordResponse>> getEvidenceById(
             @PathVariable String evidenceId) {
@@ -58,6 +62,7 @@ public class EvidenceController {
     }
 
     @PostMapping("/evidences/{evidenceId}/ocr-results")
+    @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Tiếp nhận và lưu trữ kết quả OCR cho chứng từ (tự động tăng ocrVersion)")
     public ResponseEntity<ApiResponse<EvidenceOcrResultResponse>> submitOcrResult(
             @PathVariable String evidenceId,
@@ -68,6 +73,7 @@ public class EvidenceController {
     }
 
     @GetMapping("/evidences/{evidenceId}/ocr-results")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Truy xuất toàn bộ lịch sử phiên bản kết quả OCR của chứng từ")
     public ResponseEntity<ApiResponse<List<EvidenceOcrResultResponse>>> getOcrResults(
             @PathVariable String evidenceId) {
@@ -76,6 +82,7 @@ public class EvidenceController {
     }
 
     @GetMapping("/evidences/{evidenceId}/ocr-results/latest")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
     @Operation(summary = "Truy xuất kết quả OCR mới nhất của chứng từ")
     public ResponseEntity<ApiResponse<EvidenceOcrResultResponse>> getLatestOcrResult(
             @PathVariable String evidenceId) {
