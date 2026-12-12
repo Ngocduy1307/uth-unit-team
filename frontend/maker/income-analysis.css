@@ -474,3 +474,58 @@ dialog input,dialog select,dialog textarea{width:100%}
     background: #f8fafc;
 }
 
+.dossier-approval-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+
+.dossier-status-badge {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.dossier-status-badge.status-draft {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.dossier-status-badge.status-pending_approval {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.dossier-status-badge.status-approved {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.dossier-status-badge.status-rejected {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.checker-feedback {
+    font-size: 13px;
+    color: #b91c1c;
+    font-weight: 500;
+}
+
+.btn-submit-approval {
+    background: linear-gradient(100deg, #16a34a, #0d9488);
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-submit-approval:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+

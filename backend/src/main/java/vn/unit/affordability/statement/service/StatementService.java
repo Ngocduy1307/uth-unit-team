@@ -118,6 +118,7 @@ public class StatementService {
     public TransactionRecordResponse adjustTransaction(String transactionId, AdjustTransactionRequest request) {
         TransactionRecord record = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        dossierRepository.findById(record.getDossierId()).ifPresent(this::requireEditableDossier);
         record.setAdjustedAmount(request.getAdjustedAmount());
         record.setAdjustedBy(request.getAdjustedBy());
         record.setAdjustedAt(OffsetDateTime.now());
@@ -136,6 +137,7 @@ public class StatementService {
             String actorId) {
         TransactionRecord record = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        dossierRepository.findById(record.getDossierId()).ifPresent(this::requireEditableDossier);
 
         String oldSummary = "category=" + record.getNormalizedCategory() + ",accepted=" + record.getIsAccepted();
 
@@ -202,6 +204,7 @@ public class StatementService {
 
         Dossier dossier = dossierRepository.findById(dossierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + dossierId));
+        requireEditableDossier(dossier);
 
         NormalizeStatementRequest effectiveRequest = request != null ? request : new NormalizeStatementRequest();
         OffsetDateTime now = OffsetDateTime.now();
@@ -395,6 +398,13 @@ public class StatementService {
         record.setClassification(mapCategoryToClassification(category));
         record.setIsRecurringSalary("SALARY".equals(category));
         record.setNormalizedAt(now);
+    }
+
+    private void requireEditableDossier(Dossier dossier) {
+        if ("PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())
+                || "APPROVED".equalsIgnoreCase(dossier.getStatus())) {
+            throw new BusinessValidationException("Dossier is locked while status is " + dossier.getStatus());
+        }
     }
 
     private String resolveOrCreateAccountId(String dossierId, String requestedAccountId, Dossier dossier) {

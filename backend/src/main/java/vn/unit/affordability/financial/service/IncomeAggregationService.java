@@ -71,6 +71,7 @@ public class IncomeAggregationService {
     @Transactional
     public IncomeSummaryResponse matchAndEvaluateIncome(String dossierId, String actorId) {
         Dossier dossier = requireDossier(dossierId);
+        requireEditableDossier(dossier);
         List<TransactionRecord> rawRecords = transactionRepository.findByDossierIdOrderByTransactionDateAsc(dossierId);
         SplitCredits split = splitAndDeduplicateCredits(rawRecords);
         Map<String, IncomeSourceDecision> existingDecisions = loadDecisionMap(dossierId);
@@ -114,6 +115,7 @@ public class IncomeAggregationService {
             String actorId) {
 
         Dossier dossier = requireDossier(dossierId);
+        requireEditableDossier(dossier);
         String normalizedKey = sourceKey.trim().toUpperCase(Locale.ROOT);
         String newStatus = request.getStatus().trim().toUpperCase(Locale.ROOT);
         if (!"VERIFIED".equals(newStatus) && !"EXCLUDED".equals(newStatus)) {
@@ -529,6 +531,13 @@ public class IncomeAggregationService {
     private Dossier requireDossier(String dossierId) {
         return dossierRepository.findById(dossierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + dossierId));
+    }
+
+    private void requireEditableDossier(Dossier dossier) {
+        if ("PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())
+                || "APPROVED".equalsIgnoreCase(dossier.getStatus())) {
+            throw new BusinessValidationException("Dossier is locked while status is " + dossier.getStatus());
+        }
     }
 
     private String stripVietnameseAccents(String input) {

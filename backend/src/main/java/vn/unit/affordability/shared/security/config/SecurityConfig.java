@@ -81,6 +81,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/me"
                         ).authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/submit").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/approve", "/api/v1/dossiers/*/reject").hasAnyRole("CHECKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/dossiers/*/status").hasAnyRole("MAKER", "CHECKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/evidences").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/evidences/*/ocr-results").hasAnyRole("MAKER", "ADMIN")

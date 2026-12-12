@@ -85,3 +85,37 @@ export function updateIncomeSourceStatus(dossierId, sourceKey, status, note = ""
         }
     );
 }
+
+export function fetchAllDossiers() {
+    return apiRequest("/dossiers");
+}
+
+export function fetchDossierById(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}`);
+}
+
+export function fetchDossierReviewDetail(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/review-detail`);
+}
+
+export function submitDossier(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/submit`, {
+        method: "POST",
+        body: JSON.stringify({})
+    });
+}
+
+export function approveDossier(dossierId, comment = "") {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ comment })
+    });
+}
+
+export function rejectDossier(dossierId, comment) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ comment })
+    });
+}
+

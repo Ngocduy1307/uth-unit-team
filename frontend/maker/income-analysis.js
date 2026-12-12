@@ -1,11 +1,13 @@
 
 import {
   createDossier,
+  fetchDossierById,
   fetchDossiersByStatus,
   fetchIncomeSummary,
   fetchTransactions,
   matchIncome,
   normalizeStatements,
+  submitDossier,
   updateIncomeSourceStatus,
   updateTransaction,
 } from '../services/api.js';
@@ -88,6 +90,48 @@ import {
   let editing = null;
   let activeRealSummary = null;
   let activeDossierId = null;
+  let activeDossierStatus = null;
+  let activeCheckerComment = null;
+
+  function isDossierLocked() {
+    return activeDossierStatus === 'PENDING_APPROVAL' || activeDossierStatus === 'APPROVED';
+  }
+
+  function syncDossierApprovalBar() {
+    const badge = $('dossierStatusBadge');
+    const feedback = $('checkerFeedbackMsg');
+    const submitBtn = $('submitForApprovalBtn');
+    const normalizeBtn = $('normalizeBtn');
+    const addBtn = $('add');
+
+    if (!activeDossierId) {
+      badge.hidden = true;
+      feedback.hidden = true;
+      submitBtn.disabled = true;
+      normalizeBtn.disabled = false;
+      addBtn.disabled = false;
+      return;
+    }
+
+    const st = activeDossierStatus || 'DRAFT';
+    badge.hidden = false;
+    badge.textContent = st;
+    badge.className = `badge dossier-status-badge status-${st.toLowerCase()}`;
+
+    if (activeCheckerComment) {
+      feedback.hidden = false;
+      feedback.textContent = `Checker: ${activeCheckerComment}`;
+    } else {
+      feedback.hidden = true;
+      feedback.textContent = '';
+    }
+
+    const locked = isDossierLocked();
+    normalizeBtn.disabled = locked;
+    addBtn.disabled = locked;
+    const hasEligible = Number(activeRealSummary?.eligibleMonthlyIncome || 0) > 0;
+    submitBtn.disabled = locked || !hasEligible;
+  }
 
   const STATUS_LABELS = {
     VERIFIED: 'Verified',
@@ -206,19 +250,20 @@ import {
           )
         );
 
+        const locked = isDossierLocked();
         const verifyBtn = button(
           'Verify',
           'btn-inline-action btn-inline-verify',
           () => handleSourceStatusChange(s.sourceKey, 'VERIFIED')
         );
-        verifyBtn.disabled = s.status === 'VERIFIED';
+        verifyBtn.disabled = locked || s.status === 'VERIFIED';
 
         const excludeBtn = button(
           'Exclude',
           'btn-inline-action btn-inline-exclude',
           () => handleSourceStatusChange(s.sourceKey, 'EXCLUDED')
         );
-        excludeBtn.disabled = s.status === 'EXCLUDED';
+        excludeBtn.disabled = locked || s.status === 'EXCLUDED';
 
         wrap.append(verifyBtn, excludeBtn);
         statusCell.append(wrap);
@@ -243,6 +288,7 @@ import {
   }
 
   function render() {
+    syncDossierApprovalBar();
     if (activeRealSummary) {
       renderRealIncomeSummary(activeRealSummary);
       return;
@@ -552,6 +598,8 @@ import {
   $('caseSelect').addEventListener('change', () => {
     activeRealSummary = null;
     activeDossierId = null;
+    activeDossierStatus = null;
+    activeCheckerComment = null;
     render();
   });
 
@@ -610,12 +658,58 @@ import {
       return;
     }
     activeDossierId = dossierId;
-    const summary = runMatch
+    const dossier = await fetchDossierById(dossierId);
+    activeDossierStatus = dossier?.status || 'DRAFT';
+    activeCheckerComment = dossier?.checkerComment || null;
+
+    const shouldRunMatch = runMatch && !isDossierLocked();
+    const summary = shouldRunMatch
       ? await matchIncome(dossierId)
       : await fetchIncomeSummary(dossierId);
     activeRealSummary = summary;
     render();
   }
+
+  $('submitForApprovalBtn').addEventListener('click', () => {
+    if (!activeDossierId) {
+      return;
+    }
+    $('submitConfirmError').textContent = '';
+    $('submitConfirmMessage').textContent =
+      `Gửi hồ sơ ${activeDossierId} (Eligible Income: ${money(Number(activeRealSummary?.eligibleMonthlyIncome || 0))}) sang Checker phê duyệt? Sau khi gửi, hồ sơ sẽ bị khóa chỉnh sửa.`;
+    $('submitConfirmDialog').showModal();
+  });
+
+  $('cancelSubmitConfirmBtn').addEventListener('click', () => {
+    $('submitConfirmDialog').close();
+  });
+
+  $('confirmSubmitBtn').addEventListener('click', async () => {
+    if (!activeDossierId) {
+      return;
+    }
+    const btn = $('confirmSubmitBtn');
+    const errEl = $('submitConfirmError');
+    errEl.textContent = '';
+    try {
+      btn.disabled = true;
+      btn.textContent = 'Đang gửi...';
+      const updated = await submitDossier(activeDossierId);
+      activeDossierStatus = updated.status;
+      activeCheckerComment = updated.checkerComment || null;
+      $('submitConfirmDialog').close();
+      render();
+      const items = await fetchTransactions(activeDossierId);
+      renderNormalizedTransactions(items, activeDossierId);
+      setNormStatus(`Đã gửi duyệt hồ sơ ${activeDossierId} thành công (${updated.status}). Hồ sơ đã được khóa chỉnh sửa.`);
+    } catch (err) {
+      errEl.textContent = `Lỗi: ${err.message}`;
+      setNormStatus(`Không thể gửi duyệt: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Xác nhận gửi duyệt';
+    }
+  });
 
   async function handleSourceStatusChange(sourceKey, newStatus) {
     if (!activeDossierId) {
@@ -654,6 +748,7 @@ import {
       const catCell = row.insertCell();
       const select = document.createElement('select');
       select.className = 'norm-select';
+      select.disabled = isDossierLocked();
       for (const cat of NORMALIZED_CATEGORIES) {
         const opt = new Option(cat, cat);
         if (tx.normalizedCategory === cat) {
@@ -690,6 +785,7 @@ import {
       saveBtn.type = 'button';
       saveBtn.className = 'btn-sm';
       saveBtn.textContent = 'Lưu';
+      saveBtn.disabled = isDossierLocked();
       saveBtn.addEventListener('click', async () => {
         try {
           saveBtn.disabled = true;
@@ -891,8 +987,8 @@ import {
     try {
       setNormStatus('Đang tải giao dịch từ Backend...');
       const items = await fetchTransactions(dossierId);
-      renderNormalizedTransactions(items, dossierId);
       await loadRealIncomeSummary(dossierId, false);
+      renderNormalizedTransactions(items, dossierId);
       setNormStatus(`Đã tải ${items.length} giao dịch.`);
     } catch (err) {
       setNormStatus(`Lỗi tải giao dịch: ${err.message}`, true);

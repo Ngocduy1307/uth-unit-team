@@ -79,6 +79,18 @@ public class Dossier {
     @Builder.Default
     private String intakeSource = "MANUAL";
 
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    @Column(name = "checker_comment", columnDefinition = "TEXT")
+    private String checkerComment;
+
+    @Column(name = "workflow_instance_key")
+    private Long workflowInstanceKey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

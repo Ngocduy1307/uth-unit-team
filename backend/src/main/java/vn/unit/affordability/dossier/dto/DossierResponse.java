@@ -36,6 +36,10 @@ public class DossierResponse {
     private BigDecimal declaredMonthlyIncome;
     private String externalCaseId;
     private String intakeSource;
+    private OffsetDateTime submittedAt;
+    private OffsetDateTime reviewedAt;
+    private String checkerComment;
+    private Long workflowInstanceKey;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 }

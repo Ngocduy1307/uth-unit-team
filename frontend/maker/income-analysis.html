@@ -31,6 +31,11 @@
                 <section class="panel case-picker">
                     <label for="caseSelect">Case</label>
                     <select id="caseSelect"></select>
+                    <div class="dossier-approval-bar">
+                        <span id="dossierStatusBadge" class="badge dossier-status-badge" hidden>DRAFT</span>
+                        <span id="checkerFeedbackMsg" class="checker-feedback" hidden></span>
+                        <button class="btn-submit-approval" type="button" id="submitForApprovalBtn" disabled>Gửi duyệt</button>
+                    </div>
                 </section>
                 <div class="metrics">
                     <section class="metric blue">
@@ -222,6 +227,15 @@
                     <button class="primary" type="submit" id="submitManualIntakeBtn">Lưu &amp; Chuẩn hóa</button>
                 </div>
             </form>
+        </dialog>
+        <dialog id="submitConfirmDialog">
+            <h2>Xác nhận gửi duyệt hồ sơ</h2>
+            <p id="submitConfirmMessage">Sau khi gửi duyệt sang Checker, hồ sơ sẽ được khóa chỉnh sửa cho đến khi Checker phản hồi.</p>
+            <div id="submitConfirmError" class="norm-status error"></div>
+            <div class="actions">
+                <button type="button" id="cancelSubmitConfirmBtn">Hủy</button>
+                <button class="btn-submit-approval" type="button" id="confirmSubmitBtn">Xác nhận gửi duyệt</button>
+            </div>
         </dialog>
     </body>
 </html>

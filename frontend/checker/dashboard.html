@@ -142,10 +142,16 @@
 
                     <div class="panel-header">
                         <h2>Review Queue</h2>
-                        <button class="view-all" type="button">
-                            View All
-                        </button>
+                        <div class="queue-controls">
+                            <button class="view-all" id="toggleFilterBtn" type="button">
+                                View All
+                            </button>
+                            <button class="view-all" id="refreshQueueBtn" type="button">
+                                Refresh
+                            </button>
+                        </div>
                     </div>
+                    <p id="queueStatusMsg" class="queue-status-msg"></p>
 
                     <div class="table-wrapper">
                         <table>
@@ -269,5 +275,80 @@
             </div>
         </main>
     </div>
+
+    <dialog id="reviewDetailDialog" class="checker-review-dialog">
+        <div class="review-dialog-head">
+            <div>
+                <h2 id="reviewDialogTitle">Dossier Review</h2>
+                <small id="reviewDialogSubtitle"></small>
+            </div>
+            <button type="button" id="closeReviewDialogBtn" class="close-dialog-btn">×</button>
+        </div>
+
+        <div id="reviewMetaGrid" class="review-meta-grid"></div>
+
+        <div class="review-income-metrics">
+            <div class="review-metric-card">
+                <span>Eligible Monthly Income</span>
+                <strong id="reviewEligibleIncome">0đ</strong>
+            </div>
+            <div class="review-metric-card">
+                <span>Months Verified</span>
+                <strong id="reviewVerifiedMonths">0/6</strong>
+            </div>
+            <div class="review-metric-card">
+                <span>DMN Gate Status</span>
+                <strong id="reviewDmnGate">-</strong>
+            </div>
+        </div>
+
+        <section class="review-section">
+            <h3>Income Sources (KAN-239)</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Monthly Amount</th>
+                            <th>Evidence</th>
+                            <th>Status</th>
+                            <th>Note</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewIncomeSources"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="review-section">
+            <h3>Normalized / Manual Transactions</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Amount (VND)</th>
+                            <th>Direction</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Flags</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewTransactions"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="decision-box">
+            <label for="checkerCommentInput">Ghi chú / Lý do phản hồi cho Maker</label>
+            <textarea id="checkerCommentInput" rows="3" maxlength="1000" placeholder="Nhập ghi chú phê duyệt hoặc lý do trả lại/từ chối hồ sơ (bắt buộc khi Reject)..."></textarea>
+            <div id="reviewActionMsg" class="review-action-msg"></div>
+            <div class="decision-actions">
+                <button type="button" id="cancelReviewBtn" class="btn-neutral">Đóng</button>
+                <button type="button" id="rejectDossierBtn" class="btn-reject">Trả lại / Từ chối (Reject)</button>
+                <button type="button" id="approveDossierBtn" class="btn-approve">Phê duyệt (Approve)</button>
+            </div>
+        </section>
+    </dialog>
 </body>
 </html>

@@ -14,4 +14,8 @@ public interface DossierRepository extends JpaRepository<Dossier, String> {
     List<Dossier> findByApplicantId(String applicantId);
 
     List<Dossier> findByStatus(String status);
+
+    List<Dossier> findByStatusOrderByUpdatedAtDesc(String status);
+
+    List<Dossier> findAllByOrderByUpdatedAtDesc();
 }
