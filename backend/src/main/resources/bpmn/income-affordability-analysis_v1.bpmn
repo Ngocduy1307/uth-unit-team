@@ -1,0 +1,2027 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_UNIT_IncomeAffordability_Phase1" targetNamespace="http://unit.com.vn/bpmn/income-affordability-analysis-phase-1" exporter="Camunda Modeler" exporterVersion="5.53.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.9.0">
+  <bpmn:message id="Message_EvidenceResubmitted" name="Msg_EvidenceResubmitted">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=caseId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_PolicyOrScheduleChanged" name="Msg_PolicyOrScheduleChanged">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=caseId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_EvidenceChanged" name="Msg_EvidenceChanged">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=caseId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_IncidentResolved" name="Msg_IncidentResolved">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=caseId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:error id="Error_ExtractionOutage" name="Err_ExtractionOutage" errorCode="EXTRACTION_SERVICE_OUTAGE" />
+  <bpmn:error id="Error_CalculationFailure" name="Err_CalculationFailure" errorCode="DETERMINISTIC_CALC_FAILURE" />
+  <bpmn:collaboration id="Collaboration_IncomeAffordability">
+    <bpmn:participant id="Participant_BankStaffWorkspace" name="Bank Staff Workspace (Maker, Checker &#38; Escalation Authority)" />
+    <bpmn:participant id="Participant_BankOriginationChannels" name="Bank Origination, Credit Decision &#38; Evidence Channels (RLOS / Core / Applicant)" />
+    <bpmn:participant id="Participant_Primary_CamundaOrchestrator" name="Orchestration Engine" processRef="Process_IncomeAffordabilityOrchestrator" />
+    <bpmn:participant id="Participant_DeterministicCalcService" name="Deterministic Financial &#38; Policy Service (Calculation &#38; Policy Registry)" />
+    <bpmn:participant id="Participant_EvidenceDomainService" name="Evidence &#38; Income Domain Service (Intake, AI Extraction &#38; Ledger Store)" />
+    <bpmn:messageFlow id="MF_01" name="Giao tác vụ&#10;&#34;Tạo hồ sơ&#34;&#10;cho Maker" sourceRef="Task_MakerCreateCase" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_02" name="Thông tin&#10;khởi tạo hồ sơ" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_MakerCreateCase" />
+    <bpmn:messageFlow id="MF_03" name="Yêu cầu xác minh TK, sao kê và việc làm (INC 03)" sourceRef="Task_MakerVerify" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_04" name="Kết quả xác minh sở hữu và PDF-CSV" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_MakerVerify" />
+    <bpmn:messageFlow id="MF_05" name="Yêu cầu Maker nhập thủ công" sourceRef="Task_ManualExtract" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_06" name="Dữ liệu trích xuất thủ công" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_ManualExtract" />
+    <bpmn:messageFlow id="MF_07" name="Giao tác vụ &#34;Đối chiếu chéo, khử trùng lặp I-E-D&#34; (AFF 01/04)" sourceRef="Task_MakerReconcile" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_08" name="Xác nhận dữ liệu đầu vào I-E-D" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_MakerReconcile" />
+    <bpmn:messageFlow id="MF_09" name="Chuyển review ngoại lệ lịch sử &#60; 6 tháng" sourceRef="Task_ShortHistoryReview" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_10" name="Giao tác vụ&#10;&#34;Rà soát kết quả và Override&#10;(nếu có)&#34;" sourceRef="Task_MakerReview" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_11" name="Xác nhận rà soát Maker" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_MakerReview" />
+    <bpmn:messageFlow id="MF_12" name="Giao tác vụ&#10;&#34;Kiểm tra độc lập&#34;" sourceRef="Task_CheckerReview" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_13" name="Kết quả phê duyệt / từ chối của Checker" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_CheckerReview" />
+    <bpmn:messageFlow id="MF_14" name="Thông báo trả lại hồ sơ cho Maker" sourceRef="Task_RejectBack" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_15" name="Dữ liệu Maker chỉnh sửa và lý do" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_MakerEdit" />
+    <bpmn:messageFlow id="MF_16" name="Trình Cấp thẩm quyền phê duyệt Override (CAT 01)" sourceRef="Task_EscalationOverride" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_17" name="Quyết định Override &#38; lý do (Annex B)" sourceRef="Participant_BankStaffWorkspace" targetRef="Task_EscalationOverride" />
+    <bpmn:messageFlow id="MF_18" sourceRef="Event_NotifyEscalationSLA" targetRef="Participant_BankStaffWorkspace" />
+    <bpmn:messageFlow id="MF_19" name="Cung cấp hồ sơ, chứng từ và lịch trả nợ P" sourceRef="Participant_BankOriginationChannels" targetRef="Task_IntakeManifest" />
+    <bpmn:messageFlow id="MF_22" name="Gửi yêu cầu bổ sung chứng từ" sourceRef="Task_DmnRoutingEvidence" targetRef="Participant_BankOriginationChannels" />
+    <bpmn:messageFlow id="MF_23" name="Nộp chứng từ bổ sung từ kênh ngân hàng" sourceRef="Participant_BankOriginationChannels" targetRef="Catch_EvidenceResubmitted" />
+    <bpmn:messageFlow id="MF_24" name="Gửi gói phân tích đối chiếu song song" sourceRef="Event_ShadowSave" targetRef="Participant_BankOriginationChannels" />
+    <bpmn:messageFlow id="MF_25" name="Gửi gói phân tích quyết định tín dụng" sourceRef="Event_OperationalHandoff" targetRef="Participant_BankOriginationChannels" />
+    <bpmn:messageFlow id="MF_26" name="Thông báo đổi Chính sách / Lịch trả nợ P" sourceRef="Participant_BankOriginationChannels" targetRef="Catch_PolicyOrScheduleChanged" />
+    <bpmn:messageFlow id="MF_27" name="Thông báo thay đổi chứng từ hồ sơ" sourceRef="Participant_BankOriginationChannels" targetRef="Catch_EvidenceChanged" />
+    <bpmn:messageFlow id="MF_28" sourceRef="Task_IntakeManifest" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_29" name="Trả về Case ID, Manifest và Hashes" sourceRef="Participant_EvidenceDomainService" targetRef="Task_IntakeManifest" />
+    <bpmn:messageFlow id="MF_30" sourceRef="Task_SafeIntake" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_31" sourceRef="Participant_EvidenceDomainService" targetRef="Task_SafeIntake" />
+    <bpmn:messageFlow id="MF_32" name="Lệnh cách ly và log audit" sourceRef="Task_QuarantineFile" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_38" name="Kiểm tra lịch trả nợ đề xuất (P) (AFF 05)" sourceRef="Task_ValidateSchedule" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_39" name="Khởi tạo&#10;Kịch bản tạm thời" sourceRef="Task_ProvisionalScenario" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_40" sourceRef="Task_GenerateExplanation" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_41" sourceRef="Task_FreezeVersion" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_42" name="Xuất gói JSON/CSV và PDF gắn Hash với Applicant, Product, Policy và Calc Version" sourceRef="Task_ExportPackage" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_43" name="Lưu chứng từ bổ sung, Version mới và Impact List" sourceRef="Task_ProcessResubmit" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_44" name="Tính R và Q từng tháng từ vector&#10;I, E, D, P&#10;(AFF 06)" sourceRef="Task_CalcResidualRatio" targetRef="Participant_DeterministicCalcService" />
+    <bpmn:messageFlow id="MF_45" name="Trả về kết quả R, Q từng tháng" sourceRef="Participant_DeterministicCalcService" targetRef="Task_CalcResidualRatio" />
+    <bpmn:messageFlow id="MF_46" sourceRef="Task_StressAnalysis" targetRef="Participant_DeterministicCalcService" />
+    <bpmn:messageFlow id="MF_47" name="Trả về kết quả Baseline &#38; Stress" sourceRef="Participant_DeterministicCalcService" targetRef="Task_StressAnalysis" />
+    <bpmn:messageFlow id="MF_48" sourceRef="Task_DmnPolicyThreshold" targetRef="Participant_DeterministicCalcService" />
+    <bpmn:messageFlow id="MF_20" sourceRef="Event_RouteOutOfScope" targetRef="Participant_BankOriginationChannels" />
+    <bpmn:messageFlow id="MF_35" name="Tổng hợp sổ cái thu nhập 6 tháng (I)" sourceRef="Task_AggregateIncome" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_37" name="Tổng hợp sổ nghĩa vụ nợ D (AFF 03)" sourceRef="Task_AggregateDebt" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_33" name="Yêu cầu phân loại và trích xuất (M AI 01-02)" sourceRef="Task_ExtractData" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:messageFlow id="MF_34" name="Kết quả trích xuất và độ tin cậy" sourceRef="Participant_EvidenceDomainService" targetRef="Task_ExtractData" />
+    <bpmn:messageFlow id="MF_36" name="Tổng hợp chi phí sinh hoạt E&#10;(AFF 02)" sourceRef="Task_AggregateExpense" targetRef="Participant_EvidenceDomainService" />
+    <bpmn:group id="Group_draft" categoryValueRef="CategoryValue_19lt3xd" />
+    <bpmn:group id="Group_extracting" categoryValueRef="CategoryValue_0u3kfps" />
+    <bpmn:group id="Group_awaitingEvidence" categoryValueRef="CategoryValue_0poj4e7" />
+    <bpmn:group id="Group_1nrpb7d" categoryValueRef="CategoryValue_05p4y6a" />
+    <bpmn:group id="Group_1v4hneh" categoryValueRef="CategoryValue_1fwzluo" />
+    <bpmn:group id="Group_19qq9qo" categoryValueRef="CategoryValue_197gm6c" />
+    <bpmn:group id="Group_132sw5d" categoryValueRef="CategoryValue_026i6y0" />
+    <bpmn:group id="Group_15fproe" categoryValueRef="CategoryValue_0sxkp0k" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_IncomeAffordabilityOrchestrator" name="UNIT Income and Affordability Analysis Workflow (Phase 1)" isExecutable="true">
+    <bpmn:sequenceFlow id="SF_50a" name="" sourceRef="Gw_PostCompletionEvents" targetRef="Catch_FreshnessExpired" />
+    <bpmn:sequenceFlow id="SF_50b" sourceRef="Catch_FreshnessExpired" targetRef="Task_MarkPostExpired">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_50c" sourceRef="Task_MarkPostExpired" targetRef="EndEvent_PostExpired">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_06b" sourceRef="Event_0w4m7t1" targetRef="EndEvent_BlockedNoConsent">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_51b" sourceRef="Catch_PolicyOrScheduleChanged" targetRef="Task_InvalidateReopenPolicy">
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_51a" sourceRef="Gw_PostCompletionEvents" targetRef="Catch_PolicyOrScheduleChanged" />
+    <bpmn:sequenceFlow id="SF_52b" sourceRef="Catch_EvidenceChanged" targetRef="Task_InvalidateReopenEvidence">
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_52a" sourceRef="Gw_PostCompletionEvents" targetRef="Catch_EvidenceChanged" />
+    <bpmn:sequenceFlow id="SF_48b" sourceRef="Event_OperationalHandoff" targetRef="EndEvent_OperationalCompleted">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_47b" sourceRef="Event_ShadowSave" targetRef="EndEvent_ShadowCompleted">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_41c" sourceRef="Boundary_EscalationSLA" targetRef="Event_NotifyEscalationSLA">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_39b" name="Sai số liệu /&#10;Tính lại" sourceRef="Task_RejectBack" targetRef="Task_MakerEdit" />
+    <bpmn:sequenceFlow id="SF_43a" name="false" sourceRef="Gw_OverrideApproved" targetRef="Task_RejectBack">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=overrideApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_42" sourceRef="Task_EscalationOverride" targetRef="Gw_OverrideApproved">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_41b" name="true" sourceRef="Gw_HasOverride" targetRef="Task_EscalationOverride">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=hasOverride = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_40" name="true" sourceRef="Gw_CheckerApproved" targetRef="Gw_HasOverride">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=checkerApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_39a" name="false" sourceRef="Gw_CheckerApproved" targetRef="Task_RejectBack">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=checkerApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_38" sourceRef="Task_CheckerReview" targetRef="Gw_CheckerApproved">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_37" sourceRef="Task_FreezeVersion" targetRef="Task_CheckerReview">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_36" sourceRef="Task_MakerReview" targetRef="Task_FreezeVersion" />
+    <bpmn:sequenceFlow id="SF_35" sourceRef="Task_GenerateExplanation" targetRef="Task_MakerReview" />
+    <bpmn:sequenceFlow id="SF_31a" sourceRef="Boundary_CalcFailure" targetRef="Task_CalcHoldIncident">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_34" sourceRef="Task_DmnPolicyThreshold" targetRef="Task_GenerateExplanation">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_33" sourceRef="Task_StressAnalysis" targetRef="Task_DmnPolicyThreshold">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_31b" sourceRef="Task_CalcHoldIncident" targetRef="Catch_IncidentResolved">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_32" sourceRef="Task_CalcResidualRatio" targetRef="Task_StressAnalysis">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_30" sourceRef="Gw_MergeBeforeCalc" targetRef="Task_CalcResidualRatio">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_31c" sourceRef="Catch_IncidentResolved" targetRef="Gw_MergeBeforeCalc">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_51c" name="Tính lại&#10;(Impact List)" sourceRef="Task_InvalidateReopenPolicy" targetRef="Gw_MergeBeforeCalc" />
+    <bpmn:sequenceFlow id="SF_29" name="COMPLETE" sourceRef="Gw_DataComplete" targetRef="Gw_MergeBeforeCalc">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=completenessDecision = "COMPLETE"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_25a" name="MISSING_CAN_SUPPLEMENT" sourceRef="Gw_DataComplete" targetRef="Task_ProvisionalScenario">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=completenessDecision = "MISSING_CAN_SUPPLEMENT"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_39c" name="Kiểm tra lại đầu vào&#10;(ARC 05)" sourceRef="Task_MakerEdit" targetRef="Gw_DataComplete" />
+    <bpmn:sequenceFlow id="SF_24b" sourceRef="Task_ShortHistoryReview" targetRef="EndEvent_InsufficientEvidence">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_24a" name="SHORT_HISTORY" sourceRef="Gw_DataComplete" targetRef="Task_ShortHistoryReview">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=completenessDecision = "SHORT_HISTORY"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_15a" sourceRef="Boundary_ExtractOutage" targetRef="Task_ManualExtract">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_21" sourceRef="Task_MakerReconcile" targetRef="Task_ValidateSchedule">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_20" sourceRef="Gw_MergeBeforeReconcile" targetRef="Task_MakerReconcile">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_15b" sourceRef="Task_ManualExtract" targetRef="Gw_MergeBeforeReconcile">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_19" sourceRef="Activity_OCR" targetRef="Gw_MergeBeforeReconcile">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_23" sourceRef="Task_DmnCompleteness" targetRef="Gw_DataComplete">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_22" sourceRef="Task_ValidateSchedule" targetRef="Task_DmnCompleteness">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_48a" name="Operational" sourceRef="Gw_OperationMode" targetRef="Event_OperationalHandoff">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=operationMode = "OPERATIONAL"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_47a" name="Shadow&#10;(Mặc định)" sourceRef="Gw_OperationMode" targetRef="Event_ShadowSave">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_49" sourceRef="Gw_ParallelPostExport" targetRef="Gw_PostCompletionEvents">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_46" sourceRef="Gw_ParallelPostExport" targetRef="Gw_OperationMode">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_45" sourceRef="Task_ExportPackage" targetRef="Gw_ParallelPostExport">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_44" sourceRef="Gw_MergeBeforeExport" targetRef="Task_ExportPackage">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_43b" name="true" sourceRef="Gw_OverrideApproved" targetRef="Gw_MergeBeforeExport">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=overrideApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_41a" name="false" sourceRef="Gw_HasOverride" targetRef="Gw_MergeBeforeExport">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=hasOverride = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_52c" name="Rework&#10;(Nộp lại file)" sourceRef="Task_InvalidateReopenEvidence" targetRef="Task_ProcessResubmit" />
+    <bpmn:sequenceFlow id="SF_28b" sourceRef="Catch_EvidenceResubmitted" targetRef="Task_ProcessResubmit">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_14" name="true" sourceRef="Gw_VerifyValid" targetRef="Activity_OCR">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=verifyValid = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_13" name="false" sourceRef="Gw_VerifyValid" targetRef="Gw_MergeBeforeRoutingEvidence">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=verifyValid = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_28a" sourceRef="Gw_EvidenceWaitEvent" targetRef="Catch_EvidenceResubmitted">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_27a" sourceRef="Gw_EvidenceWaitEvent" targetRef="Catch_EvidenceTimeout">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_12" sourceRef="Task_MakerVerify" targetRef="Gw_VerifyValid">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_27c" sourceRef="Task_MarkExpiredWait" targetRef="EndEvent_ExpiredWait">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_27b" sourceRef="Catch_EvidenceTimeout" targetRef="Task_MarkExpiredWait" />
+    <bpmn:sequenceFlow id="SF_26" sourceRef="Task_DmnRoutingEvidence" targetRef="Gw_EvidenceWaitEvent">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1f87rmd" sourceRef="Gw_MergeBeforeRoutingEvidence" targetRef="Task_DmnRoutingEvidence" />
+    <bpmn:sequenceFlow id="SF_25b" sourceRef="Task_ProvisionalScenario" targetRef="Task_DmnRoutingEvidence">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_10" sourceRef="Task_QuarantineFile" targetRef="Gw_MergeBeforeRoutingEvidence">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_09" name="QUARANTINED" sourceRef="Gw_FileStatus" targetRef="Task_QuarantineFile">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=fileStatus = "QUARANTINED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_11" name="ACCEPTED" sourceRef="Gw_FileStatus" targetRef="Task_MakerVerify">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=fileStatus = "ACCEPTED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_08" sourceRef="Task_SafeIntake" targetRef="Gw_FileStatus">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_28c" sourceRef="Task_ProcessResubmit" targetRef="Task_SafeIntake" />
+    <bpmn:sequenceFlow id="SF_06a" name="NO_CONSENT" sourceRef="Gw_ScopeConsent" targetRef="Event_0w4m7t1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=scopeConsentDecision = "NO_CONSENT"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_07" name="VALID" sourceRef="Gw_ScopeConsent" targetRef="Task_SafeIntake">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=scopeConsentDecision = "VALID"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_05b" sourceRef="Event_RouteOutOfScope" targetRef="EndEvent_OutOfScope">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_05a" name="OUT_OF_SCOPE" sourceRef="Gw_ScopeConsent" targetRef="Event_RouteOutOfScope">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=scopeConsentDecision = "OUT_OF_SCOPE"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_04" sourceRef="Task_DmnScopeConsent" targetRef="Gw_ScopeConsent">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_03" sourceRef="Task_IntakeManifest" targetRef="Task_DmnScopeConsent">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_02" sourceRef="Task_MakerCreateCase" targetRef="Task_IntakeManifest">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF_01" sourceRef="StartEvent_CaseInitiated" targetRef="Task_MakerCreateCase" />
+    <bpmn:boundaryEvent id="Boundary_CalcFailure" name="Lỗi tính toán tất định" attachedToRef="Task_CalcResidualRatio">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:outgoing>SF_31a</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrDef_Boundary_CalcFailure" errorRef="Error_CalculationFailure" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Boundary_EscalationSLA" name="Cảnh báo quá hạn SLA phê duyệt Override" cancelActivity="false" attachedToRef="Task_EscalationOverride">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:outgoing>SF_41c</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Boundary_EscalationSLA">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT24H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="Boundary_ExtractOutage" name="Lỗi dịch vụ&#10;trích xuất" attachedToRef="Activity_OCR">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:outgoing>SF_15a</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_0c5mazc" />
+    </bpmn:boundaryEvent>
+    <bpmn:subProcess id="Activity_OCR" name="OCR">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_14</bpmn:incoming>
+      <bpmn:outgoing>SF_19</bpmn:outgoing>
+      <bpmn:endEvent id="Event_0s8cp0y">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>Flow_01k2ola</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:parallelGateway id="Gw_ParallelAggFork" name="Phân luồng&#10;tổng hợp I - E - D">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>SF_16</bpmn:incoming>
+        <bpmn:outgoing>SF_17a</bpmn:outgoing>
+        <bpmn:outgoing>SF_17b</bpmn:outgoing>
+        <bpmn:outgoing>SF_17c</bpmn:outgoing>
+      </bpmn:parallelGateway>
+      <bpmn:serviceTask id="Task_AggregateIncome" name="Tổng hợp thu nhập (I)&#10;(Sao kê và Bảng lương)">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="domain.aggregate.income" retries="3" />
+        </bpmn:extensionElements>
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>SF_17a</bpmn:incoming>
+        <bpmn:outgoing>SF_18a</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="SF_17a" sourceRef="Gw_ParallelAggFork" targetRef="Task_AggregateIncome">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:parallelGateway id="Gw_ParallelAggJoin" name="Hợp nhất kết quả tổng hợp I - E - D">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>SF_18a</bpmn:incoming>
+        <bpmn:incoming>SF_18b</bpmn:incoming>
+        <bpmn:incoming>SF_18c</bpmn:incoming>
+        <bpmn:outgoing>Flow_01k2ola</bpmn:outgoing>
+      </bpmn:parallelGateway>
+      <bpmn:sequenceFlow id="Flow_01k2ola" sourceRef="Gw_ParallelAggJoin" targetRef="Event_0s8cp0y">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="SF_17b" sourceRef="Gw_ParallelAggFork" targetRef="Task_AggregateExpense">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="SF_18a" sourceRef="Task_AggregateIncome" targetRef="Gw_ParallelAggJoin">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:serviceTask id="Task_AggregateExpense" name="Tổng hợp chi phí (E)&#10;(So kê khai với sàn tối thiểu, thiếu không tự rơi về sàn - AFF 02)">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="domain.aggregate.expense" retries="3" />
+        </bpmn:extensionElements>
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>SF_17b</bpmn:incoming>
+        <bpmn:outgoing>SF_18b</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="SF_18b" sourceRef="Task_AggregateExpense" targetRef="Gw_ParallelAggJoin">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:serviceTask id="Task_AggregateDebt" name="Tổng hợp nghĩa vụ nợ (D) (Kê khai, CIC và Khấu trừ lương)">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="domain.aggregate.debt" retries="3" />
+        </bpmn:extensionElements>
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>SF_17c</bpmn:incoming>
+        <bpmn:outgoing>SF_18c</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="SF_18c" sourceRef="Task_AggregateDebt" targetRef="Gw_ParallelAggJoin">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="SF_17c" sourceRef="Gw_ParallelAggFork" targetRef="Task_AggregateDebt">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:serviceTask id="Task_ExtractData" name="Phân loại và trích xuất dữ liệu (M AI 01-02, Abstain khi mờ/không rõ)">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="evidence.ai.classifyAndExtract" retries="3" />
+        </bpmn:extensionElements>
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:incoming>Flow_0d366qc</bpmn:incoming>
+        <bpmn:outgoing>SF_16</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="SF_16" sourceRef="Task_ExtractData" targetRef="Gw_ParallelAggFork">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+      <bpmn:startEvent id="Event_1vm8rp5">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+        <bpmn:outgoing>Flow_0d366qc</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:sequenceFlow id="Flow_0d366qc" sourceRef="Event_1vm8rp5" targetRef="Task_ExtractData">
+        <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      </bpmn:sequenceFlow>
+    </bpmn:subProcess>
+    <bpmn:intermediateCatchEvent id="Catch_FreshnessExpired" name="Hết hạn độ mới (Freshness Expiry)">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_50a</bpmn:incoming>
+      <bpmn:outgoing>SF_50b</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Catch_FreshnessExpired">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=freshnessExpiryDuration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_MarkPostExpired" name="Đánh dấu Hết hạn&#10;(Historical Snapshot)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.snapshot.markPostExpired" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_50b</bpmn:incoming>
+      <bpmn:outgoing>SF_50c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_BlockedNoConsent">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_06b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_PostExpired">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_50c</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_0w4m7t1" name="Chặn / Tạm giữ xử lý (SEC 02)">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_06a</bpmn:incoming>
+      <bpmn:outgoing>SF_06b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_0xrn780" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="EndEvent_OperationalCompleted">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_48b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_OperationalHandoff" name="Bàn giao quy trình quyết định tín dụng ngân hàng (Sau G4)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="bank.handoff.operationalCreditDecision" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_48a</bpmn:incoming>
+      <bpmn:outgoing>SF_48b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_06zwqvj" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Event_ShadowSave" name="Lưu đối chiếu song song (G3)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="bank.handoff.shadowComparison" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_47a</bpmn:incoming>
+      <bpmn:outgoing>SF_47b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_0w05i4p" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Event_NotifyEscalationSLA" name="Nhắc hạn SLA phê duyệt Override">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="bank.notify.escalationSlaReminder" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_41c</bpmn:incoming>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_1m3hfqt" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:userTask id="Task_MakerEdit" name="Maker chỉnh sửa dữ liệu đầu vào (Lưu vết sửa và lý do)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_05p4y6a</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_39b</bpmn:incoming>
+      <bpmn:outgoing>SF_39c</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_RejectBack" name="Trả lại Maker (Tạo Version mới / Superseded bản cũ)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=checkerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_39a</bpmn:incoming>
+      <bpmn:incoming>SF_43a</bpmn:incoming>
+      <bpmn:outgoing>SF_39b</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_OverrideApproved" name="Chấp thuận Override?">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_42</bpmn:incoming>
+      <bpmn:outgoing>SF_43a</bpmn:outgoing>
+      <bpmn:outgoing>SF_43b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_EscalationOverride" name="Cấp thẩm quyền ngân hàng phê duyệt Override và ghi lý do&#10;(User - Escalation/CAT 01, Annex B)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=namedAuthorityUserId" candidateGroups="bank-named-authorities" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_41b</bpmn:incoming>
+      <bpmn:outgoing>SF_42</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_HasOverride" name="Có Override / Policy Exception?">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_40</bpmn:incoming>
+      <bpmn:outgoing>SF_41a</bpmn:outgoing>
+      <bpmn:outgoing>SF_41b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_CheckerApproved" name="Checker xác nhận?">
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_38</bpmn:incoming>
+      <bpmn:outgoing>SF_39a</bpmn:outgoing>
+      <bpmn:outgoing>SF_40</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_CheckerReview" name="Checker kiểm tra độc lập&#10;(Đầu vào, loại trừ, ngưỡng, stress)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=checkerUserId" candidateGroups="bank-checkers" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_37</bpmn:incoming>
+      <bpmn:outgoing>SF_38</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_FreezeVersion" name="Freeze version và Kiểm tra Maker ≠ Checker (CAM 05)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.review.freezeAndCheckSegregation" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_1fwzluo</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_36</bpmn:incoming>
+      <bpmn:outgoing>SF_37</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_MakerReview" name="Maker rà soát kết quả phân tích, ngưỡng và đề xuất Override&#10;(nếu có)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_05p4y6a</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_35</bpmn:incoming>
+      <bpmn:outgoing>SF_36</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_MakerReconcile" name="Maker đối chiếu chéo, khử trùng lặp và xác nhận dữ liệu đầu vào (I - E - D) (AFF 01, AFF 04)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_20</bpmn:incoming>
+      <bpmn:outgoing>SF_21</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_GenerateExplanation" name="Tạo diễn giải theo template&#10;(M AI 03)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="evidence.ai.generateExplanation" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_34</bpmn:incoming>
+      <bpmn:outgoing>SF_35</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_CalcHoldIncident" name="Tạm giữ (Hold), Bounded Retry &#38; Báo Incident&#10;(Degradation - ARC 07 / CAM 03)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="ops.incident.holdAndNotify" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_31a</bpmn:incoming>
+      <bpmn:outgoing>SF_31b</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:businessRuleTask id="Task_DmnPolicyThreshold" name="Đối chiếu ngưỡng và&#10;Gán nhãn chính sách (AFF 07)">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="dmn_policy_threshold_labeling" resultVariable="policyLabelDecision" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_33</bpmn:incoming>
+      <bpmn:outgoing>SF_34</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Task_StressAnalysis" name="Phân tích Baseline và&#10;2 kịch bản Stress Scenarios (AFF 08)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="calc.affordability.stressScenarios" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_32</bpmn:incoming>
+      <bpmn:outgoing>SF_33</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Catch_IncidentResolved" name="Đã xử lý Incident tính toán">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_31b</bpmn:incoming>
+      <bpmn:outgoing>SF_31c</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_Catch_IncidentResolved" messageRef="Message_IncidentResolved" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_CalcResidualRatio" name="Tính residual (R) và tỷ lệ nợ (Q) từng tháng (AFF 06)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="calc.affordability.residualAndRatio" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_30</bpmn:incoming>
+      <bpmn:outgoing>SF_32</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_ProvisionalScenario" name="Hiển thị Kịch bản tạm thời&#10;(Chưa hoàn tất)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.scenario.buildProvisional" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_25a</bpmn:incoming>
+      <bpmn:outgoing>SF_25b</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_MergeBeforeCalc" name="Hợp nhất luồng tính toán">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_29</bpmn:incoming>
+      <bpmn:incoming>SF_31c</bpmn:incoming>
+      <bpmn:incoming>SF_51c</bpmn:incoming>
+      <bpmn:outgoing>SF_30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_DataComplete" name="Dữ liệu đầy đủ và đã xác nhận ?">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_23</bpmn:incoming>
+      <bpmn:incoming>SF_39c</bpmn:incoming>
+      <bpmn:outgoing>SF_24a</bpmn:outgoing>
+      <bpmn:outgoing>SF_25a</bpmn:outgoing>
+      <bpmn:outgoing>SF_29</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_InsufficientEvidence">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_24b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_ShortHistoryReview" name="Chuyển review riêng và&#10;Gắn nhãn Insufficient Evidence">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_24a</bpmn:incoming>
+      <bpmn:outgoing>SF_24b</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_ManualExtract" name="Giữ Intake an toàn và chuyển Maker nhập thủ công&#10;(Degradation - ARC 07)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_15a</bpmn:incoming>
+      <bpmn:outgoing>SF_15b</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_ValidateSchedule" name="Tiếp nhận lịch trả nợ đề xuất (P) (Validate tổng và Product Version - AFF 05)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.schedule.validateProposal" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_21</bpmn:incoming>
+      <bpmn:outgoing>SF_22</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_MergeBeforeReconcile" name="Hợp nhất luồng tự động và thủ công">
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_15b</bpmn:incoming>
+      <bpmn:incoming>SF_19</bpmn:incoming>
+      <bpmn:outgoing>SF_20</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:businessRuleTask id="Task_DmnCompleteness" name="Kiểm tra điều kiện đầy đủ dữ liệu và lịch sử 6 tháng">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="dmn_input_completeness_check" resultVariable="completenessDecision" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0u3kfps</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_22</bpmn:incoming>
+      <bpmn:outgoing>SF_23</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="Gw_OperationMode" name="Chế độ vận hành? (G3/G4)" default="SF_47a">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_46</bpmn:incoming>
+      <bpmn:outgoing>SF_47a</bpmn:outgoing>
+      <bpmn:outgoing>SF_48a</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Gw_ParallelPostExport" name="Kích hoạt bàn giao và giám sát sau hoàn tất">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_45</bpmn:incoming>
+      <bpmn:outgoing>SF_46</bpmn:outgoing>
+      <bpmn:outgoing>SF_49</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Task_ExportPackage" name="Hoàn tất và Xuất gói phân tích&#10;(ARC 06)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.export.analysisPackage" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_44</bpmn:incoming>
+      <bpmn:outgoing>SF_45</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_MergeBeforeExport" name="Hợp nhất luồng xuất gói phân tích">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_41a</bpmn:incoming>
+      <bpmn:incoming>SF_43b</bpmn:incoming>
+      <bpmn:outgoing>SF_44</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_ProcessResubmit" name="Tiếp nhận chứng từ bổ sung">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="evidence.intake.processResubmission" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_28b</bpmn:incoming>
+      <bpmn:incoming>SF_52c</bpmn:incoming>
+      <bpmn:outgoing>SF_28c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Catch_EvidenceResubmitted" name="Nhận chứng từ bổ sung">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_28a</bpmn:incoming>
+      <bpmn:outgoing>SF_28b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_Catch_EvidenceResubmitted" messageRef="Message_EvidenceResubmitted" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Gw_VerifyValid" name="Xác minh hợp lệ?">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_12</bpmn:incoming>
+      <bpmn:outgoing>SF_13</bpmn:outgoing>
+      <bpmn:outgoing>SF_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_MergeBeforeRoutingEvidence">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_10</bpmn:incoming>
+      <bpmn:incoming>SF_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_1f87rmd</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:eventBasedGateway id="Gw_EvidenceWaitEvent" name="Chờ bổ sung chứng từ hoặc hết hạn SLA">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_26</bpmn:incoming>
+      <bpmn:outgoing>SF_27a</bpmn:outgoing>
+      <bpmn:outgoing>SF_28a</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Catch_EvidenceTimeout" name="Quá hạn bổ sung (SLA Timer)">
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_27a</bpmn:incoming>
+      <bpmn:outgoing>SF_27b</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Catch_EvidenceTimeout">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=evidenceSlaDuration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="EndEvent_ExpiredWait">
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_27c</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_MakerVerify" name="Maker xác minh sở hữu TK, kỳ sao kê, khớp tổng PDF-CSV và việc làm hiện tại (INC 03)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_11</bpmn:incoming>
+      <bpmn:outgoing>SF_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_MarkExpiredWait" name="Đánh dấu Hết hạn">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.case.markExpired" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_026i6y0</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_27b</bpmn:incoming>
+      <bpmn:outgoing>SF_27c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:businessRuleTask id="Task_DmnRoutingEvidence" name="Yêu cầu bổ sung chứng từ">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="dmn_evidence_request_routing" resultVariable="evidenceRequestRoute" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0poj4e7</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_25b</bpmn:incoming>
+      <bpmn:incoming>Flow_1f87rmd</bpmn:incoming>
+      <bpmn:outgoing>SF_26</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Task_QuarantineFile" name="Cách ly file và Ghi nhận lỗi">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="evidence.intake.quarantineFile" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_09</bpmn:incoming>
+      <bpmn:outgoing>SF_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_FileStatus" name="Trạng thái file?">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_08</bpmn:incoming>
+      <bpmn:outgoing>SF_09</bpmn:outgoing>
+      <bpmn:outgoing>SF_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_SafeIntake" name="Kiểm tra an toàn, toàn vẹn Hash, định dạng và giới hạn file (INC 02)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="evidence.intake.safeValidate" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_07</bpmn:incoming>
+      <bpmn:incoming>SF_28c</bpmn:incoming>
+      <bpmn:outgoing>SF_08</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_ScopeConsent" name="Hợp lệ phạm vi và đủ Consent?">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_04</bpmn:incoming>
+      <bpmn:outgoing>SF_07</bpmn:outgoing>
+      <bpmn:outgoing>SF_05a</bpmn:outgoing>
+      <bpmn:outgoing>SF_06a</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_OutOfScope">
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_05b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="Event_RouteOutOfScope" name="Chuyển quy trình chuyên trách&#10;ngân hàng">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="bank.handoff.outOfScope" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_05a</bpmn:incoming>
+      <bpmn:outgoing>SF_05b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_06ggxve" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:businessRuleTask id="Task_DmnScopeConsent" name="Kiểm tra phạm vi hỗ trợ và Quyền xử lý dữ liệu&#10;(Consent - SEC 02)">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="dmn_scope_and_consent_check" resultVariable="scopeConsentDecision" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_03</bpmn:incoming>
+      <bpmn:outgoing>SF_04</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Task_IntakeManifest" name="Tiếp nhận hồ sơ và chứng từ">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="evidence.intake.createManifest" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_02</bpmn:incoming>
+      <bpmn:outgoing>SF_03</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_MakerCreateCase" name="Maker tạo hồ sơ">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition assignee="=makerUserId" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_19lt3xd</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_01</bpmn:incoming>
+      <bpmn:outgoing>SF_02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:startEvent id="StartEvent_CaseInitiated" name="Bắt đầu chu kỳ thẩm định hồ sơ">
+      <bpmn:outgoing>SF_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="Catch_PolicyOrScheduleChanged" name="Đổi chính sách / Lịch trả nợ P">
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_51a</bpmn:incoming>
+      <bpmn:outgoing>SF_51b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_Catch_PolicyOrScheduleChanged" messageRef="Message_PolicyOrScheduleChanged" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="EndEvent_ShadowCompleted">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_47b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_InvalidateReopenPolicy" name="Vô hiệu hóa bản cũ (Snapshot) và Mở lại (Reopened)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.snapshot.reopenPolicyChange" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_51b</bpmn:incoming>
+      <bpmn:outgoing>SF_51c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:eventBasedGateway id="Gw_PostCompletionEvents" name="Giám sát sự kiện sau hoàn tất (Freshness / Reopen)">
+      <bpmn:categoryValueRef>CategoryValue_197gm6c</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_49</bpmn:incoming>
+      <bpmn:outgoing>SF_50a</bpmn:outgoing>
+      <bpmn:outgoing>SF_51a</bpmn:outgoing>
+      <bpmn:outgoing>SF_52a</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:serviceTask id="Task_InvalidateReopenEvidence" name="Vô hiệu hóa bản cũ (Snapshot) &#38; Mở lại (Reopened - Đổi chứng từ)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="domain.snapshot.reopenEvidenceChange" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_52b</bpmn:incoming>
+      <bpmn:outgoing>SF_52c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Catch_EvidenceChanged" name="Đổi / Bổ sung chứng từ">
+      <bpmn:categoryValueRef>CategoryValue_0sxkp0k</bpmn:categoryValueRef>
+      <bpmn:incoming>SF_52a</bpmn:incoming>
+      <bpmn:outgoing>SF_52b</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_Catch_EvidenceChanged" messageRef="Message_EvidenceChanged" />
+    </bpmn:intermediateCatchEvent>
+  </bpmn:process>
+  <bpmn:category id="Category_1kunkrh">
+    <bpmn:categoryValue id="CategoryValue_19lt3xd" value="Trạng thái hồ sơ: &#34;draft&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_17cfd8l">
+    <bpmn:categoryValue id="CategoryValue_0u3kfps" value="Trạng thái hồ sơ: &#34;extracting&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_0cacafa">
+    <bpmn:categoryValue id="CategoryValue_0poj4e7" value="Trạng thái hồ sơ: &#34;awaiting evidence&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_09g88md">
+    <bpmn:categoryValue id="CategoryValue_05p4y6a" value="Trạng thái hồ sơ:&#10;&#34;maker review&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_1d85i9f">
+    <bpmn:categoryValue id="CategoryValue_1fwzluo" value="Trạng thái hồ sơ: &#34;checker review&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_1ub9f6y">
+    <bpmn:categoryValue id="CategoryValue_197gm6c" value="Trạng thái hồ sơ:&#10;&#34;reviewed complete&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_0d12ecz">
+    <bpmn:categoryValue id="CategoryValue_026i6y0" value="Trạng thái hồ sơ: &#34;expired&#34;" />
+  </bpmn:category>
+  <bpmn:category id="Category_1obap1k">
+    <bpmn:categoryValue id="CategoryValue_0sxkp0k" value="Trạng thái hồ sơ:&#10;&#34;reopened&#34;" />
+  </bpmn:category>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_IncomeAffordability">
+      <bpmndi:BPMNShape id="Participant_BankStaffWorkspace_di" bpmnElement="Participant_BankStaffWorkspace" isHorizontal="true" isExpanded="false">
+        <dc:Bounds x="400" y="80" width="6180" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_BankOriginationChannels_di" bpmnElement="Participant_BankOriginationChannels" isHorizontal="true" isExpanded="false">
+        <dc:Bounds x="600" y="250" width="6970" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Primary_CamundaOrchestrator_di" bpmnElement="Participant_Primary_CamundaOrchestrator" isHorizontal="true">
+        <dc:Bounds x="190" y="399" width="7750" height="1626" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1s1d3j8_di" bpmnElement="Activity_OCR" isExpanded="true">
+        <dc:Bounds x="1950" y="670" width="870" height="390" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0s8cp0y_di" bpmnElement="Event_0s8cp0y">
+        <dc:Bounds x="2762" y="832" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_ParallelAggFork_di" bpmnElement="Gw_ParallelAggFork">
+        <dc:Bounds x="2315" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2248" y="866" width="85" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AggregateIncome_di" bpmnElement="Task_AggregateIncome">
+        <dc:Bounds x="2410" y="690" width="180" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_ParallelAggJoin_di" bpmnElement="Gw_ParallelAggJoin">
+        <dc:Bounds x="2665" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2597" y="866" width="85" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AggregateExpense_di" bpmnElement="Task_AggregateExpense">
+        <dc:Bounds x="2410" y="815" width="180" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AggregateDebt_di" bpmnElement="Task_AggregateDebt">
+        <dc:Bounds x="2410" y="940" width="180" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ExtractData_di" bpmnElement="Task_ExtractData">
+        <dc:Bounds x="2057" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1vm8rp5_di" bpmnElement="Event_1vm8rp5">
+        <dc:Bounds x="1970" y="832" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="SF_17a_di" bpmnElement="SF_17a">
+        <di:waypoint x="2340" y="825" />
+        <di:waypoint x="2340" y="725" />
+        <di:waypoint x="2410" y="725" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_01k2ola_di" bpmnElement="Flow_01k2ola">
+        <di:waypoint x="2715" y="850" />
+        <di:waypoint x="2762" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_17b_di" bpmnElement="SF_17b">
+        <di:waypoint x="2365" y="850" />
+        <di:waypoint x="2410" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_18a_di" bpmnElement="SF_18a">
+        <di:waypoint x="2590" y="725" />
+        <di:waypoint x="2690" y="725" />
+        <di:waypoint x="2690" y="825" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_18b_di" bpmnElement="SF_18b">
+        <di:waypoint x="2590" y="850" />
+        <di:waypoint x="2665" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_18c_di" bpmnElement="SF_18c">
+        <di:waypoint x="2590" y="975" />
+        <di:waypoint x="2690" y="975" />
+        <di:waypoint x="2690" y="875" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_17c_di" bpmnElement="SF_17c">
+        <di:waypoint x="2340" y="875" />
+        <di:waypoint x="2340" y="975" />
+        <di:waypoint x="2410" y="975" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0io9yet_di" bpmnElement="SF_16">
+        <di:waypoint x="2242" y="850" />
+        <di:waypoint x="2315" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0d366qc_di" bpmnElement="Flow_0d366qc">
+        <di:waypoint x="2006" y="850" />
+        <di:waypoint x="2057" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Catch_FreshnessExpired_di" bpmnElement="Catch_FreshnessExpired">
+        <dc:Bounds x="1950" y="1762" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1930" y="1800" width="76" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MarkPostExpired_di" bpmnElement="Task_MarkPostExpired">
+        <dc:Bounds x="1720" y="1745" width="190" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_BlockedNoConsent_di" bpmnElement="EndEvent_BlockedNoConsent">
+        <dc:Bounds x="1012" y="1722" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_PostExpired_di" bpmnElement="EndEvent_PostExpired">
+        <dc:Bounds x="1630" y="1762" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_03d65q0_di" bpmnElement="Event_0w4m7t1">
+        <dc:Bounds x="1012" y="1642" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="931" y="1646" width="77" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OperationalCompleted_di" bpmnElement="EndEvent_OperationalCompleted">
+        <dc:Bounds x="7072" y="582" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1tmfi84_di" bpmnElement="Event_OperationalHandoff">
+        <dc:Bounds x="6992" y="582" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6912" y="568" width="76" height="66" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_08psdr7_di" bpmnElement="Event_ShadowSave">
+        <dc:Bounds x="7152" y="712" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7132" y="755" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1dvsvxo_di" bpmnElement="Event_NotifyEscalationSLA">
+        <dc:Bounds x="6552" y="692" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6535" y="735" width="71" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakerEdit_di" bpmnElement="Task_MakerEdit">
+        <dc:Bounds x="5277" y="560" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RejectBack_di" bpmnElement="Task_RejectBack">
+        <dc:Bounds x="6017" y="560" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_OverrideApproved_di" bpmnElement="Gw_OverrideApproved" isMarkerVisible="true">
+        <dc:Bounds x="6303" y="575" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6299" y="548" width="57" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_EscalationOverride_di" bpmnElement="Task_EscalationOverride">
+        <dc:Bounds x="6220" y="687" width="215" height="85" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_HasOverride_di" bpmnElement="Gw_HasOverride" isMarkerVisible="true">
+        <dc:Bounds x="6303" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6284" y="876" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_CheckerApproved_di" bpmnElement="Gw_CheckerApproved" isMarkerVisible="true">
+        <dc:Bounds x="6085" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6079" y="876" width="62" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckerReview_di" bpmnElement="Task_CheckerReview">
+        <dc:Bounds x="5767" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FreezeVersion_di" bpmnElement="Task_FreezeVersion">
+        <dc:Bounds x="5532" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakerReview_di" bpmnElement="Task_MakerReview">
+        <dc:Bounds x="5062" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakerReconcile_di" bpmnElement="Task_MakerReconcile">
+        <dc:Bounds x="3112" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_GenerateExplanation_di" bpmnElement="Task_GenerateExplanation">
+        <dc:Bounds x="4802" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CalcHoldIncident_di" bpmnElement="Task_CalcHoldIncident">
+        <dc:Bounds x="4112" y="690" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DmnPolicyThreshold_di" bpmnElement="Task_DmnPolicyThreshold">
+        <dc:Bounds x="4572" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_StressAnalysis_di" bpmnElement="Task_StressAnalysis">
+        <dc:Bounds x="4347" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_IncidentResolved_di" bpmnElement="Catch_IncidentResolved">
+        <dc:Bounds x="4032" y="712" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4008" y="675" width="83" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CalcResidualRatio_di" bpmnElement="Task_CalcResidualRatio">
+        <dc:Bounds x="4112" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ProvisionalScenario_di" bpmnElement="Task_ProvisionalScenario">
+        <dc:Bounds x="2605" y="1152" width="190" height="75" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_MergeBeforeCalc_di" bpmnElement="Gw_MergeBeforeCalc" isMarkerVisible="true">
+        <dc:Bounds x="4025" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3961" y="861" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_DataComplete_di" bpmnElement="Gw_DataComplete" isMarkerVisible="true">
+        <dc:Bounds x="3905" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3816" y="818" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_InsufficientEvidence_di" bpmnElement="EndEvent_InsufficientEvidence">
+        <dc:Bounds x="3522" y="712" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ShortHistoryReview_di" bpmnElement="Task_ShortHistoryReview">
+        <dc:Bounds x="3625" y="690" width="190" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ManualExtract_di" bpmnElement="Task_ManualExtract">
+        <dc:Bounds x="2902" y="690" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ValidateSchedule_di" bpmnElement="Task_ValidateSchedule">
+        <dc:Bounds x="3377" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_MergeBeforeReconcile_di" bpmnElement="Gw_MergeBeforeReconcile" isMarkerVisible="true">
+        <dc:Bounds x="2975" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2955" y="884" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DmnCompleteness_di" bpmnElement="Task_DmnCompleteness">
+        <dc:Bounds x="3632" y="810" width="175" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_OperationMode_di" bpmnElement="Gw_OperationMode" isMarkerVisible="true">
+        <dc:Bounds x="6985" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6885" y="716" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_ParallelPostExport_di" bpmnElement="Gw_ParallelPostExport">
+        <dc:Bounds x="6985" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6969.5" y="885" width="81" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ExportPackage_di" bpmnElement="Task_ExportPackage">
+        <dc:Bounds x="6735" y="810" width="210" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_MergeBeforeExport_di" bpmnElement="Gw_MergeBeforeExport" isMarkerVisible="true">
+        <dc:Bounds x="6650" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6632" y="875" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ProcessResubmit_di" bpmnElement="Task_ProcessResubmit">
+        <dc:Bounds x="1432" y="1461" width="195" height="75" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_EvidenceResubmitted_di" bpmnElement="Catch_EvidenceResubmitted">
+        <dc:Bounds x="1512" y="1292" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1415" y="1296" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_VerifyValid_di" bpmnElement="Gw_VerifyValid" isMarkerVisible="true">
+        <dc:Bounds x="1790" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1771" y="801" width="87" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1gwbbtb_di" bpmnElement="Gw_MergeBeforeRoutingEvidence" isMarkerVisible="true">
+        <dc:Bounds x="1790" y="945" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_EvidenceWaitEvent_di" bpmnElement="Gw_EvidenceWaitEvent">
+        <dc:Bounds x="1790" y="1285" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1844" y="1290" width="72" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_EvidenceTimeout_di" bpmnElement="Catch_EvidenceTimeout">
+        <dc:Bounds x="1797" y="1412" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1839" y="1416" width="85" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ExpiredWait_di" bpmnElement="EndEvent_ExpiredWait">
+        <dc:Bounds x="1630" y="1652" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakerVerify_di" bpmnElement="Task_MakerVerify">
+        <dc:Bounds x="1550" y="810" width="195" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MarkExpiredWait_di" bpmnElement="Task_MarkExpiredWait">
+        <dc:Bounds x="1732" y="1635" width="165" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DmnRoutingEvidence_di" bpmnElement="Task_DmnRoutingEvidence">
+        <dc:Bounds x="1720" y="1152" width="190" height="75" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_QuarantineFile_di" bpmnElement="Task_QuarantineFile">
+        <dc:Bounds x="1330" y="932" width="180" height="75" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_FileStatus_di" bpmnElement="Gw_FileStatus" isMarkerVisible="true">
+        <dc:Bounds x="1395" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1383" y="801" width="73" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SafeIntake_di" bpmnElement="Task_SafeIntake">
+        <dc:Bounds x="1125" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_ScopeConsent_di" bpmnElement="Gw_ScopeConsent" isMarkerVisible="true">
+        <dc:Bounds x="1005" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="941" y="861" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_OutOfScope_di" bpmnElement="EndEvent_OutOfScope">
+        <dc:Bounds x="812" y="721" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1mdayw7_di" bpmnElement="Event_RouteOutOfScope">
+        <dc:Bounds x="892" y="721" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="868" y="760" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DmnScopeConsent_di" bpmnElement="Task_DmnScopeConsent">
+        <dc:Bounds x="745" y="810" width="185" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_IntakeManifest_di" bpmnElement="Task_IntakeManifest">
+        <dc:Bounds x="525" y="810" width="175" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakerCreateCase_di" bpmnElement="Task_MakerCreateCase">
+        <dc:Bounds x="340" y="810" width="140" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_CaseInitiated_di" bpmnElement="StartEvent_CaseInitiated">
+        <dc:Bounds x="260" y="832" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="220" y="794" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_PolicyOrScheduleChanged_di" bpmnElement="Catch_PolicyOrScheduleChanged">
+        <dc:Bounds x="7442" y="1082" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7370" y="1066" width="79" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_ShadowCompleted_di" bpmnElement="EndEvent_ShadowCompleted">
+        <dc:Bounds x="7252" y="712" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_InvalidateReopenPolicy_di" bpmnElement="Task_InvalidateReopenPolicy">
+        <dc:Bounds x="7145" y="1065" width="210" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PostCompletionEvents_di" bpmnElement="Gw_PostCompletionEvents">
+        <dc:Bounds x="7705" y="825" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7628" y="861" width="84" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_InvalidateReopenEvidence_di" bpmnElement="Task_InvalidateReopenEvidence">
+        <dc:Bounds x="7145" y="1464" width="210" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_EvidenceChanged_di" bpmnElement="Catch_EvidenceChanged">
+        <dc:Bounds x="7542" y="1481" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7527" y="1517" width="67" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0eaj33i_di" bpmnElement="Boundary_ExtractOutage">
+        <dc:Bounds x="2802" y="712" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2833" y="697" width="53" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_EscalationSLA_di" bpmnElement="Boundary_EscalationSLA">
+        <dc:Bounds x="6417" y="692" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6453" y="665" width="73" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_CalcFailure_di" bpmnElement="Boundary_CalcFailure">
+        <dc:Bounds x="4262" y="792" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4282" y="776" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="SF_50a_di" bpmnElement="SF_50a">
+        <di:waypoint x="7730" y="875" />
+        <di:waypoint x="7730" y="1780" />
+        <di:waypoint x="1986" y="1780" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_50b_di" bpmnElement="SF_50b">
+        <di:waypoint x="1950" y="1780" />
+        <di:waypoint x="1910" y="1780" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_50c_di" bpmnElement="SF_50c">
+        <di:waypoint x="1720" y="1780" />
+        <di:waypoint x="1666" y="1780" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0tiqzi9_di" bpmnElement="SF_06b">
+        <di:waypoint x="1030" y="1678" />
+        <di:waypoint x="1030" y="1722" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_51b_di" bpmnElement="SF_51b">
+        <di:waypoint x="7442" y="1100" />
+        <di:waypoint x="7355" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_51a_di" bpmnElement="SF_51a">
+        <di:waypoint x="7730" y="875" />
+        <di:waypoint x="7730" y="1100" />
+        <di:waypoint x="7478" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_52b_di" bpmnElement="SF_52b">
+        <di:waypoint x="7542" y="1499" />
+        <di:waypoint x="7355" y="1499" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_52a_di" bpmnElement="SF_52a">
+        <di:waypoint x="7730" y="875" />
+        <di:waypoint x="7730" y="1499" />
+        <di:waypoint x="7578" y="1499" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_48b_di" bpmnElement="SF_48b">
+        <di:waypoint x="7028" y="600" />
+        <di:waypoint x="7072" y="600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_47b_di" bpmnElement="SF_47b">
+        <di:waypoint x="7188" y="730" />
+        <di:waypoint x="7252" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_41c_di" bpmnElement="SF_41c">
+        <di:waypoint x="6453" y="710" />
+        <di:waypoint x="6552" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_39b_di" bpmnElement="SF_39b">
+        <di:waypoint x="6017" y="600" />
+        <di:waypoint x="5462" y="600" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5950" y="568" width="57" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_43a_di" bpmnElement="SF_43a">
+        <di:waypoint x="6303" y="600" />
+        <di:waypoint x="6202" y="600" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6278" y="575" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_42_di" bpmnElement="SF_42">
+        <di:waypoint x="6328" y="687" />
+        <di:waypoint x="6328" y="625" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_41b_di" bpmnElement="SF_41b">
+        <di:waypoint x="6328" y="825" />
+        <di:waypoint x="6328" y="772" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6300" y="804" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_40_di" bpmnElement="SF_40">
+        <di:waypoint x="6135" y="850" />
+        <di:waypoint x="6303" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6140" y="833" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_39a_di" bpmnElement="SF_39a">
+        <di:waypoint x="6110" y="825" />
+        <di:waypoint x="6110" y="640" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6078" y="802" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_38_di" bpmnElement="SF_38">
+        <di:waypoint x="5952" y="850" />
+        <di:waypoint x="6085" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_37_di" bpmnElement="SF_37">
+        <di:waypoint x="5727" y="850" />
+        <di:waypoint x="5767" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_36_di" bpmnElement="SF_36">
+        <di:waypoint x="5257" y="850" />
+        <di:waypoint x="5532" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_35_di" bpmnElement="SF_35">
+        <di:waypoint x="4997" y="850" />
+        <di:waypoint x="5062" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_31a_di" bpmnElement="SF_31a">
+        <di:waypoint x="4280" y="792" />
+        <di:waypoint x="4280" y="770" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_34_di" bpmnElement="SF_34">
+        <di:waypoint x="4767" y="850" />
+        <di:waypoint x="4802" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_33_di" bpmnElement="SF_33">
+        <di:waypoint x="4532" y="850" />
+        <di:waypoint x="4572" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_31b_di" bpmnElement="SF_31b">
+        <di:waypoint x="4112" y="730" />
+        <di:waypoint x="4068" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_32_di" bpmnElement="SF_32">
+        <di:waypoint x="4307" y="850" />
+        <di:waypoint x="4347" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_30_di" bpmnElement="SF_30">
+        <di:waypoint x="4075" y="850" />
+        <di:waypoint x="4112" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_31c_di" bpmnElement="SF_31c">
+        <di:waypoint x="4050" y="748" />
+        <di:waypoint x="4050" y="825" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_51c_di" bpmnElement="SF_51c">
+        <di:waypoint x="7145" y="1100" />
+        <di:waypoint x="4050" y="1100" />
+        <di:waypoint x="4050" y="875" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7071" y="1066" width="61" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_29_di" bpmnElement="SF_29">
+        <di:waypoint x="3955" y="850" />
+        <di:waypoint x="4025" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3949" y="828" width="61" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_25a_di" bpmnElement="SF_25a">
+        <di:waypoint x="3930" y="875" />
+        <di:waypoint x="3930" y="1189" />
+        <di:waypoint x="2795" y="1189" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3759" y="1163" width="161" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_39c_di" bpmnElement="SF_39c">
+        <di:waypoint x="5277" y="600" />
+        <di:waypoint x="3930" y="600" />
+        <di:waypoint x="3930" y="825" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5191" y="550" width="77" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_24b_di" bpmnElement="SF_24b">
+        <di:waypoint x="3625" y="730" />
+        <di:waypoint x="3558" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_24a_di" bpmnElement="SF_24a">
+        <di:waypoint x="3930" y="825" />
+        <di:waypoint x="3930" y="730" />
+        <di:waypoint x="3815" y="730" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3825" y="710" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_15a_di" bpmnElement="SF_15a">
+        <di:waypoint x="2838" y="730" />
+        <di:waypoint x="2902" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_21_di" bpmnElement="SF_21">
+        <di:waypoint x="3307" y="850" />
+        <di:waypoint x="3377" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_20_di" bpmnElement="SF_20">
+        <di:waypoint x="3025" y="850" />
+        <di:waypoint x="3112" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_15b_di" bpmnElement="SF_15b">
+        <di:waypoint x="3000" y="770" />
+        <di:waypoint x="3000" y="825" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_19_di" bpmnElement="SF_19">
+        <di:waypoint x="2820" y="850" />
+        <di:waypoint x="2975" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_23_di" bpmnElement="SF_23">
+        <di:waypoint x="3807" y="850" />
+        <di:waypoint x="3905" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_22_di" bpmnElement="SF_22">
+        <di:waypoint x="3562" y="850" />
+        <di:waypoint x="3632" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_48a_di" bpmnElement="SF_48a">
+        <di:waypoint x="7010" y="705" />
+        <di:waypoint x="7010" y="618" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6941" y="687" width="57" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_47a_di" bpmnElement="SF_47a">
+        <di:waypoint x="7035" y="730" />
+        <di:waypoint x="7152" y="730" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7039" y="697" width="52" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_49_di" bpmnElement="SF_49">
+        <di:waypoint x="7035" y="850" />
+        <di:waypoint x="7705" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_46_di" bpmnElement="SF_46">
+        <di:waypoint x="7010" y="825" />
+        <di:waypoint x="7010" y="755" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_45_di" bpmnElement="SF_45">
+        <di:waypoint x="6945" y="850" />
+        <di:waypoint x="6985" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_44_di" bpmnElement="SF_44">
+        <di:waypoint x="6700" y="850" />
+        <di:waypoint x="6735" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_43b_di" bpmnElement="SF_43b">
+        <di:waypoint x="6353" y="600" />
+        <di:waypoint x="6675" y="600" />
+        <di:waypoint x="6675" y="825" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6361" y="575" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_41a_di" bpmnElement="SF_41a">
+        <di:waypoint x="6353" y="850" />
+        <di:waypoint x="6650" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6360" y="833" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_52c_di" bpmnElement="SF_52c">
+        <di:waypoint x="7145" y="1499" />
+        <di:waypoint x="1627" y="1499" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7060" y="1466" width="59" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_28b_di" bpmnElement="SF_28b">
+        <di:waypoint x="1530" y="1328" />
+        <di:waypoint x="1530" y="1461" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_14_di" bpmnElement="SF_14">
+        <di:waypoint x="1840" y="850" />
+        <di:waypoint x="1950" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1838" y="828" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_13_di" bpmnElement="SF_13">
+        <di:waypoint x="1815" y="875" />
+        <di:waypoint x="1815" y="945" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1778" y="873" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_28a_di" bpmnElement="SF_28a">
+        <di:waypoint x="1790" y="1310" />
+        <di:waypoint x="1548" y="1310" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_27a_di" bpmnElement="SF_27a">
+        <di:waypoint x="1815" y="1335" />
+        <di:waypoint x="1815" y="1412" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_12_di" bpmnElement="SF_12">
+        <di:waypoint x="1745" y="850" />
+        <di:waypoint x="1790" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_27c_di" bpmnElement="SF_27c">
+        <di:waypoint x="1732" y="1670" />
+        <di:waypoint x="1666" y="1670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_27b_di" bpmnElement="SF_27b">
+        <di:waypoint x="1815" y="1448" />
+        <di:waypoint x="1815" y="1635" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_26_di" bpmnElement="SF_26">
+        <di:waypoint x="1815" y="1227" />
+        <di:waypoint x="1815" y="1285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1f87rmd_di" bpmnElement="Flow_1f87rmd">
+        <di:waypoint x="1815" y="995" />
+        <di:waypoint x="1815" y="1152" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_25b_di" bpmnElement="SF_25b">
+        <di:waypoint x="2605" y="1189" />
+        <di:waypoint x="1910" y="1189" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_10_di" bpmnElement="SF_10">
+        <di:waypoint x="1510" y="970" />
+        <di:waypoint x="1790" y="970" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_09_di" bpmnElement="SF_09">
+        <di:waypoint x="1420" y="875" />
+        <di:waypoint x="1420" y="932" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1329" y="873" width="81" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_11_di" bpmnElement="SF_11">
+        <di:waypoint x="1445" y="850" />
+        <di:waypoint x="1550" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1439" y="828" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_08_di" bpmnElement="SF_08">
+        <di:waypoint x="1310" y="850" />
+        <di:waypoint x="1395" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_28c_di" bpmnElement="SF_28c">
+        <di:waypoint x="1432" y="1498" />
+        <di:waypoint x="1217" y="1498" />
+        <di:waypoint x="1217" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1kgtfls_di" bpmnElement="SF_06a">
+        <di:waypoint x="1030" y="875" />
+        <di:waypoint x="1030" y="1642" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1041" y="881" width="77" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_07_di" bpmnElement="SF_07">
+        <di:waypoint x="1055" y="850" />
+        <di:waypoint x="1125" y="850" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1054" y="828" width="31" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_05b_di" bpmnElement="SF_05b">
+        <di:waypoint x="892" y="739" />
+        <di:waypoint x="848" y="739" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_05a_di" bpmnElement="SF_05a">
+        <di:waypoint x="1030" y="825" />
+        <di:waypoint x="1030" y="739" />
+        <di:waypoint x="928" y="739" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="935" y="813" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_04_di" bpmnElement="SF_04">
+        <di:waypoint x="930" y="850" />
+        <di:waypoint x="1005" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_03_di" bpmnElement="SF_03">
+        <di:waypoint x="700" y="850" />
+        <di:waypoint x="745" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_02_di" bpmnElement="SF_02">
+        <di:waypoint x="480" y="850" />
+        <di:waypoint x="525" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="SF_01_di" bpmnElement="SF_01">
+        <di:waypoint x="296" y="850" />
+        <di:waypoint x="340" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Participant_DeterministicCalcService_di" bpmnElement="Participant_DeterministicCalcService" isHorizontal="true" isExpanded="false">
+        <dc:Bounds x="4200" y="2140" width="480" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_EvidenceDomainService_di" bpmnElement="Participant_EvidenceDomainService" isHorizontal="true" isExpanded="false">
+        <dc:Bounds x="580" y="2300" width="6290" height="70" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_0iuv7nm_di" bpmnElement="Group_draft">
+        <dc:Bounds x="310" y="690" width="1570" height="370" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="1059" y="697" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_1eld1ff_di" bpmnElement="Group_extracting">
+        <dc:Bounds x="1925" y="580" width="3095" height="500" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="3431" y="587" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_1n566b2_di" bpmnElement="Group_awaitingEvidence">
+        <dc:Bounds x="1410" y="1110" width="1410" height="490" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="2073" y="1117" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_1nrpb7d_di" bpmnElement="Group_1nrpb7d">
+        <dc:Bounds x="5040" y="480" width="440" height="430" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="5220" y="487" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_1v4hneh_di" bpmnElement="Group_1v4hneh">
+        <dc:Bounds x="5510" y="430" width="1100" height="480" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="6018" y="437" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_19qq9qo_di" bpmnElement="Group_19qq9qo">
+        <dc:Bounds x="6630" y="510" width="1140" height="490" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="7158" y="517" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_132sw5d_di" bpmnElement="Group_132sw5d">
+        <dc:Bounds x="910" y="1620" width="1120" height="240" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="1428" y="1627" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Group_15fproe_di" bpmnElement="Group_15fproe">
+        <dc:Bounds x="7010" y="1020" width="760" height="560" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="7348" y="1026" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="MF_01_di" bpmnElement="MF_01">
+        <di:waypoint x="410" y="810" />
+        <di:waypoint x="410" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="341" y="760" width="58" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_02_di" bpmnElement="MF_02">
+        <di:waypoint x="470" y="150" />
+        <di:waypoint x="470" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="474" y="156" width="71" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_03_di" bpmnElement="MF_03">
+        <di:waypoint x="1648" y="810" />
+        <di:waypoint x="1648" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1556" y="760" width="88" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_04_di" bpmnElement="MF_04">
+        <di:waypoint x="1720" y="150" />
+        <di:waypoint x="1720" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1727" y="160" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_05_di" bpmnElement="MF_05">
+        <di:waypoint x="3000" y="690" />
+        <di:waypoint x="3000" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2923" y="656" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_06_di" bpmnElement="MF_06">
+        <di:waypoint x="3080" y="150" />
+        <di:waypoint x="3080" y="690" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3088" y="160" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_07_di" bpmnElement="MF_07">
+        <di:waypoint x="3210" y="810" />
+        <di:waypoint x="3210" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3120" y="753" width="80" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_08_di" bpmnElement="MF_08">
+        <di:waypoint x="3290" y="150" />
+        <di:waypoint x="3290" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3298" y="159" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_09_di" bpmnElement="MF_09">
+        <di:waypoint x="3720" y="690" />
+        <di:waypoint x="3720" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3628" y="641" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_10_di" bpmnElement="MF_10">
+        <di:waypoint x="5070" y="811" />
+        <di:waypoint x="5070" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5079" y="754" width="81" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_11_di" bpmnElement="MF_11">
+        <di:waypoint x="5160" y="150" />
+        <di:waypoint x="5160" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5171" y="156" width="69" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_12_di" bpmnElement="MF_12">
+        <di:waypoint x="5860" y="810" />
+        <di:waypoint x="5860" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5766" y="776" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_13_di" bpmnElement="MF_13">
+        <di:waypoint x="5940" y="150" />
+        <di:waypoint x="5940" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5945" y="156" width="90" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_14_di" bpmnElement="MF_14">
+        <di:waypoint x="6190" y="560" />
+        <di:waypoint x="6190" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6098" y="517" width="83" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_15_di" bpmnElement="MF_15">
+        <di:waypoint x="5450" y="150" />
+        <di:waypoint x="5450" y="560" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5458" y="156" width="90" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_16_di" bpmnElement="MF_16">
+        <di:waypoint x="6230" y="687" />
+        <di:waypoint x="6230" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6135" y="641" width="90" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_17_di" bpmnElement="MF_17">
+        <di:waypoint x="6418" y="150" />
+        <di:waypoint x="6418" y="687" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6418" y="150" width="79" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_18_di" bpmnElement="MF_18">
+        <di:waypoint x="6570" y="692" />
+        <di:waypoint x="6570" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_19_di" bpmnElement="MF_19">
+        <di:waypoint x="613" y="320" />
+        <di:waypoint x="613" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="619" y="329" width="82" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_22_di" bpmnElement="MF_22">
+        <di:waypoint x="1900" y="1152" />
+        <di:waypoint x="1900" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1912" y="1120" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_23_di" bpmnElement="MF_23">
+        <di:waypoint x="1530" y="320" />
+        <di:waypoint x="1530" y="1292" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1538" y="328" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_24_di" bpmnElement="MF_24">
+        <di:waypoint x="7170" y="712" />
+        <di:waypoint x="7170" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7177" y="675" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_25_di" bpmnElement="MF_25">
+        <di:waypoint x="7010" y="582" />
+        <di:waypoint x="7010" y="320" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6917" y="517" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_26_di" bpmnElement="MF_26">
+        <di:waypoint x="7460" y="320" />
+        <di:waypoint x="7460" y="1082" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7354" y="323" width="85" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_27_di" bpmnElement="MF_27">
+        <di:waypoint x="7560" y="320" />
+        <di:waypoint x="7560" y="1481" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="7571" y="324" width="78" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_28_di" bpmnElement="MF_28">
+        <di:waypoint x="613" y="890" />
+        <di:waypoint x="613" y="2300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_29_di" bpmnElement="MF_29">
+        <di:waypoint x="690" y="2300" />
+        <di:waypoint x="690" y="890" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="701" y="2249" width="77" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_30_di" bpmnElement="MF_30">
+        <di:waypoint x="1130" y="889" />
+        <di:waypoint x="1130" y="2300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_31_di" bpmnElement="MF_31">
+        <di:waypoint x="1300" y="2300" />
+        <di:waypoint x="1300" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_32_di" bpmnElement="MF_32">
+        <di:waypoint x="1390" y="1007" />
+        <di:waypoint x="1390" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1401" y="1014" width="77" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_38_di" bpmnElement="MF_38">
+        <di:waypoint x="3470" y="890" />
+        <di:waypoint x="3470" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3381" y="903" width="77" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_39_di" bpmnElement="MF_39">
+        <di:waypoint x="2700" y="1227" />
+        <di:waypoint x="2700" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2607" y="1231" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_40_di" bpmnElement="MF_40">
+        <di:waypoint x="4899" y="890" />
+        <di:waypoint x="4899" y="2300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_41_di" bpmnElement="MF_41">
+        <di:waypoint x="5629" y="890" />
+        <di:waypoint x="5629" y="2300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_42_di" bpmnElement="MF_42">
+        <di:waypoint x="6840" y="890" />
+        <di:waypoint x="6840" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6745" y="902" width="89" height="80" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_43_di" bpmnElement="MF_43">
+        <di:waypoint x="1530" y="1536" />
+        <di:waypoint x="1530" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1435" y="1542" width="89" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_44_di" bpmnElement="MF_44">
+        <di:waypoint x="4210" y="890" />
+        <di:waypoint x="4210" y="2140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4120" y="886" width="86" height="53" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_45_di" bpmnElement="MF_45">
+        <di:waypoint x="4300" y="2140" />
+        <di:waypoint x="4300" y="889" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4311" y="2112" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_46_di" bpmnElement="MF_46">
+        <di:waypoint x="4440" y="890" />
+        <di:waypoint x="4440" y="2140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_47_di" bpmnElement="MF_47">
+        <di:waypoint x="4520" y="2140" />
+        <di:waypoint x="4520" y="890" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4536" y="2112" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_48_di" bpmnElement="MF_48">
+        <di:waypoint x="4670" y="890" />
+        <di:waypoint x="4670" y="2140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_20_di" bpmnElement="MF_20">
+        <di:waypoint x="910" y="721" />
+        <di:waypoint x="910" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_35_di" bpmnElement="MF_35">
+        <di:waypoint x="2580" y="760" />
+        <di:waypoint x="2580" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2588" y="771" width="83" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_37_di" bpmnElement="MF_37">
+        <di:waypoint x="2420" y="1010" />
+        <di:waypoint x="2420" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2345" y="1021" width="70" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_33_di" bpmnElement="MF_33">
+        <di:waypoint x="2150" y="890" />
+        <di:waypoint x="2150" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2055" y="903" width="89" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_34_di" bpmnElement="MF_34">
+        <di:waypoint x="2220" y="2300" />
+        <di:waypoint x="2220" y="890" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2229" y="2265" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_36_di" bpmnElement="MF_36">
+        <di:waypoint x="2500" y="885" />
+        <di:waypoint x="2500" y="2300" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2408" y="891" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
