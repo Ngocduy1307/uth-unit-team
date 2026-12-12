@@ -33,6 +33,9 @@ public class DossierResponse {
     private Integer requestedTenorMonths;
     private BigDecimal proposedInterestRate;
     private BigDecimal monthlyDeclaredLivingExpense;
+    private BigDecimal declaredMonthlyIncome;
+    private String externalCaseId;
+    private String intakeSource;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 }

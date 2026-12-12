@@ -1,4 +1,15 @@
 
+import {
+  createDossier,
+  fetchDossiersByStatus,
+  fetchIncomeSummary,
+  fetchTransactions,
+  matchIncome,
+  normalizeStatements,
+  updateIncomeSourceStatus,
+  updateTransaction,
+} from '../services/api.js';
+
 (() => {
   const $ = id => document.getElementById(id);
 
@@ -75,6 +86,23 @@
     n.toLocaleString('en-US') + 'đ';
 
   let editing = null;
+  let activeRealSummary = null;
+  let activeDossierId = null;
+
+  const STATUS_LABELS = {
+    VERIFIED: 'Verified',
+    NEEDS_REVIEW: 'Needs Review',
+    EXCLUDED: 'Excluded',
+  };
+
+  function formatStatusLabel(status) {
+    return STATUS_LABELS[status] || status || 'Needs Review';
+  }
+
+  function toApiStatus(label) {
+    const upper = String(label || '').trim().toUpperCase().replaceAll(' ', '_');
+    return upper === 'VERIFIED' || upper === 'EXCLUDED' ? upper : 'VERIFIED';
+  }
 
   // =========================
   // CASE SELECT
@@ -117,7 +145,109 @@
   // RENDER INCOME ANALYSIS
   // =========================
 
+  function renderRealIncomeSummary(summary) {
+    $('eligible').textContent = money(Number(summary.eligibleMonthlyIncome || 0));
+
+    const verified = summary.verifiedMonths ?? 0;
+    const required = summary.requiredMonths || 6;
+    $('months').textContent = `${verified}/${required}`;
+
+    if (summary.dmnGateStatus === 'INSUFFICIENT_EVIDENCE') {
+      $('missing').textContent = `Insufficient Evidence (< ${required} months)`;
+    } else if (summary.dmnGateStatus === 'NEEDS_MAKER_CONFIRMATION') {
+      $('missing').textContent = 'Needs Maker confirmation on pending sources';
+    } else {
+      $('missing').textContent = 'READY_FOR_AFFORDABILITY (All statements verified)';
+    }
+
+    $('sources').replaceChildren();
+    const sources = summary.incomeSources || [];
+
+    if (!sources.length) {
+      const emptyRow = $('sources').insertRow();
+      const emptyCell = emptyRow.insertCell();
+      emptyCell.colSpan = 4;
+      emptyCell.textContent = 'Chưa có nguồn thu nào từ hồ sơ này.';
+    } else {
+      for (const s of sources) {
+        const row = $('sources').insertRow();
+        row.insertCell().textContent = s.source || s.sourceKey;
+        row.insertCell().textContent = money(Number(s.monthlyAmount || 0));
+
+        row.insertCell().append(
+          button(
+            s.evidence || 'DATA_AI Statement',
+            'evidence',
+            () => showEvidence({
+              source: s.source || s.sourceKey,
+              amount: Number(s.monthlyAmount || 0),
+              evidence: s.evidence || 'DATA_AI Statement',
+            })
+          )
+        );
+
+        const label = formatStatusLabel(s.status);
+        const statusCell = row.insertCell();
+        const wrap = document.createElement('div');
+        wrap.className = 'source-status-actions';
+
+        wrap.append(
+          button(
+            label,
+            'badge ' + label.toLowerCase().replaceAll(' ', '-'),
+            () => openEditor({
+              sourceKey: s.sourceKey,
+              source: s.source || s.sourceKey,
+              amount: Number(s.monthlyAmount || 0),
+              evidence: s.evidence || 'DATA_AI Statement',
+              status: label,
+              note: s.note || '',
+            })
+          )
+        );
+
+        const verifyBtn = button(
+          'Verify',
+          'btn-inline-action btn-inline-verify',
+          () => handleSourceStatusChange(s.sourceKey, 'VERIFIED')
+        );
+        verifyBtn.disabled = s.status === 'VERIFIED';
+
+        const excludeBtn = button(
+          'Exclude',
+          'btn-inline-action btn-inline-exclude',
+          () => handleSourceStatusChange(s.sourceKey, 'EXCLUDED')
+        );
+        excludeBtn.disabled = s.status === 'EXCLUDED';
+
+        wrap.append(verifyBtn, excludeBtn);
+        statusCell.append(wrap);
+      }
+    }
+
+    const warnings = [];
+    if (summary.dmnGateStatus === 'INSUFFICIENT_EVIDENCE' && summary.dmnGateMessage) {
+      warnings.push(summary.dmnGateMessage);
+    }
+    for (const s of sources) {
+      if (s.status === 'NEEDS_REVIEW') {
+        warnings.push(s.note || `Review ${s.source || s.sourceKey}`);
+      }
+    }
+    $('warning').textContent = warnings.length ? '⚠ ' + warnings.join(' · ') : '';
+
+    const breakdown = summary.monthlyBreakdown || [];
+    const chartValues = breakdown.map(b => Number((Number(b.eligibleAmount || 0) / 1000000).toFixed(2)));
+    const chartLabels = breakdown.map(b => b.month || '');
+    drawChart(chartValues, chartLabels);
+  }
+
   function render() {
+    if (activeRealSummary) {
+      renderRealIncomeSummary(activeRealSummary);
+      return;
+    }
+
     const c = current();
 
     // Calculate eligible monthly income
@@ -208,7 +338,7 @@
   }
 
   // Save income source
-  $('incomeForm').addEventListener('submit', e => {
+  $('incomeForm').addEventListener('submit', async e => {
     e.preventDefault();
 
     const source = $('source').value.trim();
@@ -216,6 +346,21 @@
 
     if (!source || !evidence) {
       alert('Please enter a source and evidence filename.');
+      return;
+    }
+
+    if (activeRealSummary && activeDossierId && editing?.sourceKey) {
+      const apiStatus = toApiStatus($('status').value);
+      const noteVal = $('note').value.trim();
+      try {
+        const res = await updateIncomeSourceStatus(activeDossierId, editing.sourceKey, apiStatus, noteVal);
+        activeRealSummary = res;
+        $('editor').close();
+        render();
+        setNormStatus(`Đã cập nhật ${editing.sourceKey} -> ${apiStatus}.`);
+      } catch (err) {
+        setNormStatus(`Lỗi cập nhật trạng thái nguồn thu: ${err.message}`, true);
+      }
       return;
     }
 
@@ -245,12 +390,13 @@
   function showEvidence(s) {
     $('evidenceName').textContent = s.evidence;
 
+    const ownerLabel = activeDossierId ? `Dossier ${activeDossierId}` : current().name;
     $('evidenceInfo').textContent =
-      `${s.source} · ${money(s.amount)} · ${current().name}`;
+      `${s.source} · ${money(s.amount)} · ${ownerLabel}`;
 
     $('reviewLink').href =
       'document-review.html?caseId=' +
-      encodeURIComponent(current().id);
+      encodeURIComponent(activeDossierId || current().id);
 
     $('evidenceDialog').showModal();
   }
@@ -259,9 +405,15 @@
   // MONTHLY INCOME CHART
   // =========================
 
-  function drawChart(values) {
-    const x = i => 75 + i * 100;
-    const y = v => 175 - (v - 5) * 5.4;
+  function drawChart(values, labels = months) {
+    const valid = values.filter(v => v !== null && v !== undefined && Number.isFinite(v));
+    const maxRaw = valid.length ? Math.max(...valid) : 30;
+    const top = maxRaw <= 30 ? 30 : Math.ceil(maxRaw / 10) * 10;
+    const step = top === 30 ? 5 : top / 5;
+    const count = values.length;
+    const spacing = count > 1 ? Math.min(100, 500 / (count - 1)) : 0;
+    const x = i => (count <= 1 ? 325 : 75 + i * spacing);
+    const y = v => 175 - (Math.max(0, v) / top) * 135;
 
     let svg = `
       <svg
@@ -272,23 +424,24 @@
     `;
 
     // Horizontal grid lines
-    for (let v = 5; v <= 30; v += 5) {
+    for (let v = step; v <= top + 0.001; v += step) {
+      const tick = Math.round(v * 10) / 10;
       svg += `
         <line
           x1="48"
-          y1="${y(v)}"
+          y1="${y(tick)}"
           x2="620"
-          y2="${y(v)}"
+          y2="${y(tick)}"
           stroke="#e1e5ed"
         />
 
         <text
           x="40"
-          y="${y(v) + 4}"
+          y="${y(tick) + 4}"
           text-anchor="end"
           font-size="11"
           fill="#334155">
-          ${v}M
+          ${tick}M
         </text>
       `;
     }
@@ -311,6 +464,21 @@
       </text>
     `;
 
+    if (!values.length) {
+      svg += `
+        <text
+          x="334"
+          y="115"
+          text-anchor="middle"
+          font-size="12"
+          fill="#64748b">
+          Chưa có dữ liệu thu nhập theo tháng
+        </text>
+      `;
+      $('chart').innerHTML = svg + '</svg>';
+      return;
+    }
+
     // Monthly data
     values.forEach((v, i) => {
       // Month label
@@ -320,12 +488,12 @@
           y="198"
           text-anchor="middle"
           font-size="12">
-          ${months[i]}
+          ${labels[i] ?? ''}
         </text>
       `;
 
       // Missing month
-      if (v === null) {
+      if (v === null || v === undefined) {
         svg += `
           <text
             x="${x(i)}"
@@ -341,7 +509,7 @@
       }
 
       // Connect consecutive data points
-      if (i && values[i - 1] !== null) {
+      if (i && values[i - 1] !== null && values[i - 1] !== undefined) {
         svg += `
           <line
             x1="${x(i - 1)}"
@@ -381,7 +549,11 @@
   // =========================
 
   // Change customer case
-  $('caseSelect').addEventListener('change', render);
+  $('caseSelect').addEventListener('change', () => {
+    activeRealSummary = null;
+    activeDossierId = null;
+    render();
+  });
 
   // Add income
   $('add').addEventListener('click', () => {
@@ -402,7 +574,366 @@
   // INITIAL RENDER
   // =========================
 
+  const NORMALIZED_CATEGORIES = [
+    'SALARY',
+    'OTHER_INCOME',
+    'DEBT_REPAYMENT',
+    'LIVING_EXPENSE',
+    'INTERNAL_TRANSFER',
+  ];
+
+  function setNormStatus(message, isError = false) {
+    const el = $('normStatusMsg');
+    el.textContent = message;
+    el.className = isError ? 'norm-status error' : 'norm-status';
+  }
+
+  function renderNormalizedSummary(summary) {
+    const box = $('normSummary');
+    if (!summary) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = `
+      <span><strong>Source:</strong> ${summary.sourceSystem}</span>
+      <span><strong>Total:</strong> ${summary.totalTransactions}</span>
+      <span><strong>Duplicates:</strong> ${summary.duplicateCount}</span>
+      <span><strong>Anomalies:</strong> ${summary.anomalyCount}</span>
+      <span><strong>Months:</strong> ${summary.monthsCovered}</span>
+      <span><strong>6-Month Continuity:</strong> ${summary.hasSixMonthContinuity ? 'PASS' : 'FAIL'} (${summary.continuityNotes || ''})</span>
+    `;
+  }
+
+  async function loadRealIncomeSummary(dossierId, runMatch = false) {
+    if (!dossierId) {
+      return;
+    }
+    activeDossierId = dossierId;
+    const summary = runMatch
+      ? await matchIncome(dossierId)
+      : await fetchIncomeSummary(dossierId);
+    activeRealSummary = summary;
+    render();
+  }
+
+  async function handleSourceStatusChange(sourceKey, newStatus) {
+    if (!activeDossierId) {
+      return;
+    }
+    try {
+      setNormStatus(`Đang cập nhật trạng thái nguồn thu ${sourceKey} -> ${newStatus}...`);
+      const res = await updateIncomeSourceStatus(activeDossierId, sourceKey, newStatus);
+      activeRealSummary = res;
+      render();
+      setNormStatus(`Đã cập nhật ${sourceKey} thành ${newStatus}. Eligible Income: ${money(Number(res.eligibleMonthlyIncome || 0))}`);
+    } catch (err) {
+      setNormStatus(`Lỗi cập nhật trạng thái nguồn thu: ${err.message}`, true);
+    }
+  }
+
+  function renderNormalizedTransactions(items, dossierIdForRefresh = null) {
+    const tbody = $('normTransactions');
+    tbody.replaceChildren();
+
+    if (!items || !items.length) {
+      const row = tbody.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = 7;
+      cell.textContent = 'Không có giao dịch nào cho hồ sơ này.';
+      return;
+    }
+
+    for (const tx of items) {
+      const row = tbody.insertRow();
+      row.insertCell().textContent = tx.transactionDate || '';
+      row.insertCell().textContent = Number(tx.amount || 0).toLocaleString('vi-VN') + ' VND';
+      row.insertCell().textContent = tx.direction || '';
+      row.insertCell().textContent = tx.normalizedDescription || tx.description || '';
+
+      const catCell = row.insertCell();
+      const select = document.createElement('select');
+      select.className = 'norm-select';
+      for (const cat of NORMALIZED_CATEGORIES) {
+        const opt = new Option(cat, cat);
+        if (tx.normalizedCategory === cat) {
+          opt.selected = true;
+        }
+        select.add(opt);
+      }
+      catCell.append(select);
+
+      const flagCell = row.insertCell();
+      if (tx.isDuplicate) {
+        const dup = document.createElement('span');
+        dup.className = 'badge-flag badge-dup';
+        dup.textContent = 'DUPLICATE';
+        dup.title = tx.duplicateGroupId || 'Duplicate transaction';
+        flagCell.append(dup);
+      }
+      if (tx.isAnomaly) {
+        const anom = document.createElement('span');
+        anom.className = 'badge-flag badge-anom';
+        anom.textContent = 'ANOMALY';
+        anom.title = tx.anomalyReason || 'Anomaly detected';
+        flagCell.append(anom);
+      }
+      if (!tx.isDuplicate && !tx.isAnomaly) {
+        const ok = document.createElement('span');
+        ok.className = 'badge-flag badge-ok';
+        ok.textContent = 'OK';
+        flagCell.append(ok);
+      }
+
+      const actionCell = row.insertCell();
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn-sm';
+      saveBtn.textContent = 'Lưu';
+      saveBtn.addEventListener('click', async () => {
+        try {
+          saveBtn.disabled = true;
+          await updateTransaction(tx.id, {
+            normalizedCategory: select.value,
+            isAccepted: tx.isAccepted ?? true,
+            adjustmentReason: 'Maker updated category via Income Analysis UI',
+          });
+          const targetDossierId = dossierIdForRefresh || tx.dossierId || $('dossierIdInput').value.trim();
+          if (targetDossierId) {
+            await loadRealIncomeSummary(targetDossierId, true);
+          }
+          setNormStatus(`Đã cập nhật giao dịch ${tx.id} thành ${select.value}.`);
+        } catch (err) {
+          setNormStatus(`Lỗi cập nhật: ${err.message}`, true);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+      actionCell.append(saveBtn);
+    }
+  }
+
+  async function loadExistingDossierId() {
+    try {
+      const list = await fetchDossiersByStatus('DRAFT');
+      if (Array.isArray(list) && list.length > 0 && !$('dossierIdInput').value.trim()) {
+        $('dossierIdInput').value = list[0].id;
+      }
+    } catch {
+    }
+  }
+
+  function createManualTxRow(defaults = {}) {
+    const tr = document.createElement('tr');
+
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.required = true;
+    dateInput.value = defaults.transactionDate || new Date().toISOString().slice(0, 10);
+
+    const amountInput = document.createElement('input');
+    amountInput.type = 'number';
+    amountInput.min = '1';
+    amountInput.step = '1';
+    amountInput.required = true;
+    amountInput.value = defaults.amount || 25000000;
+
+    const dirSelect = document.createElement('select');
+    dirSelect.add(new Option('CREDIT', 'CREDIT'));
+    dirSelect.add(new Option('DEBIT', 'DEBIT'));
+    if (defaults.direction) {
+      dirSelect.value = defaults.direction;
+    }
+
+    const descInput = document.createElement('input');
+    descInput.type = 'text';
+    descInput.required = true;
+    descInput.maxLength = 255;
+    descInput.placeholder = 'CTY ABC TRA LUONG THANG...';
+    descInput.value = defaults.description || '';
+
+    const catSelect = document.createElement('select');
+    catSelect.add(new Option('Tự động', ''));
+    for (const cat of NORMALIZED_CATEGORIES) {
+      catSelect.add(new Option(cat, cat));
+    }
+    if (defaults.category) {
+      catSelect.value = defaults.category;
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn-remove-row';
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Xóa dòng';
+    removeBtn.addEventListener('click', () => {
+      if ($('manualTxRows').children.length > 1) {
+        tr.remove();
+      }
+    });
+
+    for (const el of [dateInput, amountInput, dirSelect, descInput, catSelect, removeBtn]) {
+      tr.insertCell().append(el);
+    }
+    $('manualTxRows').append(tr);
+  }
+
+  $('manualIntakeBtn').addEventListener('click', () => {
+    $('manualIntakeError').textContent = '';
+    if (!$('manualTxRows').children.length) {
+      createManualTxRow({
+        transactionDate: '2026-06-05',
+        amount: 25000000,
+        direction: 'CREDIT',
+        description: 'CTY ABC TRA LUONG THANG 06/2026',
+        category: 'SALARY',
+      });
+    }
+    $('manualIntakeDialog').showModal();
+  });
+
+  $('addManualTxRowBtn').addEventListener('click', () => {
+    createManualTxRow();
+  });
+
+  $('cancelManualIntakeBtn').addEventListener('click', () => {
+    $('manualIntakeDialog').close();
+  });
+
+  $('manualIntakeForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const errorEl = $('manualIntakeError');
+    errorEl.textContent = '';
+    const submitBtn = $('submitManualIntakeBtn');
+
+    const rows = Array.from($('manualTxRows').querySelectorAll('tr'));
+    if (!rows.length) {
+      errorEl.textContent = 'Vui lòng thêm ít nhất 1 giao dịch sao kê.';
+      return;
+    }
+
+    const transactions = rows.map((tr) => {
+      const inputs = tr.querySelectorAll('input, select');
+      const categoryVal = inputs[4].value.trim();
+      return {
+        transactionDate: inputs[0].value,
+        amount: Number(inputs[1].value),
+        direction: inputs[2].value,
+        description: inputs[3].value.trim(),
+        ...(categoryVal ? { category: categoryVal } : {}),
+      };
+    });
+
+    try {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang lưu...';
+      setNormStatus('Đang tạo Dossier thủ công và chuẩn hóa giao dịch...');
+
+      const created = await createDossier({
+        applicantName: $('manualFullName').value.trim(),
+        applicantId: $('manualCitizenId').value.trim(),
+        declaredMonthlyIncome: Number($('manualDeclaredIncome').value),
+        requestedAmount: Number($('manualLoanAmount').value),
+        requestedTenorMonths: Number($('manualLoanTenor').value),
+        externalCaseId: null,
+        intakeSource: 'MANUAL',
+      });
+
+      $('dossierIdInput').value = created.id;
+
+      const res = await normalizeStatements(created.id, {
+        source: 'MANUAL',
+        transactions,
+      });
+
+      renderNormalizedSummary(res);
+      renderNormalizedTransactions(res.transactions || [], created.id);
+      await loadRealIncomeSummary(created.id, true);
+      setNormStatus(`Đã lưu & chuẩn hóa thành công hồ sơ thủ công ${created.id} (${res.totalTransactions} giao dịch).`);
+      $('manualIntakeDialog').close();
+    } catch (err) {
+      errorEl.textContent = `Lỗi: ${err.message}`;
+      setNormStatus(`Lỗi nhập thủ công: ${err.message}`, true);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Lưu & Chuẩn hóa';
+    }
+  });
+
+  $('createDemoDossierBtn').addEventListener('click', async () => {
+    try {
+      setNormStatus('Đang tạo Dossier mẫu trên Backend...');
+      const created = await createDossier({
+        applicationId: 'DEMO-CASE-' + Date.now(),
+        applicantId: '079201009999',
+        applicantName: 'Nguyen Van An (DEMO)',
+        bankCode: 'DEMO-BANK',
+        makerId: 'maker01',
+        loanProduct: 'PERSONAL_UNSECURED',
+        requestedAmount: 80000000,
+        requestedTenorMonths: 24,
+        proposedInterestRate: 8.5,
+        monthlyDeclaredLivingExpense: 6000000,
+      });
+      $('dossierIdInput').value = created.id;
+      setNormStatus(`Đã tạo Dossier mới: ${created.id}`);
+    } catch (err) {
+      setNormStatus(`Không thể tạo Dossier (hãy chắc chắn đã đăng nhập Maker): ${err.message}`, true);
+    }
+  });
+
+  $('loadTxBtn').addEventListener('click', async () => {
+    const dossierId = $('dossierIdInput').value.trim();
+    if (!dossierId) {
+      setNormStatus('Vui lòng nhập hoặc tạo Dossier ID trước.', true);
+      return;
+    }
+    try {
+      setNormStatus('Đang tải giao dịch từ Backend...');
+      const items = await fetchTransactions(dossierId);
+      renderNormalizedTransactions(items, dossierId);
+      await loadRealIncomeSummary(dossierId, false);
+      setNormStatus(`Đã tải ${items.length} giao dịch.`);
+    } catch (err) {
+      setNormStatus(`Lỗi tải giao dịch: ${err.message}`, true);
+    }
+  });
+
+  $('normalizeBtn').addEventListener('click', async () => {
+    const dossierId = $('dossierIdInput').value.trim();
+    if (!dossierId) {
+      setNormStatus('Vui lòng nhập hoặc tạo Dossier ID trước.', true);
+      return;
+    }
+    const useDataAi = $('fetchFromDataAiCheckbox').checked;
+    const externalCaseId = $('externalCaseIdInput').value.trim();
+    const payload = useDataAi
+      ? { fetchFromDataAi: true, externalCaseId }
+      : {
+          transactions: [
+            { transactionDate: '2026-01-05', amount: 25000000, description: 'CTY ABC TRA LUONG T01/2026' },
+            { transactionDate: '2026-02-05', amount: 25000000, description: 'CTY ABC TRA LUONG T02/2026' },
+            { transactionDate: '2026-03-05', amount: 25000000, description: 'CTY ABC TRA LUONG T03/2026' },
+            { transactionDate: '2026-04-05', amount: -3500000, description: 'THANH TOAN THE TIN DUNG FE CREDIT' },
+            { transactionDate: '2026-05-05', amount: -2000000, description: 'CHUYEN KHOAN NOI BO' },
+            { transactionDate: '2026-06-05', amount: 25000000, description: 'CTY ABC TRA LUONG T06/2026' },
+          ],
+        };
+
+    try {
+      setNormStatus('Đang gọi API chuẩn hóa sao kê...');
+      const res = await normalizeStatements(dossierId, payload);
+      renderNormalizedSummary(res);
+      renderNormalizedTransactions(res.transactions || [], dossierId);
+      await loadRealIncomeSummary(dossierId, true);
+      setNormStatus(`Chuẩn hóa thành công (${res.totalTransactions} giao dịch).`);
+    } catch (err) {
+      setNormStatus(`Lỗi chuẩn hóa sao kê: ${err.message}`, true);
+    }
+  });
+
   render();
+  loadExistingDossierId();
 
   // Initialize Lucide icons
   window.lucide?.createIcons();

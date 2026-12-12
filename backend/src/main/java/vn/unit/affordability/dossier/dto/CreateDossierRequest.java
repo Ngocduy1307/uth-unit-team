@@ -20,7 +20,6 @@ import java.math.BigDecimal;
 @Builder
 public class CreateDossierRequest {
 
-    @NotBlank
     @Size(max = 64)
     private String applicationId;
 
@@ -32,11 +31,9 @@ public class CreateDossierRequest {
     @Size(max = 255)
     private String applicantName;
 
-    @NotBlank
     @Size(max = 32)
     private String bankCode;
 
-    @NotBlank
     @Size(max = 64)
     private String makerId;
 
@@ -51,11 +48,18 @@ public class CreateDossierRequest {
     @Min(value = 1)
     private Integer requestedTenorMonths;
 
-    @NotNull
     @DecimalMin(value = "0.01")
     private BigDecimal proposedInterestRate;
 
-    @NotNull
     @DecimalMin(value = "0")
     private BigDecimal monthlyDeclaredLivingExpense;
+
+    @DecimalMin(value = "0")
+    private BigDecimal declaredMonthlyIncome;
+
+    @Size(max = 64)
+    private String externalCaseId;
+
+    @Size(max = 32)
+    private String intakeSource;
 }

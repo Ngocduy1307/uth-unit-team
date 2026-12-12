@@ -209,10 +209,12 @@ public class StatementService {
         List<TransactionRecord> workingRecords = new ArrayList<>();
 
         if (effectiveRequest.getTransactions() != null && !effectiveRequest.getTransactions().isEmpty()) {
-            sourceSystem = "DIRECT_INPUT";
+            sourceSystem = (effectiveRequest.getSource() != null && !effectiveRequest.getSource().isBlank())
+                    ? effectiveRequest.getSource().trim().toUpperCase(Locale.ROOT)
+                    : "MANUAL";
             String defaultAccountId = resolveOrCreateAccountId(dossierId, effectiveRequest.getAccountId(), dossier);
             for (RawTransactionInput raw : effectiveRequest.getTransactions()) {
-                workingRecords.add(buildRecordFromRawInput(dossierId, defaultAccountId, raw, now));
+                workingRecords.add(buildRecordFromRawInput(dossierId, defaultAccountId, raw, sourceSystem, now));
             }
         } else if (Boolean.TRUE.equals(effectiveRequest.getFetchFromDataAi())
                 || (effectiveRequest.getExternalCaseId() != null && !effectiveRequest.getExternalCaseId().isBlank())) {
@@ -302,6 +304,7 @@ public class StatementService {
             String dossierId,
             String defaultAccountId,
             RawTransactionInput raw,
+            String sourceSystem,
             OffsetDateTime now) {
         LocalDate txDate = parseFlexibleDate(raw.getTransactionDate());
         LocalDate bookingDate = raw.getBookingDate() != null && !raw.getBookingDate().isBlank()
@@ -336,6 +339,7 @@ public class StatementService {
                 .sourcePage(raw.getSourcePage())
                 .sourceRow(raw.getSourceRow())
                 .externalTransactionId(raw.getExternalTransactionId())
+                .source(sourceSystem)
                 .normalizedAt(now)
                 .isAccepted(true)
                 .build();
@@ -371,6 +375,7 @@ public class StatementService {
                 .sourcePage(item.getSourcePage())
                 .sourceRow(item.getSourceRow())
                 .externalTransactionId(item.getId())
+                .source("DATA_AI")
                 .normalizedAt(now)
                 .isAccepted(true)
                 .build();
@@ -683,6 +688,7 @@ public class StatementService {
                 .isAnomaly(t.getIsAnomaly())
                 .anomalyReason(t.getAnomalyReason())
                 .externalTransactionId(t.getExternalTransactionId())
+                .source(t.getSource())
                 .normalizedAt(t.getNormalizedAt())
                 .sourcePage(t.getSourcePage())
                 .sourceRow(t.getSourceRow())

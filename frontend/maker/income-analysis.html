@@ -8,7 +8,7 @@
         <link rel="stylesheet" href="./income-analysis.css">
         <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
         <script defer src="./maker-sidebar.js"></script>
-        <script defer src="./income-analysis.js"></script>
+        <script type="module" src="./income-analysis.js"></script>
     </head>
     <body>
         <aside id="maker-sidebar" class="sidebar"></aside>
@@ -78,6 +78,55 @@
                     </h2>
                     <div id="chart" class="chart"></div>
                 </section>
+                <section class="panel" id="normalizationPanel">
+                    <div class="section-head">
+                        <h2>
+                            <i data-lucide="database"></i> Statement Normalization &amp; Transaction Ledger
+                        </h2>
+                        <div class="norm-actions">
+                            <button class="btn-secondary" type="button" id="manualIntakeBtn">Thêm thủ công</button>
+                            <button class="btn-secondary" type="button" id="createDemoDossierBtn">Tạo Dossier mẫu</button>
+                            <button class="btn-secondary" type="button" id="loadTxBtn">Tải giao dịch</button>
+                            <button class="btn-primary" type="button" id="normalizeBtn">Chuẩn hóa sao kê</button>
+                        </div>
+                    </div>
+                    <div class="norm-controls">
+                        <label>
+                            Dossier ID (Backend)
+                            <input id="dossierIdInput" type="text" placeholder="Nhập UUID hồ sơ hoặc bấm Tạo Dossier mẫu">
+                        </label>
+                        <label>
+                            External Case ID (DATA_AI)
+                            <input id="externalCaseIdInput" type="text" value="b2000000-0000-4000-8000-000000000001">
+                        </label>
+                        <label class="checkbox-label">
+                            <input id="fetchFromDataAiCheckbox" type="checkbox" checked>
+                            <span>Kéo dữ liệu từ DATA_AI (bỏ chọn để dùng sao kê mẫu 6 tháng)</span>
+                        </label>
+                    </div>
+                    <div id="normStatusMsg" class="norm-status" role="status"></div>
+                    <div id="normSummary" class="norm-summary" hidden></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount (VND)</th>
+                                    <th>Direction</th>
+                                    <th>Cleaned Description</th>
+                                    <th>Category</th>
+                                    <th>Flags</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="normTransactions">
+                                <tr>
+                                    <td colspan="7">Chưa có dữ liệu giao dịch. Hãy chọn Dossier và bấm "Chuẩn hóa sao kê".</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
         </main>
         <dialog id="editor">
@@ -117,6 +166,62 @@
                 <button id="closeEvidence">Close</button>
                 <a id="reviewLink" class="primary" href="document-review.html">Document Review</a>
             </div>
+        </dialog>
+        <dialog id="manualIntakeDialog" class="manual-dialog">
+            <form id="manualIntakeForm">
+                <h2>Thêm thủ công hồ sơ &amp; sao kê giao dịch</h2>
+                <fieldset class="manual-section">
+                    <legend>Thông tin hồ sơ</legend>
+                    <div class="manual-grid">
+                        <label>
+                            Họ tên khách hàng *
+                            <input id="manualFullName" type="text" required maxlength="255" placeholder="Nguyen Van A">
+                        </label>
+                        <label>
+                            Số CCCD *
+                            <input id="manualCitizenId" type="text" required maxlength="64" placeholder="079201009999">
+                        </label>
+                        <label>
+                            Thu nhập khai báo (VND) *
+                            <input id="manualDeclaredIncome" type="number" required min="0" step="1" value="25000000">
+                        </label>
+                        <label>
+                            Số tiền đề xuất vay (VND) *
+                            <input id="manualLoanAmount" type="number" required min="1000000" step="1" value="100000000">
+                        </label>
+                        <label>
+                            Kỳ hạn vay (tháng) *
+                            <input id="manualLoanTenor" type="number" required min="1" max="360" value="24">
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset class="manual-section">
+                    <legend>
+                        <span>Danh sách giao dịch sao kê</span>
+                        <button type="button" class="btn-secondary btn-sm-outline" id="addManualTxRowBtn">+ Thêm dòng</button>
+                    </legend>
+                    <div class="table-wrap">
+                        <table class="manual-tx-table">
+                            <thead>
+                                <tr>
+                                    <th>Ngày giao dịch</th>
+                                    <th>Số tiền (VND)</th>
+                                    <th>Chiều</th>
+                                    <th>Nội dung chuyển khoản</th>
+                                    <th>Phân loại</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="manualTxRows"></tbody>
+                        </table>
+                    </div>
+                </fieldset>
+                <div id="manualIntakeError" class="norm-status error"></div>
+                <div class="actions">
+                    <button type="button" id="cancelManualIntakeBtn">Hủy</button>
+                    <button class="primary" type="submit" id="submitManualIntakeBtn">Lưu &amp; Chuẩn hóa</button>
+                </div>
+            </form>
         </dialog>
     </body>
 </html>

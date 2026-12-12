@@ -1,0 +1,7 @@
+ALTER TABLE dossiers
+    ADD COLUMN IF NOT EXISTS declared_monthly_income NUMERIC(18, 2),
+    ADD COLUMN IF NOT EXISTS external_case_id VARCHAR(64),
+    ADD COLUMN IF NOT EXISTS intake_source VARCHAR(32) NOT NULL DEFAULT 'MANUAL';
+
+ALTER TABLE transaction_ledger
+    ADD COLUMN IF NOT EXISTS source VARCHAR(32) NOT NULL DEFAULT 'DATA_AI';

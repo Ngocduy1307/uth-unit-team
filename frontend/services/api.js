@@ -1,22 +1,87 @@
 const API_BASE_URL = "http://localhost:8080/api/v1";
 
-export async function apiRequest(endpoint, options = {}){
-    const response = await fetch(`${API_BASE_URL}${endpoint}`,{
+export async function apiRequest(endpoint, options = {}) {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
         credentials: "include",
         headers: {
             "Content-Type": "application/json",
             ...options.headers
         }
-
     });
-    if (!response.ok){
-        throw new Error(`HTTP Error: ${response.status}`);
-    }
-     const result = await response.json();
 
-     if (result.success == false){
-        throw new Error(result.message || "API request failed");
-     }
-     return result.data ?? result;
+    let result = null;
+    try {
+        result = await response.json();
+    } catch {
+        result = null;
     }
+
+    if (!response.ok) {
+        const message = result?.message || `HTTP Error: ${response.status}`;
+        throw new Error(message);
+    }
+
+    if (result && result.success === false) {
+        throw new Error(result.message || "API request failed");
+    }
+
+    return result ? (result.data ?? result) : null;
+}
+
+export function fetchDossiersByStatus(status = "DRAFT") {
+    return apiRequest(`/dossiers?status=${encodeURIComponent(status)}`);
+}
+
+export function createDossier(payload) {
+    return apiRequest("/dossiers", {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+
+export function normalizeStatements(dossierId, payload = {}) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/statements/normalize`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+
+export function fetchTransactions(dossierId, normalizedCategory = "") {
+    const query = normalizedCategory
+        ? `?normalizedCategory=${encodeURIComponent(normalizedCategory)}`
+        : "";
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/transactions${query}`);
+}
+
+export function updateTransaction(transactionId, payload) {
+    return apiRequest(`/transactions/${encodeURIComponent(transactionId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload)
+    });
+}
+
+export function fetchIncomeCredits(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income/credits`);
+}
+
+export function matchIncome(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income/match`, {
+        method: "POST",
+        body: JSON.stringify({})
+    });
+}
+
+export function fetchIncomeSummary(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income/summary`);
+}
+
+export function updateIncomeSourceStatus(dossierId, sourceKey, status, note = "") {
+    return apiRequest(
+        `/dossiers/${encodeURIComponent(dossierId)}/income/sources/${encodeURIComponent(sourceKey)}/status`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ status, note })
+        }
+    );
+}

@@ -70,7 +70,7 @@ public class StatementController {
                 statementService.verifyAccount(accountId, request)));
     }
 
-    @PostMapping("/dossiers/{dossierId}/statements/normalize")
+    @PostMapping({"/dossiers/{dossierId}/statements/normalize", "/dossiers/{dossierId}/transactions/normalize"})
     @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")
     @Operation(summary = "Chuẩn hóa giao dịch sao kê 6 tháng, phân loại, phát hiện trùng lặp và bất thường (KAN-187)")
     public ResponseEntity<ApiResponse<StatementNormalizationResponse>> normalizeStatements(

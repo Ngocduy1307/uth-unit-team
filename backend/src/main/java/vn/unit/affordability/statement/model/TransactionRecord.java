@@ -116,6 +116,10 @@ public class TransactionRecord {
     @Column(name = "external_transaction_id", length = 64)
     private String externalTransactionId;
 
+    @Column(name = "source", length = 32, nullable = false)
+    @Builder.Default
+    private String source = "DATA_AI";
+
     @Column(name = "normalized_at")
     private OffsetDateTime normalizedAt;
 

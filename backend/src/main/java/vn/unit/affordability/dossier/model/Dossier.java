@@ -69,6 +69,16 @@ public class Dossier {
     @Column(name = "monthly_declared_living_expense", precision = 18, scale = 2)
     private BigDecimal monthlyDeclaredLivingExpense;
 
+    @Column(name = "declared_monthly_income", precision = 18, scale = 2)
+    private BigDecimal declaredMonthlyIncome;
+
+    @Column(name = "external_case_id", length = 64)
+    private String externalCaseId;
+
+    @Column(name = "intake_source", length = 32, nullable = false)
+    @Builder.Default
+    private String intakeSource = "MANUAL";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

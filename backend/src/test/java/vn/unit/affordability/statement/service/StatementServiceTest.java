@@ -144,12 +144,14 @@ class StatementServiceTest {
                 "dossier-1", request, "maker01", "MAKER");
 
         assertEquals(7, response.getTotalTransactions());
+        assertEquals("MANUAL", response.getSourceSystem());
         assertEquals(2, response.getDuplicateCount());
         assertEquals(1, response.getAnomalyCount());
         assertEquals(6, response.getMonthsCovered());
         assertTrue(response.isHasSixMonthContinuity());
 
         List<TransactionRecordResponse> txs = response.getTransactions();
+        assertEquals("MANUAL", txs.get(0).getSource());
         assertEquals("SALARY", txs.get(0).getNormalizedCategory());
         assertEquals("CTY ABC TRA LUONG T01/2026", txs.get(0).getNormalizedDescription());
         assertTrue(txs.get(0).getIsDuplicate());
