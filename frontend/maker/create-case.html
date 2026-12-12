@@ -1,201 +1,220 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Create Cases | FinSight AI</title>
+    <title>Create Case | FinSight AI</title>
 
-    <link rel="stylesheet" href="./create-case.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./create-case.css">
+
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script defer src="./maker-sidebar.js"></script>
+    <script defer src="./create-case.js"></script>
 </head>
 
 <body>
+    <div class="app-layout">
 
-<div class="app">
+        <!-- SIDEBAR -->
+        <aside id="maker-sidebar" class="sidebar"></aside>
 
-    <!-- SIDEBAR -->
-    <aside id="maker-sidebar" class="sidebar"></aside>
+        <!-- MAIN CONTENT -->
+        <main class="main">
 
-    <!-- MAIN CONTENT -->
-    <main class="main">
+            <!-- HEADER -->
+            <header class="header">
+                <h1>Create Case</h1>
 
-        <!-- HEADER -->
-        <header class="header">
+                <div class="header-right">
+                    <i data-lucide="bell"></i>
 
-            <h1>Create Cases</h1>
+                    <div class="avatar">
+                        <i data-lucide="user-round"></i>
+                    </div>
 
-            <div class="header-right">
+                    <div class="user-info">
+                        <strong>MAK001</strong>
+                        <span>Maker</span>
+                    </div>
 
-                <i data-lucide="bell"></i>
-
-                <div class="avatar">
-                    <i data-lucide="user-round"></i>
+                    <i data-lucide="chevron-down"></i>
                 </div>
+            </header>
 
-                <div class="user-info">
-                    <strong>MAK001</strong>
-                    <span>Maker</span>
-                </div>
+            <div class="content">
 
-                <i data-lucide="chevron-down"></i>
+                <!-- INTRODUCTION -->
+                <section class="intro">
+                    <div class="intro-icon">
+                        <i data-lucide="file-plus"></i>
+                    </div>
 
+                    <div class="intro-text">
+                        <h2>Create a new case</h2>
+                        <p>
+                            Enter customer and loan information
+                            to initiate a new application.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- CREATE CASE FORM -->
+                <form id="createCaseForm" class="case-form">
+
+                    <!-- CUSTOMER INFORMATION -->
+                    <h2 class="section-title">
+                        <i data-lucide="user-round"></i>
+                        Customer Information
+                    </h2>
+
+                    <div class="form-grid two-columns">
+
+                        <div class="form-group">
+                            <label for="fullName">
+                                Full Name <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="fullName"
+                                placeholder="Enter customer name"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="customerId">
+                                Customer ID <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="customerId"
+                                placeholder="Enter customer ID"
+                                required>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="phone">
+                                Phone Number
+                                <span class="optional">(optional)</span>
+                            </label>
+
+                            <input
+                                type="tel"
+                                id="phone"
+                                placeholder="Enter phone number">
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <!-- LOAN INFORMATION -->
+                    <h2 class="section-title">
+                        <i data-lucide="database"></i>
+                        Loan Information
+                    </h2>
+
+                    <div class="form-grid three-columns">
+
+                        <div class="form-group">
+                            <label for="applicationType">
+                                Loan Product
+                                <span class="required">*</span>
+                            </label>
+
+                            <select id="applicationType" required>
+                                <option value="">Select loan product</option>
+                                <option value="Personal Loan">Personal Loan</option>
+                                <option value="Installment Loan">Installment Loan</option>
+                                <option value="Home Loan">Home Loan</option>
+                                <option value="Car Loan">Car Loan</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="requestAmount">
+                                Requested Loan Amount (VND)
+                                <span class="required">*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                inputmode="numeric"
+                                id="requestAmount"
+                                placeholder="Enter amount (e.g., 100,000,000)"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="loanTerm">
+                                Loan Term
+                                <span class="required">*</span>
+                            </label>
+
+                            <select id="loanTerm" required>
+                                <option value="">Select loan term</option>
+                                <option value="6">6 months</option>
+                                <option value="12">12 months</option>
+                                <option value="24">24 months</option>
+                                <option value="36">36 months</option>
+                                <option value="48">48 months</option>
+                                <option value="60">60 months</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="purpose">
+                                Purpose of Loan
+                                <span class="optional">(optional)</span>
+                            </label>
+
+                            <select id="purpose">
+                                <option value="">Select loan purpose</option>
+                                <option value="Personal Expenses">Personal Expenses</option>
+                                <option value="Home Purchase">Home Purchase</option>
+                                <option value="Vehicle Purchase">Vehicle Purchase</option>
+                                <option value="Education">Education</option>
+                                <option value="Business">Business</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="notes">
+                                Notes
+                                <span class="optional">(optional)</span>
+                            </label>
+
+                            <textarea
+                                id="notes"
+                                placeholder="Enter additional information..."></textarea>
+                        </div>
+
+                    </div>
+
+                    <!-- ACTION BUTTONS -->
+                    <div class="form-actions">
+
+                        <button type="button"
+                            id="cancelBtn"
+                            class="btn-cancel">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="btn-create">
+                            Create Case
+                            <i data-lucide="arrow-right"></i>
+                        </button>
+
+                    </div>
+
+                </form>
             </div>
-
-        </header>
-
-        <div class="content">
-
-            <!-- INTRODUCTION -->
-            <section class="intro">
-                <h2>Create a new case</h2>
-                <p>
-                    Enter customer and loan information
-                    to initiate a new application.
-                </p>
-            </section>
-
-            <!-- CREATE CASE FORM -->
-            <form id="createCaseForm" class="case-form">
-
-                <h2>Customer Information</h2>
-
-                <div class="form-grid two-columns">
-
-                    <div class="form-group">
-                        <label for="fullName">
-                            Full Name <span>*</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="fullName"
-                            placeholder="Enter customer name"
-                            required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="customerId">
-                            Customer ID <span>*</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="customerId"
-                            placeholder="Enter customer ID"
-                            required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="phone">Phone Number</label>
-                        <input
-                            type="tel"
-                            id="phone"
-                            placeholder="Enter phone number">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="email">Email</label>
-                        <input
-                            type="email"
-                            id="email"
-                            placeholder="Enter email address">
-                    </div>
-
-                </div>
-
-                <hr>
-
-                <h2>Loan Information</h2>
-
-                <div class="form-grid three-columns">
-
-                    <div class="form-group">
-                        <label for="applicationType">
-                            Application Type <span>*</span>
-                        </label>
-
-                        <select id="applicationType" required>
-                            <option value="">Select application type</option>
-                            <option value="Personal Loan">Personal Loan</option>
-                            <option value="Installment Loan">Installment Loan</option>
-                            <option value="Home Loan">Home Loan</option>
-                            <option value="Car Loan">Car Loan</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="requestAmount">
-                            Request Amount <span>*</span>
-                        </label>
-
-                        <input
-                            type="number"
-                            id="requestAmount"
-                            min="1"
-                            placeholder="Enter amount (VND)"
-                            required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="loanTerm">
-                            Loan Term <span>*</span>
-                        </label>
-
-                        <select id="loanTerm" required>
-                            <option value="">Select loan term</option>
-                            <option value="6">6 months</option>
-                            <option value="12">12 months</option>
-                            <option value="24">24 months</option>
-                            <option value="36">36 months</option>
-                            <option value="48">48 months</option>
-                            <option value="60">60 months</option>
-                        </select>
-                    </div>
-
-                </div>
-
-                <div class="form-group full-width">
-                    <label for="purpose">Purpose of Loan</label>
-
-                    <input
-                        type="text"
-                        id="purpose"
-                        placeholder="Enter loan purpose">
-                </div>
-
-                <div class="form-group full-width">
-                    <label for="notes">Notes (Optional)</label>
-
-                    <textarea
-                        id="notes"
-                        placeholder="Enter additional information...">
-                    </textarea>
-                </div>
-
-                <!-- BUTTONS -->
-                <div class="form-actions">
-
-                    <button type="button" id="cancelBtn" class="btn-cancel">
-                        Cancel
-                    </button>
-
-                    <button type="submit" class="btn-create">
-                        Create & Continue
-                        <i data-lucide="arrow-right"></i>
-                    </button>
-
-                </div>
-
-            </form>
-
-        </div>
-
-    </main>
-
-</div>
-
-<script defer src="create-case.js"></script>
-
+        </main>
+    </div>
 </body>
 </html>

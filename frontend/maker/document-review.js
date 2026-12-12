@@ -1,274 +1,490 @@
 
 const $ = id => document.getElementById(id);
 
-// Mock data
+// ================= MOCK DATA =================
+
 const customers = {
-  'CASE-005': 'Le Van C',
-  'CASE-025': 'Le Van C',
-  'CASE-024': 'Nguyen Van A',
-  'CASE-023': 'Tran Thi B',
-  'CASE-022': 'Pham Thi D'
+    "CASE-001": "Nguyen Van A",
+    "CASE-002": "Tran Thi B",
+    "CASE-003": "Le Van C",
+    "CASE-004": "Pham Thi D"
 };
 
 const records = {};
-let type = 'salary';
+const zoomLevels = [75, 100, 125, 150];
 
+let type = "salary";
+let zoom = 100;
 
-// Initialize document data
+function createField(label, value, confidence) {
+    return {
+        label,
+        value,
+        sourceValue: value,
+        confidence
+    };
+}
+
 for (const [id, name] of Object.entries(customers)) {
-  records[id] = {
-    salary: {
-      file: 'Salary_01.pdf',
-      ocrStatus: 'Completed',
-      fields: [
-        ['Employee Name', name, 98],
-        ['Salary Period', '10/2026', 95],
-        ['Net Salary (VND)', '30,000,000', 72]
-      ],
-      state: 'Not verified'
-    },
+    records[id] = {
+        supplement: null,
 
-    bank: {
-      file: 'Bank_Statement_01.pdf',
-      ocrStatus: 'Completed',
-      fields: [
-        ['Account Holder', name, 99],
-        ['Statement Period', '10/2026', 96],
-        ['Total Credits (VND)', '32,000,000', 76]
-      ],
-      state: 'Not verified'
-    }
-  };
+        salary: {
+            file: "Salary_01.pdf",
+            ocrStatus: "Completed",
+            state: "Needs Review",
 
-  $('caseSelect').add(
-    new Option(`${id} · ${name}`, id)
-  );
+            fields: [
+                createField("Employee Name", name, 98),
+                createField("Salary Period", "10/2026", 95),
+                createField("Net Salary (VND)", "30,000,000", 72)
+            ]
+        },
+
+        bank: {
+            file: "Bank_Statement_01.pdf",
+            ocrStatus: "Completed",
+            state: "Needs Review",
+
+            fields: [
+                createField("Account Holder", name, 99),
+                createField("Statement Period", "10/2026", 96),
+                createField("Total Credits (VND)", "32,000,000", 76)
+            ]
+        }
+    };
+
+    $("caseSelect").add(
+        new Option(`${id} – ${name}`, id)
+    );
 }
 
-// Get Case ID from URL
+const caseId = () => $("caseSelect").value;
+const currentCase = () => records[caseId()];
+const current = () => currentCase()[type];
+
+function refreshIcons() {
+    window.lucide?.createIcons();
+}
+
+// ================= URL CASE ID =================
+
 const requested = new URLSearchParams(
-  location.search
-).get('caseId');
+    location.search
+).get("caseId");
 
-if (Object.hasOwn(customers, requested)) {
-  $('caseSelect').value = requested;
+if (requested && Object.hasOwn(customers, requested)) {
+    $("caseSelect").value = requested;
 }
 
-// Get current document
-const current = () =>
-  records[$('caseSelect').value][type];
+// ================= ORIGINAL DOCUMENT =================
 
-// Render document information
-function render() {
-  const doc = current();
-  const name = customers[$('caseSelect').value];
+function renderOriginal() {
+    const name = customers[caseId()];
 
-  $('filename').textContent = doc.file;
+    const salary = type === "salary";
 
-  // Original document preview
-  $('original').innerHTML = type === 'salary'
-    ? `
-      <h3>ABC Company Limited</h3>
-      <strong>Payroll Slip</strong>
-      <p>Salary Period: 10/2026</p>
-      <hr>
+    $("filename").textContent = current().file;
 
-      <p>Employee Name: <strong>${name}</strong></p>
+    $("original").innerHTML = `
+        <h3>
+            ${salary ? "ABC Company Limited" : "ABC Bank"}
+        </h3>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Earnings</th>
-            <th>Amount (VND)</th>
-          </tr>
-        </thead>
+        <div class="paper-line">
+            <strong>
+                ${salary ? "Payroll Slip" : "Bank Statement"}
+            </strong>
 
-        <tbody>
-          <tr>
-            <td>Basic Salary</td>
-            <td>25,000,000</td>
-          </tr>
-          <tr>
-            <td>Allowance</td>
-            <td>5,000,000</td>
-          </tr>
-          <tr>
-            <th>Net Salary</th>
-            <th>30,000,000</th>
-          </tr>
-        </tbody>
-      </table>
-    `
-    : `
-      <h3>ABC Bank</h3>
-      <strong>Bank Statement</strong>
-      <p>Statement Period: 10/2026</p>
-      <hr>
+            <span>Period: 10/2026</span>
+        </div>
 
-      <p>Account Holder: <strong>${name}</strong></p>
+        <hr>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Transaction</th>
-            <th>Amount (VND)</th>
-          </tr>
-        </thead>
+        <div class="paper-line">
+            <span>
+                ${salary ? "Employee Name:" : "Account Holder:"}
+            </span>
 
-        <tbody>
-          <tr>
-            <td>Salary Credit</td>
-            <td>30,000,000</td>
-          </tr>
-          <tr>
-            <td>Other Credit</td>
-            <td>2,000,000</td>
-          </tr>
-          <tr>
-            <th>Total Credits</th>
-            <th>32,000,000</th>
-          </tr>
-        </tbody>
-      </table>
+            <strong id="originalName"></strong>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>${salary ? "Earnings" : "Transaction"}</th>
+                    <th>Amount (VND)</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <td>${salary ? "Basic Salary" : "Salary Credit"}</td>
+                    <td>${salary ? "25,000,000" : "30,000,000"}</td>
+                </tr>
+
+                <tr>
+                    <td>${salary ? "Allowance" : "Other Credit"}</td>
+                    <td>${salary ? "5,000,000" : "2,000,000"}</td>
+                </tr>
+
+                <tr>
+                    <th>${salary ? "Net Salary" : "Total Credits"}</th>
+                    <th>${salary ? "30,000,000" : "32,000,000"}</th>
+                </tr>
+            </tbody>
+        </table>
     `;
 
-  // Render AI-extracted information
-  $('fields').replaceChildren();
+    $("originalName").textContent = name;
 
-  doc.fields.forEach(field => {
-    const row = document.createElement('tr');
+    applyZoom();
+}
 
-    // Highlight low confidence
-    if (field[2] < 80) {
-      row.className = 'low';
+// ================= EXTRACTED FIELDS =================
+
+function renderFields() {
+    const doc = current();
+    const tbody = $("fields");
+
+    tbody.replaceChildren();
+
+    const extracted = doc.ocrStatus === "Completed";
+
+    if (!extracted) {
+        const row = tbody.insertRow();
+        const cell = row.insertCell();
+
+        cell.colSpan = 3;
+        cell.textContent = "OCR results are not available yet.";
+
+        $("warning").hidden = true;
+        return;
     }
 
-    const label = row.insertCell();
-    label.textContent = field[0];
+    doc.fields.forEach(field => {
+        const row = tbody.insertRow();
 
-    const input = document.createElement('input');
+        const low = field.confidence < 80;
 
-    input.value = field[1];
-    input.setAttribute('aria-label', field[0]);
-    input.required = true;
+        if (low) {
+            row.className = "low";
+        }
 
-    // Update extracted value
-    input.addEventListener('input', () => {
-      field[1] = input.value;
-      doc.state = 'Edited · verification required';
-      doc.reason = '';
+        row.insertCell().textContent = field.label;
 
-      showState();
+        const valueCell = row.insertCell();
+
+        const input = document.createElement("input");
+
+        input.value = field.value;
+        input.required = true;
+
+        input.disabled = Boolean(currentCase().supplement);
+
+        input.setAttribute("aria-label", field.label);
+
+        input.addEventListener("input", () => {
+            field.value = input.value;
+
+            doc.state = "Needs Review";
+
+            showState();
+        });
+
+        valueCell.append(input);
+
+        if (low) {
+            const source = document.createElement("small");
+
+            source.className = "source-value";
+
+            source.textContent =
+                "Source Value: " + field.sourceValue;
+
+            valueCell.append(source);
+        }
+
+        const confidence = document.createElement("span");
+
+        confidence.className = "confidence";
+        confidence.textContent = field.confidence + "%";
+
+        row.insertCell().append(confidence);
     });
 
-    row.insertCell().append(input);
+    renderWarning();
+}
 
-    row.insertCell().textContent = field[2] + '%';
+// ================= LOW CONFIDENCE =================
 
-    $('fields').append(row);
-  });
+function renderWarning() {
+    const doc = current();
 
-  // Display confidence warning
-  $('warning').textContent = doc.fields.some(
-    field => field[2] < 80
-  )
-    ? 'Check highlighted values against the original document.'
-    : '';
-
-  // Update active tab
-  document.querySelectorAll('[data-type]').forEach(button => {
-    button.setAttribute(
-      'aria-pressed',
-      String(button.dataset.type === type)
+    const lowFields = doc.fields.filter(
+        field => field.confidence < 80
     );
-  });
 
-  showState();
+    $("warning").hidden =
+        !lowFields.length || doc.state === "Verified";
+
+    $("warningText").textContent = lowFields.map(field =>
+        `Low confidence (${field.confidence}%). ` +
+        `Please verify ${field.label.toLowerCase()} ` +
+        `or request additional documents.`
+    ).join(" ");
 }
 
-// Display document review status
+// ================= REVIEW STATUS =================
+
 function showState() {
-  const doc = current();
+    const doc = current();
+    const record = currentCase();
 
-  $('reviewState').textContent =
-    doc.state + (doc.reason ? ' — ' + doc.reason : '');
+    const ocr = $("ocrStatus");
+
+    ocr.textContent = doc.ocrStatus === "Completed"
+        ? "Extracted"
+        : doc.ocrStatus;
+
+    ocr.className =
+        "badge " + doc.ocrStatus.toLowerCase();
+
+    const state = record.supplement
+        ? "Needs Supplement"
+        : doc.state;
+
+    const review = $("reviewStatus");
+
+    review.textContent = state;
+
+    review.className =
+        "badge " + state.toLowerCase().replaceAll(" ", "-");
+
+    const allVerified = ["salary", "bank"].every(key =>
+        record[key].state === "Verified" &&
+        record[key].ocrStatus === "Completed"
+    );
+
+    $("verify").disabled =
+        doc.ocrStatus !== "Completed" ||
+        doc.state === "Verified" ||
+        Boolean(record.supplement);
+
+    $("request").disabled = Boolean(record.supplement);
+
+    $("continue").disabled =
+        !allVerified || Boolean(record.supplement);
+
+    $("reviewState").textContent = record.supplement
+        ? "Supplement requested: " + record.supplement.reason
+        : doc.state === "Verified"
+            ? "Information verified by MAK001."
+            : "";
+
+    renderWarning();
+
+    if (doc.ocrStatus !== "Completed") {
+        $("warning").hidden = true;
+    }
 }
 
-// Change customer case
-$('caseSelect').addEventListener('change', render);
+// ================= MAIN RENDER =================
 
-// Switch Salary Slip / Bank Statement
-document.querySelectorAll('[data-type]').forEach(button => {
-  button.addEventListener('click', () => {
-    type = button.dataset.type;
+function render() {
+    document.querySelectorAll("[data-type]").forEach(button => {
+        button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.type === type)
+        );
+    });
+
+    renderOriginal();
+    renderFields();
+    showState();
+    refreshIcons();
+}
+
+// ================= SWITCH DOCUMENT =================
+
+$("caseSelect").addEventListener("change", () => {
+    type = "salary";
+    zoom = 100;
     render();
-  });
 });
 
-// Open Flag for Review dialog
-$('flag').addEventListener('click', () => {
-  $('reason').value = current().reason || '';
-  $('flagDialog').showModal();
+document.querySelectorAll("[data-type]").forEach(button => {
+    button.addEventListener("click", () => {
+        type = button.dataset.type;
+        zoom = 100;
+        render();
+    });
 });
 
-// Close dialog
-$('cancel').addEventListener('click', () => {
-  $('flagDialog').close();
+// ================= VERIFY INFORMATION =================
+
+$("verify").addEventListener("click", () => {
+    if ($("verify").disabled) return;
+
+    const inputs = [
+        ...$("fields").querySelectorAll("input")
+    ];
+
+    const empty = inputs.find(input => !input.value.trim());
+
+    if (empty) {
+        empty.focus();
+
+        $("reviewState").textContent =
+            "Please complete all fields before verifying.";
+
+        return;
+    }
+
+    const confirmed = confirm(
+        "Confirm that you have checked all extracted values " +
+        "against the original document?"
+    );
+
+    if (!confirmed) return;
+
+    current().state = "Verified";
+
+    showState();
 });
 
-// Confirm Flag for Review
-$('flagForm').addEventListener('submit', event => {
-  event.preventDefault();
+// ================= REQUEST SUPPLEMENT =================
 
-  const reason = $('reason').value.trim();
+$("request").addEventListener("click", () => {
+    $("documentType").value = type;
+    $("reason").value = "";
 
-  if (!reason) {
-    $('reason').focus();
-    return;
-  }
-
-  current().state = 'Flagged for review';
-  current().reason = reason;
-
-  $('flagDialog').close();
-
-  showState();
+    $("requestDialog").showModal();
 });
 
-// Verify Information
-$('verify').addEventListener('click', () => {
-  const inputs = [
-    ...$('fields').querySelectorAll('input')
-  ];
-
-  const empty = inputs.find(
-    input => !input.value.trim()
-  );
-
-  // Validate required fields
-  if (empty) {
-    empty.focus();
-
-    $('reviewState').textContent =
-      'Please complete all fields before verifying.';
-
-    return;
-  }
-
-  // Confirm verification
-  const confirmed = confirm(
-    'Confirm that you have checked all extracted values against the original document?'
-  );
-
-  if (!confirmed) {
-    return;
-  }
-
-  current().state = 'Verified by Maker01';
-  current().reason = '';
-
-  showState();
+$("cancel").addEventListener("click", () => {
+    $("requestDialog").close();
 });
 
-// Initial render
+$("requestForm").addEventListener("submit", event => {
+    event.preventDefault();
+
+    const reason = $("reason").value.trim();
+
+    if (!reason) {
+        $("reason").focus();
+        return;
+    }
+
+    const record = currentCase();
+
+    record.supplement = {
+        category: $("documentType").value,
+        reason
+    };
+
+    record.salary.state = "Needs Review";
+    record.bank.state = "Needs Review";
+
+    $("requestDialog").close();
+
+    render();
+
+    alert(
+        "Supplement request recorded in demo mode. " +
+        "No request has been sent to the server."
+    );
+});
+
+// ================= ZOOM DOCUMENT =================
+
+function applyZoom() {
+    $("original").style.zoom = zoom / 100;
+
+    $("zoomLevel").value = String(zoom);
+
+    $("zoomOut").disabled = zoom === zoomLevels[0];
+
+    $("zoomIn").disabled =
+        zoom === zoomLevels[zoomLevels.length - 1];
+}
+
+$("zoomLevel").addEventListener("change", event => {
+    zoom = Number(event.target.value);
+    applyZoom();
+});
+
+$("zoomIn").addEventListener("click", () => {
+    const index = zoomLevels.indexOf(zoom);
+
+    if (index < zoomLevels.length - 1) {
+        zoom = zoomLevels[index + 1];
+        applyZoom();
+    }
+});
+
+$("zoomOut").addEventListener("click", () => {
+    const index = zoomLevels.indexOf(zoom);
+
+    if (index > 0) {
+        zoom = zoomLevels[index - 1];
+        applyZoom();
+    }
+});
+
+// ================= EXPAND DOCUMENT =================
+
+$("expand").addEventListener("click", () => {
+    $("expandedDocument").innerHTML = $("original").innerHTML;
+
+    const duplicateId =
+        $("expandedDocument").querySelector("#originalName");
+
+    duplicateId?.removeAttribute("id");
+
+    $("previewDialog").showModal();
+});
+
+$("closePreview").addEventListener("click", () => {
+    $("previewDialog").close();
+});
+
+// ================= DOWNLOAD DEMO DOCUMENT =================
+
+$("download").addEventListener("click", () => {
+    const content =
+        "DEMO DOCUMENT\n\n" + $("original").innerText;
+
+    const blob = new Blob(
+        [content],
+        { type: "text/plain;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = current().file.replace(
+        /\.pdf$/i,
+        "_demo.txt"
+    );
+
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// ================= CONTINUE =================
+
+$("continue").addEventListener("click", () => {
+    if ($("continue").disabled) return;
+
+    location.href =
+        "./income-analysis.html?caseId=" +
+        encodeURIComponent(caseId());
+});
+
+// ================= INITIAL RENDER =================
+
 render();

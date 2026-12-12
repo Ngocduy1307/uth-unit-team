@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", () => {
 
     // Initialize icons
@@ -5,24 +6,38 @@ document.addEventListener("DOMContentLoaded", () => {
         window.lucide.createIcons();
     }
 
-    const form = document.getElementById("createCaseForm");
-    const cancelBtn = document.getElementById("cancelBtn");
+    const $ = id => document.getElementById(id);
 
-    // Cancel button
-    cancelBtn.addEventListener("click", () => {
+    const form = $("createCaseForm");
+    const amount = $("requestAmount");
+
+    // Format loan amount
+    amount.addEventListener("input", () => {
+
+        const value = amount.value.replace(/\D/g, "");
+
+        amount.value = value.replace(
+            /\B(?=(\d{3})+(?!\d))/g,
+            ","
+        );
+
+    });
+
+    // Cancel
+    $("cancelBtn").addEventListener("click", () => {
 
         const confirmed = confirm(
             "Are you sure you want to cancel this case?"
         );
 
         if (confirmed) {
-            window.location.href = "dashboard.html";
+            window.location.href = "./dashboard.html";
         }
 
     });
 
     // Create case
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", event => {
 
         event.preventDefault();
 
@@ -30,32 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
             caseId: "DEMO-" + Date.now(),
 
-            fullName:
-                document.getElementById("fullName").value.trim(),
+            fullName: $("fullName").value.trim(),
 
-            customerId:
-                document.getElementById("customerId").value.trim(),
+            customerId: $("customerId").value.trim(),
 
-            phone:
-                document.getElementById("phone").value.trim(),
+            phone: $("phone").value.trim(),
 
-            email:
-                document.getElementById("email").value.trim(),
+            applicationType: $("applicationType").value,
 
-            applicationType:
-                document.getElementById("applicationType").value,
+            requestAmount: Number(
+                amount.value.replaceAll(",", "")
+            ),
 
-            requestAmount:
-                Number(document.getElementById("requestAmount").value),
+            loanTerm: Number($("loanTerm").value),
 
-            loanTerm:
-                Number(document.getElementById("loanTerm").value),
+            purpose: $("purpose").value,
 
-            purpose:
-                document.getElementById("purpose").value.trim(),
-
-            notes:
-                document.getElementById("notes").value.trim(),
+            notes: $("notes").value.trim(),
 
             status: "Draft",
 
@@ -63,15 +69,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         };
 
-        // Validate required information
+        // Validate required fields
         if (
             !caseData.fullName ||
             !caseData.customerId ||
             !caseData.applicationType ||
+            !Number.isSafeInteger(caseData.requestAmount) ||
             caseData.requestAmount <= 0 ||
             !caseData.loanTerm
         ) {
-            alert("Please complete all required fields.");
+            alert("Please complete all required fields correctly.");
             return;
         }
 
@@ -81,8 +88,12 @@ document.addEventListener("DOMContentLoaded", () => {
             "Case ID: " + caseData.caseId
         );
 
-        // Enable after Document Upload is implemented
-        // window.location.href = "document-upload.html";
+        // TODO: Connect Create Case API
+
+        // Redirect after successful API response
+        // window.location.href =
+        //     "./document-upload.html?caseId=" +
+        //     encodeURIComponent(caseData.caseId);
 
     });
 

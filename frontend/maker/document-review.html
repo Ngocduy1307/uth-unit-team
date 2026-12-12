@@ -1,92 +1,255 @@
+
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Document Review | FinSight AI</title>
-        <link rel="stylesheet" href="maker-sidebar.css">
-        <link rel="stylesheet" href="document-review.css">
-        <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
-        <script defer src="maker-sidebar.js"></script>
-        <script defer src="document-review.js"></script>
-    </head>
-    <body>
-        <div class="app-layout">
-            <aside id="maker-sidebar"></aside>
-            <main>
-                <header class="topbar">
-                    <h1>Document Review</h1>
-                    <div class="profile">
-                        <i data-lucide="bell"></i>
-                        <i class="avatar" data-lucide="user-round"></i>
-                        <div>
-                            <strong>Maker01</strong>
-                            <small>Maker</small>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Document Review | FinSight AI</title>
+
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./document-review.css">
+
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script defer src="./document-review.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <aside id="maker-sidebar" class="sidebar"></aside>
+
+        <main>
+            <!-- HEADER -->
+            <header class="topbar">
+                <h1>Document Review</h1>
+
+                <div class="profile">
+                    <i data-lucide="bell"></i>
+
+                    <span class="avatar">
+                        <i data-lucide="user-round"></i>
+                    </span>
+
+                    <div>
+                        <strong>MAK001</strong>
+                        <small>Maker</small>
+                    </div>
+
+                    <i data-lucide="chevron-down"></i>
+                </div>
+            </header>
+
+            <div class="content">
+                <section class="card">
+
+                    <!-- CASE INFORMATION -->
+                    <div class="case-picker">
+                        <div class="case-select">
+                            <label for="caseSelect">Case</label>
+                            <select id="caseSelect"></select>
+                        </div>
+
+                        <div class="case-status">
+                            <strong>OCR Status:</strong>
+                            <span id="ocrStatus" class="badge">
+                                Pending
+                            </span>
+                        </div>
+
+                        <div class="case-status">
+                            <strong>Review Status:</strong>
+                            <span id="reviewStatus" class="badge">
+                                Needs Review
+                            </span>
                         </div>
                     </div>
-                </header>
-                <div class="content">
-                    <section class="card case-picker">
-                        <label for="caseSelect">Case</label>
-                        <select id="caseSelect"></select>
-                    </section>
-                    <section class="card">
-                        <div class="tabs" aria-label="Document type">
-                            <button data-type="salary" aria-pressed="true">Salary Slip</button>
-                            <button data-type="bank" aria-pressed="false">Bank Statement</button>
-                             <div class="ocr-status">
-                                <span>OCR Status:</span>
-                                <span id="ocrStatus" class="ocr-badge" role="status">
-                                Pending
-                                </span>
-                            </div>
-                        </div>
-                        <div class="review-grid">
-                            <section>
-                                <h2>Original Document</h2>
-                                <div class="viewer">
-                                    <div id="filename"></div>
+
+                    <!-- DOCUMENT TABS -->
+                    <div class="tabs" aria-label="Document type">
+                        <button data-type="salary" aria-pressed="true">
+                            <i data-lucide="file-text"></i>
+                            Salary Slip
+                        </button>
+
+                        <button data-type="bank" aria-pressed="false">
+                            <i data-lucide="file-text"></i>
+                            Bank Statement
+                        </button>
+                    </div>
+
+                    <div class="review-grid">
+
+                        <!-- ORIGINAL DOCUMENT -->
+                        <section>
+                            <h2>Original Document</h2>
+
+                            <div class="viewer">
+                                <div class="viewer-header">
+                                    <i data-lucide="file-text"></i>
+                                    <strong id="filename"></strong>
+
+                                    <div class="viewer-actions">
+                                        <button id="download"
+                                            type="button"
+                                            aria-label="Download demo document">
+                                            <i data-lucide="download"></i>
+                                        </button>
+
+                                        <button id="expand"
+                                            type="button"
+                                            aria-label="Expand document">
+                                            <i data-lucide="external-link"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="paper-container">
                                     <article id="original" class="paper"></article>
-                                    <div class="page-number">1/1</div>
                                 </div>
-                            </section>
-                            <section class="extracted">
-                                <h2>AI-Extracted Information</h2>
-                                <div class="table-wrap">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Field</th>
-                                                <th>Extracted Value</th>
-                                                <th>Confidence</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="fields"></tbody>
-                                    </table>
+
+                                <div class="viewer-controls">
+                                    <button type="button" disabled
+                                        aria-label="Previous page">
+                                        <i data-lucide="chevron-left"></i>
+                                    </button>
+
+                                    <span>1 / 1</span>
+
+                                    <button type="button" disabled
+                                        aria-label="Next page">
+                                        <i data-lucide="chevron-right"></i>
+                                    </button>
+
+                                    <div class="control-divider"></div>
+
+                                    <button id="zoomOut"
+                                        type="button"
+                                        aria-label="Zoom out">
+                                        <i data-lucide="minus"></i>
+                                    </button>
+
+                                    <select id="zoomLevel" aria-label="Zoom level">
+                                        <option value="75">75%</option>
+                                        <option value="100" selected>100%</option>
+                                        <option value="125">125%</option>
+                                        <option value="150">150%</option>
+                                    </select>
+
+                                    <button id="zoomIn"
+                                        type="button"
+                                        aria-label="Zoom in">
+                                        <i data-lucide="plus"></i>
+                                    </button>
                                 </div>
-                                <p id="warning" class="warning"></p>
-                                <p id="reviewState" role="status"></p>
-                            </section>
-                        </div>
-                        <footer>
-                            <button class="secondary" id="flag">Flag for Review</button>
-                            <button class="primary" id="verify">Verify Information</button>
-                        </footer>
-                    </section>
-                </div>
-            </main>
+                            </div>
+                        </section>
+
+                        <!-- AI EXTRACTED INFORMATION -->
+                        <section class="extracted">
+                            <h2>AI-Extracted Information</h2>
+
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Field</th>
+                                            <th>
+                                                Extracted Value
+                                                <span class="editable">
+                                                    (Editable)
+                                                </span>
+                                            </th>
+                                            <th>Confidence</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody id="fields"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="warning" class="warning" hidden>
+                                <i data-lucide="triangle-alert"></i>
+                                <span id="warningText"></span>
+                            </div>
+
+                            <p id="reviewState" role="status"></p>
+                        </section>
+
+                    </div>
+
+                    <!-- ACTION BUTTONS -->
+                    <footer class="review-footer">
+                        <button class="secondary" id="request">
+                            <i data-lucide="plus"></i>
+                            Request Supplement
+                        </button>
+
+                        <button class="primary" id="verify">
+                            <i data-lucide="check"></i>
+                            Verify Information
+                        </button>
+
+                        <button class="primary" id="continue" disabled>
+                            <i data-lucide="arrow-right"></i>
+                            Continue to Income Analysis
+                        </button>
+                    </footer>
+
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- REQUEST SUPPLEMENT DIALOG -->
+    <dialog id="requestDialog">
+        <form id="requestForm">
+            <h2>Request Supplement</h2>
+
+            <p>
+                Specify the missing or incorrect documents
+                that need to be supplemented.
+            </p>
+
+            <label for="documentType">Document type</label>
+
+            <select id="documentType">
+                <option value="salary">Salary Slip</option>
+                <option value="bank">Bank Statement</option>
+                <option value="supporting">Supporting Documents</option>
+            </select>
+
+            <label for="reason">Reason / Required documents</label>
+
+            <textarea id="reason"
+                required
+                rows="4"
+                placeholder="Enter the required documents..."></textarea>
+
+            <footer>
+                <button type="button" class="secondary" id="cancel">
+                    Cancel
+                </button>
+
+                <button type="submit" class="primary">
+                    Confirm Request
+                </button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- EXPANDED DOCUMENT -->
+    <dialog id="previewDialog">
+        <div class="preview-header">
+            <h2>Original Document</h2>
+
+            <button id="closePreview" aria-label="Close preview">
+                <i data-lucide="x"></i>
+            </button>
         </div>
-        <dialog id="flagDialog">
-            <form id="flagForm">
-                <h2>Flag for Review</h2>
-                <p>Explain why this document needs further review.</p>
-                <label for="reason">Reason</label>
-                <textarea id="reason" required rows="4" placeholder="Enter review reason..."></textarea>
-                <footer>
-                    <button type="button" class="secondary" id="cancel">Cancel</button>
-                    <button class="primary" type="submit">Confirm Flag</button>
-                </footer>
-            </form>
-        </dialog>
-    </body>
-    </html>
+
+        <article id="expandedDocument" class="paper"></article>
+    </dialog>
+
+</body>
+</html>

@@ -1,33 +1,31 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
     <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Customer Cases | FinSight AI</title>
-
         <link rel="stylesheet" href="maker-sidebar.css">
         <link rel="stylesheet" href="customer-cases.css">
-
-        <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
         <script defer src="maker-sidebar.js"></script>
-        <script defer src="customer-cases.js"></script>
-        
+        <script type="module" src="customer-cases.js"></script>
     </head>
     <body>
         <div class="app-layout">
             <aside id="maker-sidebar"></aside>
-
             <main>
                 <header class="topbar">
                     <h1>Customer Cases</h1>
-                    <div class="profile">
-                        <i data-lucide="bell"></i>
-                        <i class="avatar" data-lucide="user-round"></i>
+                    <div class="upload-account">
+                        <i data-lucide="bell" aria-hidden="true"></i>
+                        <span class="upload-account-avatar">
+                            <i data-lucide="user-round" aria-hidden="true"></i>
+                        </span>
                         <div>
-                            <strong>Maker01</strong>
+                            <strong>MAK001</strong>
                             <small>Maker</small>
                         </div>
+                        <i data-lucide="chevron-down" aria-hidden="true"></i>
                     </div>
                 </header>
                 <section class="case-card">
@@ -40,21 +38,19 @@
                     <div class="filters">
                         <label class="search">
                             <i data-lucide="search"></i>
-                            <input id="search" aria-label="Search cases" placeholder="Search Case ID or Customer..."></label>
-                            <select id="status" aria-label="Filter by status">
-                                <option>All Statuses</option>
-                                <option>Needs Supplement</option>
-                                <option>Complete</option>
-                                <option>In Progress</option>
-                                <option>Pending</option>
-                            </select>
-                        </div>
+                            <input id="search" aria-label="Search cases" placeholder="Search Case ID or Customer...">
+                        </label>
+                        <select id="status" aria-label="Filter by status">
+                            <option>All Statuses</option>
+                        </select>
+                    </div>
                     <div class="table-wrap">
                         <table>
                             <thead>
                                 <tr>
                                     <th>Case ID</th>
                                     <th>Customer</th>
+                                    <th>Created Date</th>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
@@ -62,19 +58,24 @@
                             <tbody id="caseRows"></tbody>
                         </table>
                     </div>
+                    <div class="pagination">
+                        <span id="summary" role="status"></span>
+                        <button id="retry" hidden>Retry</button>
+                        <div id="pages"></div>
+                    </div>
                 </section>
             </main>
         </div>
         <dialog id="caseDialog">
-            <div class="dialog-heading">
-                <h2 id="dialogTitle"></h2>
-                <button id="closeIcon" class="close-icon" aria-label="Close">×</button>
+            <div class="card-heading">
+                <h2 id="dialogTitle">Case Details</h2>
+                <button id="closeIcon" aria-label="Close">×</button>
             </div>
             <p id="dialogSubtitle"></p>
             <div id="dialogBody"></div>
             <footer>
-                <button id="closeDialog" class="secondary">Close</button>
-                <a id="uploadLink" class="primary" hidden>Upload Documents</a>
+                <button id="closeDialog">Close</button>
+                <div id="dialogLinks"></div>
             </footer>
         </dialog>
     </body>

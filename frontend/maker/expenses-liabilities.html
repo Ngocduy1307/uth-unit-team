@@ -1,121 +1,325 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Expenses &amp; Liabilities | FinSight AI</title>
-        <link rel="stylesheet" href="./expenses-liabilities.css">
-        <link rel="stylesheet" href="./maker-sidebar.css">
-        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-        <script defer src="./maker-sidebar.js"></script>
-        <script defer src="./expenses-liabilities.js"></script>
-    </head>
-    <body>
-        <aside id="maker-sidebar" class="sidebar"></aside>
-        <main>
-            <header class="topbar">
-                <h1>Expenses &amp; Liabilities</h1>
-                <div class="upload-account">
-                    <i data-lucide="bell" aria-hidden="true"></i>
-                    <span class="upload-account-avatar" aria-hidden="true">
-                        <i data-lucide="user-round"></i>
-                    </span>
-                    <div>
-                        <strong>MAK001</strong>
-                        <small>Maker</small>
-                    </div>
-                    <i data-lucide="chevron-down" aria-hidden="true"></i>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Expenses &amp; Liabilities | FinSight AI</title>
+
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./expenses-liabilities.css">
+
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script defer src="./expenses-liabilities.js"></script>
+</head>
+
+<body>
+
+    <aside id="maker-sidebar" class="sidebar"></aside>
+
+    <main>
+
+        <!-- HEADER -->
+        <header class="topbar">
+            <h1>Expenses &amp; Liabilities</h1>
+
+            <div class="upload-account">
+                <i data-lucide="bell"></i>
+
+                <span class="upload-account-avatar">
+                    <i data-lucide="user-round"></i>
+                </span>
+
+                <div>
+                    <strong>MAK001</strong>
+                    <small>Maker</small>
                 </div>
-            </header>
-            <div class="content">
-                <section class="panel case-picker">
-                    <label for="caseSelect">Case</label>
-                    <select id="caseSelect"></select>
-                </section>
-                <div class="stats">
-                    <section class="stat blue">
-                        <i data-lucide="wallet"></i>
-                        <div>Monthly Expenses
-                            <strong id="expenseCard"></strong>
-                        </div>
-                    </section>
-                    <section class="stat purple">
-                        <i data-lucide="credit-card"></i>
-                        <div>Existing Debt Payments
-                            <strong id="debtCard"></strong>
-                        </div>
-                    </section>
-                    <section class="stat green">
-                        <i data-lucide="layers"></i>
-                        <div>Total Monthly Outflow
-                            <strong id="outflowCard"></strong>
-                        </div>
-                    </section>
-                </div>
-                <div class="columns">
-                    <section class="panel">
-                        <h2>Monthly Living Expenses</h2>
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Category</th>
-                                        <th>Monthly Amount (VND)</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="expenses"></tbody>
-                            </table>
-                        </div>
-                        <div class="total">
-                            <strong>Total Monthly Expenses</strong>
-                            <strong id="expenseTotal"></strong>
-                        </div>
-                    </section>
-                    <section class="panel">
-                        <h2>Existing Liabilities</h2>
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Liability</th>
-                                        <th>Monthly Payment</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="debts"></tbody>
-                            </table>
-                        </div>
-                        <div class="total">
-                            <strong>Total Existing Debt Payments</strong>
-                            <strong id="debtTotal"></strong>
-                        </div>
-                    </section>
-                </div>
-                <p id="warning" class="warning" role="status"></p>
-                <p id="notice" role="status"></p>
-                <footer>
-                    <button id="save" type="button">Save Draft</button>
-                    <button id="continue" class="primary" type="button">Continue 
-                        <i data-lucide="arrow-right"></i>
-                    </button>
-                </footer>
+
+                <i data-lucide="chevron-down"></i>
             </div>
-        </main>
-        <dialog id="review">
-            <form id="reviewForm">
-                <h2>Review Liability</h2>
-                <p id="reviewName"></p>
-                <label for="reviewStatus">Status</label>
+        </header>
+
+        <div class="content">
+
+            <!-- CASE SELECT -->
+            <section class="panel case-picker">
+                <label for="caseSelect">Case</label>
+                <select id="caseSelect"></select>
+            </section>
+
+            <!-- STATISTICS -->
+            <div class="stats">
+
+                <section class="stat blue">
+                    <i data-lucide="wallet"></i>
+                    <div>
+                        Monthly Expenses
+                        <strong id="expenseCard"></strong>
+                    </div>
+                </section>
+
+                <section class="stat purple">
+                    <i data-lucide="credit-card"></i>
+                    <div>
+                        Existing Debt Payments
+                        <span class="provisional"></span>
+                        <strong id="debtCard"></strong>
+                    </div>
+                </section>
+
+                <section class="stat green">
+                    <i data-lucide="layers"></i>
+                    <div>
+                        Total Monthly Outflow
+                        <span class="provisional"></span>
+                        <strong id="outflowCard"></strong>
+                    </div>
+                </section>
+
+            </div>
+
+            <div class="columns">
+
+                <!-- MONTHLY LIVING EXPENSES -->
+                <section class="panel">
+
+                    <h2>
+                        <i data-lucide="graduation-cap"></i>
+                        Monthly Living Expenses
+                    </h2>
+
+                    <div class="table-wrap">
+                        <table class="living">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Monthly Amount (VND)</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="expenses"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="total blue">
+                        <strong>
+                            Policy Expense Floor
+                            <span title="Illustrative minimum living expense">
+                                ⓘ
+                            </span>
+                        </strong>
+
+                        <div>
+                            <strong>7,000,000 VND</strong>
+                            <small>(Illustrative)</small>
+                        </div>
+                    </div>
+
+                    <div class="total">
+                        <strong>
+                            Applied Living Expenses
+                            <span title="Higher of declared expenses and policy floor">
+                                ⓘ
+                            </span>
+                        </strong>
+
+                        <strong id="expenseTotal"></strong>
+                    </div>
+
+                </section>
+
+                <!-- EXISTING LIABILITIES -->
+                <section class="panel">
+
+                    <div class="section-head">
+                        <h2>
+                            <i data-lucide="layers"></i>
+                            Existing Liabilities
+                        </h2>
+
+                        <button id="add" class="primary">
+                            <i data-lucide="plus"></i>
+                            Add Liability
+                        </button>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Liability</th>
+                                    <th>Monthly Payment (VND)</th>
+                                    <th>Maturity</th>
+                                    <th>Evidence</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="debts"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="total">
+                        <strong>Total Existing Debt Payments</strong>
+                        <strong id="debtTotal"></strong>
+                    </div>
+
+                    <!-- WARNING -->
+                    <div id="warning" class="warning">
+                        <i data-lucide="triangle-alert"></i>
+
+                        <span id="warningText"></span>
+
+                        <button id="duplicates">
+                            Review Duplicates
+                        </button>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- MONTHLY OBLIGATION SCHEDULE -->
+            <section class="panel">
+
+                <div class="section-head">
+                    <h2>
+                        <i data-lucide="calendar"></i>
+                        Monthly Obligation Schedule
+                    </h2>
+
+                    <small>
+                        ⓘ Schedule data is illustrative
+                        (based on current liabilities).
+                    </small>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="schedule">
+                        <thead id="scheduleHead"></thead>
+                        <tbody id="schedule"></tbody>
+                    </table>
+                </div>
+
+            </section>
+
+            <p id="notice" role="status"></p>
+
+            <!-- FOOTER -->
+            <footer>
+                <button id="save" type="button">
+                    Save Draft
+                </button>
+
+                <button id="continue" class="primary" type="button">
+                    Continue to Affordability Analysis
+                    <i data-lucide="arrow-right"></i>
+                </button>
+            </footer>
+
+        </div>
+
+    </main>
+
+    <!-- ACTION DROPDOWN -->
+    <div id="actionMenu" class="action-menu" hidden>
+
+        <button data-action="edit">
+            <i data-lucide="pencil"></i>
+            Edit Liability
+        </button>
+
+        <button data-action="evidence">
+            <i data-lucide="file-text"></i>
+            View Evidence
+        </button>
+
+        <button data-action="verify">
+            <i data-lucide="circle-check"></i>
+            Verify Liability
+        </button>
+
+        <hr>
+
+        <button data-action="exclude" class="danger">
+            <i data-lucide="circle-minus"></i>
+            Exclude Liability
+        </button>
+
+    </div>
+
+    <!-- ADD / EDIT LIABILITY DIALOG -->
+    <dialog id="review">
+
+        <form id="reviewForm">
+
+            <h2 id="editorTitle">Edit Liability</h2>
+
+            <label>
+                Liability
+                <input id="debtName" required maxlength="80">
+            </label>
+
+            <label>
+                Monthly Payment (VND)
+                <input
+                    id="debtAmount"
+                    type="number"
+                    min="0"
+                    max="999999999999"
+                    step="1"
+                    required>
+            </label>
+
+            <label>
+                Maturity
+                <input id="maturity" type="date" required>
+            </label>
+
+            <label>
+                Evidence filename
+                <input id="evidence" required maxlength="120">
+            </label>
+
+            <label>
+                Status
                 <select id="reviewStatus">
                     <option>Needs Review</option>
                     <option>Verified</option>
+                    <option>Excluded</option>
                 </select>
-                <p>Confirm the monthly payment and check for duplicate debts before marking it verified.</p>
-                <footer>
-                    <button type="button" id="cancel">Cancel</button>
-                    <button class="primary" type="submit">Save</button>
-                </footer>
-            </form>
-        </dialog>
-    </body>
+            </label>
+
+            <footer>
+                <button type="button" id="cancel">
+                    Cancel
+                </button>
+
+                <button class="primary" type="submit">
+                    Save
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- EVIDENCE / DUPLICATES DIALOG -->
+    <dialog id="details">
+
+        <h2 id="detailsTitle"></h2>
+
+        <p id="detailsText"></p>
+
+        <div id="duplicateList"></div>
+
+        <footer>
+            <button id="closeDetails">Close</button>
+        </footer>
+
+    </dialog>
+
+</body>
 </html>

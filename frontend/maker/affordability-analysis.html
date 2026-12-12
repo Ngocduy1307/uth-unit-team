@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Affordability Analysis | FinSight AI</title>
+
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./affordability-analysis.css">
+
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script defer src="./affordability-analysis.js"></script>
+</head>
+
+<body>
+
+    <!-- SIDEBAR -->
+    <aside id="maker-sidebar" class="sidebar"></aside>
+
+    <!-- MAIN CONTENT -->
+    <main>
+
+        <!-- HEADER -->
+        <header class="topbar">
+
+            <h1>Affordability Analysis</h1>
+
+            <div class="upload-account">
+
+                <i data-lucide="bell"></i>
+
+                <span class="upload-account-avatar">
+                    <i data-lucide="user-round"></i>
+                </span>
+
+                <div>
+                    <strong>MAK001</strong>
+                    <small>Maker</small>
+                </div>
+
+                <i data-lucide="chevron-down"></i>
+
+            </div>
+
+        </header>
+
+        <div class="content">
+
+            <!-- CASE SELECT -->
+            <section class="panel case-picker">
+
+                <label for="caseSelect">Case</label>
+
+                <select id="caseSelect"></select>
+
+                <div class="info-label">
+                    <i data-lucide="info"></i>
+                    Illustrative data • Demo policy parameters
+                </div>
+
+            </section>
+
+            <!-- STATISTICS -->
+            <div class="stats">
+
+                <!-- ELIGIBLE INCOME -->
+                <section class="stat blue">
+
+                    <i data-lucide="wallet"></i>
+
+                    <div>
+                        <span>Eligible Income</span>
+                        <strong id="incomeCard">0 VND</strong>
+                        <small>Per month</small>
+                    </div>
+
+                </section>
+
+                <!-- TOTAL DEBT PAYMENTS -->
+                <section class="stat purple">
+
+                    <i data-lucide="database"></i>
+
+                    <div>
+                        <span>Total Debt Payments</span>
+                        <strong id="debtCard">0 VND</strong>
+                        <small id="debtDetail"></small>
+                    </div>
+
+                </section>
+
+                <!-- RESIDUAL CASH -->
+                <section class="stat green">
+
+                    <i data-lucide="wallet-minimal"></i>
+
+                    <div>
+                        <span>Residual Cash</span>
+                        <strong id="residualCard">0 VND</strong>
+                        <small>Per month</small>
+                    </div>
+
+                </section>
+
+                <!-- DSR -->
+                <section class="stat yellow">
+
+                    <i data-lucide="percent"></i>
+
+                    <div>
+                        <span>DSR</span>
+                        <strong id="dsrCard">0%</strong>
+                        <small id="dsrDetail"></small>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- LOAN SCHEDULE & MONTHLY AFFORDABILITY -->
+            <div class="top-grid">
+
+                <!-- PROPOSED LOAN SCHEDULE -->
+                <section class="panel">
+
+                    <h2>
+                        <i data-lucide="calendar"></i>
+                        Proposed Loan Schedule
+                    </h2>
+
+                    <div class="detail-row">
+                        <span>Loan Term</span>
+                        <strong id="loanTerm"></strong>
+                    </div>
+
+                    <div class="detail-row">
+                        <span>Monthly Installment</span>
+                        <strong id="installment"></strong>
+                    </div>
+
+                    <div class="info-box">
+                        <i data-lucide="info"></i>
+
+                        <span>
+                            Imported from the proposed loan
+                            schedule (illustrative).
+                        </span>
+                    </div>
+
+                </section>
+
+                <!-- MONTHLY AFFORDABILITY -->
+                <section class="panel">
+
+                    <h2>
+                        <i data-lucide="chart-column"></i>
+                        Monthly Affordability (First 3 Months)
+                    </h2>
+
+                    <div class="table-wrap">
+
+                        <table class="monthly-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th>Income</th>
+                                    <th>Expenses</th>
+                                    <th>Existing Debt</th>
+                                    <th>Proposed Payment</th>
+                                    <th>Residual Cash</th>
+                                    <th>DSR</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="monthlyBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- STRESS TEST & POLICY -->
+            <div class="bottom-grid">
+
+                <div class="analysis-column">
+
+                    <!-- STRESS TEST SCENARIOS -->
+                    <section class="panel">
+
+                        <h2>
+                            <i data-lucide="shield-check"></i>
+                            Stress Test Scenarios
+                        </h2>
+
+                        <div class="table-wrap">
+
+                            <table class="stress-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Scenario</th>
+                                        <th>Monthly Income</th>
+                                        <th>Monthly Expenses</th>
+                                        <th>Total Debt Payments</th>
+                                        <th>Residual Cash</th>
+                                        <th>DSR</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="scenarioBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                    <!-- SCENARIO SUMMARY -->
+                    <section class="panel">
+
+                        <h2>
+                            <i data-lucide="chart-column"></i>
+                            Scenario Summary
+                        </h2>
+
+                        <div class="summary-grid">
+
+                            <div class="summary-item">
+
+                                <i data-lucide="wallet-minimal"></i>
+
+                                <div>
+                                    <span>Worst Month Residual Cash</span>
+
+                                    <strong id="worstResidual"></strong>
+
+                                    <small id="worstScenario"></small>
+                                </div>
+
+                            </div>
+
+                            <div class="summary-item">
+
+                                <i data-lucide="percent"></i>
+
+                                <div>
+                                    <span>Maximum DSR</span>
+
+                                    <strong id="maximumDsr"></strong>
+
+                                    <small id="maximumScenario"></small>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+                <!-- POLICY PARAMETERS -->
+                <section class="panel policy-panel">
+
+                    <h2>
+                        <i data-lucide="settings"></i>
+                        Policy Parameters
+                    </h2>
+
+                    <div class="policy-row">
+                        <span>DSR Threshold (Max)</span>
+                        <strong id="dsrThreshold"></strong>
+                    </div>
+
+                    <div class="policy-row">
+                        <span>Minimum Residual Cash</span>
+                        <strong id="residualThreshold"></strong>
+                    </div>
+
+                    <!-- POLICY ASSESSMENT -->
+                    <div id="assessment" class="assessment">
+
+                        <h2>
+                            <i data-lucide="shield-check"></i>
+                            Policy Assessment
+                        </h2>
+
+                        <div
+                            id="assessmentBadge"
+                            class="assessment-badge">
+                        </div>
+
+                        <p id="assessmentText"></p>
+
+                    </div>
+
+                    <!-- DISCLAIMER -->
+                    <div class="info-box disclaimer">
+
+                        <i data-lucide="info"></i>
+
+                        <span>
+                            Analysis only — not a loan approval.
+                        </span>
+
+                    </div>
+
+                    <!-- PROVISIONAL WARNING -->
+                    <div id="warning" class="warning" hidden>
+
+                        <i data-lucide="triangle-alert"></i>
+
+                        <span id="warningText"></span>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- SAVE NOTIFICATION -->
+            <p id="notice" role="status"></p>
+
+            <!-- FOOTER -->
+            <footer class="form-actions">
+
+                <button id="save" class="secondary" type="button">
+                    Save Draft
+                </button>
+
+                <button id="continue" class="primary" type="button">
+
+                    Continue to Review &amp; Submit
+
+                    <i data-lucide="arrow-right"></i>
+
+                </button>
+
+            </footer>
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>
