@@ -14,6 +14,18 @@ import {
 
 (() => {
   const $ = id => document.getElementById(id);
+  const setText = (id, value) => {
+    const el = $(id);
+    if (el) {
+      el.textContent = value ?? '';
+    }
+  };
+  const setHtml = (id, value) => {
+    const el = $(id);
+    if (el) {
+      el.innerHTML = value ?? '';
+    }
+  };
 
   function init() {
 
@@ -196,83 +208,87 @@ import {
   // =========================
 
   function renderRealIncomeSummary(summary) {
-    $('eligible').textContent = money(Number(summary.eligibleMonthlyIncome || 0));
+    setText('eligible', money(Number(summary.eligibleMonthlyIncome || 0)));
 
     const verified = summary.verifiedMonths ?? 0;
     const required = summary.requiredMonths || 6;
-    $('months').textContent = `${verified}/${required}`;
+    setText('months', `${verified}/${required}`);
 
     if (summary.dmnGateStatus === 'INSUFFICIENT_EVIDENCE') {
-      $('missing').textContent = `Insufficient Evidence (< ${required} months)`;
+      setText('missing', `Insufficient Evidence (< ${required} months)`);
     } else if (summary.dmnGateStatus === 'NEEDS_MAKER_CONFIRMATION') {
-      $('missing').textContent = 'Needs Maker confirmation on pending sources';
+      setText('missing', 'Needs Maker confirmation on pending sources');
     } else {
-      $('missing').textContent = 'READY_FOR_AFFORDABILITY (All statements verified)';
+      setText('missing', 'READY_FOR_AFFORDABILITY (All statements verified)');
     }
 
-    $('sources').replaceChildren();
+    const sourcesBody = $('sources');
     const sources = summary.incomeSources || [];
 
-    if (!sources.length) {
-      const emptyRow = $('sources').insertRow();
-      const emptyCell = emptyRow.insertCell();
-      emptyCell.colSpan = 4;
-      emptyCell.textContent = 'Chưa có nguồn thu nào từ hồ sơ này.';
-    } else {
-      for (const s of sources) {
-        const row = $('sources').insertRow();
-        row.insertCell().textContent = s.source || s.sourceKey;
-        row.insertCell().textContent = money(Number(s.monthlyAmount || 0));
+    if (sourcesBody) {
+      sourcesBody.replaceChildren();
 
-        row.insertCell().append(
-          button(
-            s.evidence || 'DATA_AI Statement',
-            'evidence',
-            () => showEvidence({
-              source: s.source || s.sourceKey,
-              amount: Number(s.monthlyAmount || 0),
-              evidence: s.evidence || 'DATA_AI Statement',
-            })
-          )
-        );
+      if (!sources.length) {
+        const emptyRow = sourcesBody.insertRow();
+        const emptyCell = emptyRow.insertCell();
+        emptyCell.colSpan = 4;
+        emptyCell.textContent = 'Chưa có nguồn thu nào từ hồ sơ này.';
+      } else {
+        for (const s of sources) {
+          const row = sourcesBody.insertRow();
+          row.insertCell().textContent = s.source || s.sourceKey;
+          row.insertCell().textContent = money(Number(s.monthlyAmount || 0));
 
-        const label = formatStatusLabel(s.status);
-        const statusCell = row.insertCell();
-        const wrap = document.createElement('div');
-        wrap.className = 'source-status-actions';
+          row.insertCell().append(
+            button(
+              s.evidence || 'DATA_AI Statement',
+              'evidence',
+              () => showEvidence({
+                source: s.source || s.sourceKey,
+                amount: Number(s.monthlyAmount || 0),
+                evidence: s.evidence || 'DATA_AI Statement',
+              })
+            )
+          );
 
-        wrap.append(
-          button(
-            label,
-            'badge ' + label.toLowerCase().replaceAll(' ', '-'),
-            () => openEditor({
-              sourceKey: s.sourceKey,
-              source: s.source || s.sourceKey,
-              amount: Number(s.monthlyAmount || 0),
-              evidence: s.evidence || 'DATA_AI Statement',
-              status: label,
-              note: s.note || '',
-            })
-          )
-        );
+          const label = formatStatusLabel(s.status);
+          const statusCell = row.insertCell();
+          const wrap = document.createElement('div');
+          wrap.className = 'source-status-actions';
 
-        const locked = isDossierLocked();
-        const verifyBtn = button(
-          'Verify',
-          'btn-inline-action btn-inline-verify',
-          () => handleSourceStatusChange(s.sourceKey, 'VERIFIED')
-        );
-        verifyBtn.disabled = locked || s.status === 'VERIFIED';
+          wrap.append(
+            button(
+              label,
+              'badge ' + label.toLowerCase().replaceAll(' ', '-'),
+              () => openEditor({
+                sourceKey: s.sourceKey,
+                source: s.source || s.sourceKey,
+                amount: Number(s.monthlyAmount || 0),
+                evidence: s.evidence || 'DATA_AI Statement',
+                status: label,
+                note: s.note || '',
+              })
+            )
+          );
 
-        const excludeBtn = button(
-          'Exclude',
-          'btn-inline-action btn-inline-exclude',
-          () => handleSourceStatusChange(s.sourceKey, 'EXCLUDED')
-        );
-        excludeBtn.disabled = locked || s.status === 'EXCLUDED';
+          const locked = isDossierLocked();
+          const verifyBtn = button(
+            'Verify',
+            'btn-inline-action btn-inline-verify',
+            () => handleSourceStatusChange(s.sourceKey, 'VERIFIED')
+          );
+          verifyBtn.disabled = locked || s.status === 'VERIFIED';
 
-        wrap.append(verifyBtn, excludeBtn);
-        statusCell.append(wrap);
+          const excludeBtn = button(
+            'Exclude',
+            'btn-inline-action btn-inline-exclude',
+            () => handleSourceStatusChange(s.sourceKey, 'EXCLUDED')
+          );
+          excludeBtn.disabled = locked || s.status === 'EXCLUDED';
+
+          wrap.append(verifyBtn, excludeBtn);
+          statusCell.append(wrap);
+        }
       }
     }
 
@@ -285,7 +301,7 @@ import {
         warnings.push(s.note || `Review ${s.source || s.sourceKey}`);
       }
     }
-    $('warning').textContent = warnings.length ? '⚠ ' + warnings.join(' · ') : '';
+    setText('warning', warnings.length ? '⚠ ' + warnings.join(' · ') : '');
 
     const breakdown = summary.monthlyBreakdown || [];
     const chartValues = breakdown.map(b => Number((Number(b.eligibleAmount || 0) / 1000000).toFixed(2)));
@@ -307,51 +323,56 @@ import {
       .filter(s => s.status === 'Verified')
       .reduce((sum, s) => sum + s.amount, 0);
 
-    $('eligible').textContent = money(eligibleIncome);
+    setText('eligible', money(eligibleIncome));
 
     // Months verified
-    $('months').textContent =
-      c.history.filter(v => v !== null).length + '/6';
+    setText('months', c.history.filter(v => v !== null).length + '/6');
 
     // Missing statements
     const missing = fullMonths.filter(
       (m, i) => c.history[i] === null
     );
 
-    $('missing').textContent = missing.length
-      ? missing.join(', ') + ' statement missing'
-      : 'All statements available';
+    setText(
+      'missing',
+      missing.length
+        ? missing.join(', ') + ' statement missing'
+        : 'All statements available'
+    );
 
     // Render income sources
-    $('sources').replaceChildren();
+    const sourcesBody = $('sources');
+    if (sourcesBody) {
+      sourcesBody.replaceChildren();
 
-    for (const s of c.sources) {
-      const row = $('sources').insertRow();
+      for (const s of c.sources) {
+        const row = sourcesBody.insertRow();
 
-      // Source
-      row.insertCell().textContent = s.source;
+        // Source
+        row.insertCell().textContent = s.source;
 
-      // Monthly amount
-      row.insertCell().textContent = money(s.amount);
+        // Monthly amount
+        row.insertCell().textContent = money(s.amount);
 
-      // Evidence
-      row.insertCell().append(
-        button(
-          s.evidence,
-          'evidence',
-          () => showEvidence(s)
-        )
-      );
+        // Evidence
+        row.insertCell().append(
+          button(
+            s.evidence,
+            'evidence',
+            () => showEvidence(s)
+          )
+        );
 
-      // Status
-      row.insertCell().append(
-        button(
-          s.status,
-          'badge ' +
-            s.status.toLowerCase().replaceAll(' ', '-'),
-          () => openEditor(s)
-        )
-      );
+        // Status
+        row.insertCell().append(
+          button(
+            s.status,
+            'badge ' +
+              s.status.toLowerCase().replaceAll(' ', '-'),
+            () => openEditor(s)
+          )
+        );
+      }
     }
 
     // Income review warning
@@ -359,11 +380,14 @@ import {
       s => s.status === 'Needs Review'
     );
 
-    $('warning').textContent = pending.length
-      ? '⚠ ' + pending
-          .map(s => s.note || `Review ${s.source}`)
-          .join(' · ')
-      : '';
+    setText(
+      'warning',
+      pending.length
+        ? '⚠ ' + pending
+            .map(s => s.note || `Review ${s.source}`)
+            .join(' · ')
+        : ''
+    );
 
     // Render monthly income chart
     drawChart(c.history);
@@ -527,7 +551,7 @@ import {
           Chưa có dữ liệu thu nhập theo tháng
         </text>
       `;
-      $('chart').innerHTML = svg + '</svg>';
+      setHtml('chart', svg + '</svg>');
       return;
     }
 
@@ -593,7 +617,7 @@ import {
       `;
     });
 
-    $('chart').innerHTML = svg + '</svg>';
+    setHtml('chart', svg + '</svg>');
   }
 
   // =========================
@@ -638,12 +662,18 @@ import {
 
   function setNormStatus(message, isError = false) {
     const el = $('normStatusMsg');
+    if (!el) {
+      return;
+    }
     el.textContent = message;
     el.className = isError ? 'norm-status error' : 'norm-status';
   }
 
   function renderNormalizedSummary(summary) {
     const box = $('normSummary');
+    if (!box) {
+      return;
+    }
     if (!summary) {
       box.hidden = true;
       return;
