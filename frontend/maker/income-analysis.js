@@ -15,6 +15,8 @@ import {
 (() => {
   const $ = id => document.getElementById(id);
 
+  function init() {
+
   // =========================
   // MOCK CASE DATA
   // =========================
@@ -98,41 +100,43 @@ import {
   }
 
   function syncDossierApprovalBar() {
-    const badges = [$('dossierStatusBadge'), $('dossierStatusBadgeBottom')].filter(Boolean);
+    const badge = $('dossierStatusBadge');
     const feedback = $('checkerFeedbackMsg');
-    const submitBtns = [$('submitForApprovalBtn'), $('submitForApprovalBtnBottom')].filter(Boolean);
+    const submitBtn = $('submitForApprovalBtn');
     const normalizeBtn = $('normalizeBtn');
     const addBtn = $('add');
 
     if (!activeDossierId) {
-      badges.forEach(b => { b.hidden = true; });
-      feedback.hidden = true;
-      submitBtns.forEach(btn => { btn.disabled = true; });
-      normalizeBtn.disabled = false;
-      addBtn.disabled = false;
+      if (badge) badge.hidden = true;
+      if (feedback) feedback.hidden = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (normalizeBtn) normalizeBtn.disabled = false;
+      if (addBtn) addBtn.disabled = false;
       return;
     }
 
     const st = activeDossierStatus || 'DRAFT';
-    badges.forEach(b => {
-      b.hidden = false;
-      b.textContent = st;
-      b.className = `badge dossier-status-badge status-${st.toLowerCase()}`;
-    });
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = st;
+      badge.className = `badge dossier-status-badge status-${st.toLowerCase()}`;
+    }
 
-    if (activeCheckerComment) {
-      feedback.hidden = false;
-      feedback.textContent = `Checker: ${activeCheckerComment}`;
-    } else {
-      feedback.hidden = true;
-      feedback.textContent = '';
+    if (feedback) {
+      if (activeCheckerComment) {
+        feedback.hidden = false;
+        feedback.textContent = `Checker: ${activeCheckerComment}`;
+      } else {
+        feedback.hidden = true;
+        feedback.textContent = '';
+      }
     }
 
     const locked = isDossierLocked();
-    normalizeBtn.disabled = locked;
-    addBtn.disabled = locked;
+    if (normalizeBtn) normalizeBtn.disabled = locked;
+    if (addBtn) addBtn.disabled = locked;
     const hasEligible = Number(activeRealSummary?.eligibleMonthlyIncome || 0) > 0;
-    submitBtns.forEach(btn => { btn.disabled = locked || !hasEligible; });
+    if (submitBtn) submitBtn.disabled = locked || !hasEligible;
   }
 
   const STATUS_LABELS = {
@@ -683,7 +687,6 @@ import {
   }
 
   $('submitForApprovalBtn')?.addEventListener('click', openSubmitConfirmDialog);
-  $('submitForApprovalBtnBottom')?.addEventListener('click', openSubmitConfirmDialog);
 
   $('cancelSubmitConfirmBtn').addEventListener('click', () => {
     $('submitConfirmDialog').close();
@@ -1038,4 +1041,11 @@ import {
 
   // Initialize Lucide icons
   window.lucide?.createIcons();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
