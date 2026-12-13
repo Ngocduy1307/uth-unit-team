@@ -98,25 +98,27 @@ import {
   }
 
   function syncDossierApprovalBar() {
-    const badge = $('dossierStatusBadge');
+    const badges = [$('dossierStatusBadge'), $('dossierStatusBadgeBottom')].filter(Boolean);
     const feedback = $('checkerFeedbackMsg');
-    const submitBtn = $('submitForApprovalBtn');
+    const submitBtns = [$('submitForApprovalBtn'), $('submitForApprovalBtnBottom')].filter(Boolean);
     const normalizeBtn = $('normalizeBtn');
     const addBtn = $('add');
 
     if (!activeDossierId) {
-      badge.hidden = true;
+      badges.forEach(b => { b.hidden = true; });
       feedback.hidden = true;
-      submitBtn.disabled = true;
+      submitBtns.forEach(btn => { btn.disabled = true; });
       normalizeBtn.disabled = false;
       addBtn.disabled = false;
       return;
     }
 
     const st = activeDossierStatus || 'DRAFT';
-    badge.hidden = false;
-    badge.textContent = st;
-    badge.className = `badge dossier-status-badge status-${st.toLowerCase()}`;
+    badges.forEach(b => {
+      b.hidden = false;
+      b.textContent = st;
+      b.className = `badge dossier-status-badge status-${st.toLowerCase()}`;
+    });
 
     if (activeCheckerComment) {
       feedback.hidden = false;
@@ -130,7 +132,7 @@ import {
     normalizeBtn.disabled = locked;
     addBtn.disabled = locked;
     const hasEligible = Number(activeRealSummary?.eligibleMonthlyIncome || 0) > 0;
-    submitBtn.disabled = locked || !hasEligible;
+    submitBtns.forEach(btn => { btn.disabled = locked || !hasEligible; });
   }
 
   const STATUS_LABELS = {
@@ -670,7 +672,7 @@ import {
     render();
   }
 
-  $('submitForApprovalBtn').addEventListener('click', () => {
+  function openSubmitConfirmDialog() {
     if (!activeDossierId) {
       return;
     }
@@ -678,7 +680,10 @@ import {
     $('submitConfirmMessage').textContent =
       `Gửi hồ sơ ${activeDossierId} (Eligible Income: ${money(Number(activeRealSummary?.eligibleMonthlyIncome || 0))}) sang Checker phê duyệt? Sau khi gửi, hồ sơ sẽ bị khóa chỉnh sửa.`;
     $('submitConfirmDialog').showModal();
-  });
+  }
+
+  $('submitForApprovalBtn')?.addEventListener('click', openSubmitConfirmDialog);
+  $('submitForApprovalBtnBottom')?.addEventListener('click', openSubmitConfirmDialog);
 
   $('cancelSubmitConfirmBtn').addEventListener('click', () => {
     $('submitConfirmDialog').close();

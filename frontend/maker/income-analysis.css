@@ -12,6 +12,8 @@ body{
 
 main{
     min-height:100vh;
+    width:100%;
+    min-width:0;
     background:linear-gradient(135deg,#eff2ffec,#e4eafaef),
     url('../assets/finance-background.webp') center/cover no-repeat
 }
@@ -20,9 +22,18 @@ main{
     display:flex;
     align-items:center;
     justify-content:space-between;
-    gap:12px;
+    flex-wrap:wrap;
+    gap:14px;
     padding:10px 20px;
     border-bottom:1px solid #c7d2ef
+}
+
+.topbar-right{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-left:auto;
+    flex-wrap:wrap
 }
 
 h1,h2,p{margin-top:0}
@@ -77,30 +88,36 @@ small{display:block;
 .content{
     padding:16px 20px 24px;
     display:grid;
-    gap:14px
+    grid-template-columns:minmax(0,1fr);
+    gap:14px;
+    width:100%
 }
 
 .panel,.metric{
     background:#fff;
     border-radius:8px;
     padding:14px;
-    box-shadow:0 2px 4px #17203322
+    box-shadow:0 2px 4px #17203322;
+    min-width:0;
+    width:100%
 }
 
 .case-picker{
     display:flex;
     align-items:center;
+    flex-wrap:wrap;
     gap:14px
 }
 
 .case-picker select{flex:1;
-    min-width:0
+    min-width:220px
 }
 
 .metrics{
     display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:14px
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px;
+    width:100%
 }
 
 .metric{
@@ -257,7 +274,7 @@ dialog input,dialog select,dialog textarea{width:100%}
     text-decoration:none
 } 
 
-@media(max-width:540px){
+@media(max-width:760px){
     .metrics{grid-template-columns:1fr}
     .content,
     .topbar{padding-inline:12px}
@@ -268,6 +285,7 @@ dialog input,dialog select,dialog textarea{width:100%}
 .norm-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
 }
 
