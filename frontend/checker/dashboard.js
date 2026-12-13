@@ -15,7 +15,7 @@ window.addEventListener("DOMContentLoaded", async () => {
         window.lucide.createIcons();
     }
 
-    const ok = await requireRole("CHECKER");
+    const ok = await requireRole("checker");
     if (!ok) {
         return;
     }

@@ -1,11 +1,12 @@
 
-import { getSessionRole } from "../auth-config.js";
+import { getSessionRole, normalizeRole } from "../auth-config.js";
 
 export async function requireRole(expectedRole) {
   try {
     const sessionRole = await getSessionRole();
+    const expected = normalizeRole(expectedRole) ?? String(expectedRole || "").trim().toLowerCase();
 
-    if (sessionRole !== expectedRole) {
+    if (sessionRole !== expected) {
       throw new Error("Access denied.");
     }
 
