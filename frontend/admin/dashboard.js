@@ -1,5 +1,9 @@
-import { requireRole } from "../services/auth-guard.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214";
 window.addEventListener("DOMContentLoaded",  async () => {
+    const ok = await requireRole("admin");
+    if (!ok) {
+        return;
+    }
 
     // Initialize Lucide icons
     if (window.lucide) {

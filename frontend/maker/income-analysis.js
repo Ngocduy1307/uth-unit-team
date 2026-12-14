@@ -1,4 +1,5 @@
 
+import { requireRole } from '../services/auth-guard.js?v=20261214';
 import {
   createDossier,
   fetchDossierById,
@@ -27,7 +28,11 @@ import {
     }
   };
 
-  function init() {
+  async function init() {
+    const ok = await requireRole('maker');
+    if (!ok) {
+      return;
+    }
 
   // =========================
   // MOCK CASE DATA
