@@ -12,7 +12,9 @@
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js" defer></script>
-    <script src="./customer-cases.js" defer></script>
+
+    <!-- API MODULE -->
+    <script type="module" src="./customer-cases.js?v=2"></script>
 </head>
 
 <body>
@@ -38,7 +40,7 @@
                         </div>
 
                         <div class="user-info">
-                            <strong>Checker01</strong>
+                            <strong id="checkerName">Checker</strong>
                             <span>Checker</span>
                         </div>
 
@@ -57,23 +59,29 @@
                 <section class="queue-statistics">
 
                     <button class="queue-card pending-card"
-                            data-status="Pending Review">
+                            type="button"
+                            data-status="Pending Review"
+                            aria-pressed="false">
                         <i data-lucide="clock"></i>
-                        <strong id="pendingCount">00</strong>
+                        <strong id="pendingCount">--</strong>
                         <span>Pending Review</span>
                     </button>
 
                     <button class="queue-card review-card"
-                            data-status="In Review">
+                            type="button"
+                            data-status="In Review"
+                            aria-pressed="false">
                         <i data-lucide="folder-open"></i>
-                        <strong id="reviewCount">00</strong>
+                        <strong id="reviewCount">--</strong>
                         <span>In Review</span>
                     </button>
 
                     <button class="queue-card returned-card"
-                            data-status="Changes Requested">
+                            type="button"
+                            data-status="Changes Requested"
+                            aria-pressed="false">
                         <i data-lucide="undo-2"></i>
-                        <strong id="returnedCount">00</strong>
+                        <strong id="returnedCount">--</strong>
                         <span>Changes Requested</span>
                     </button>
 
@@ -84,7 +92,13 @@
 
                     <div class="queue-panel-header">
                         <h2>Submitted Cases</h2>
-                        <span class="demo-label">Demo data</span>
+
+                        <span id="dataStatus"
+                              class="demo-label"
+                              role="status"
+                              aria-live="polite">
+                            Loading...
+                        </span>
                     </div>
 
                     <!-- SEARCH AND FILTER -->
@@ -131,6 +145,15 @@
                                 Reset
                             </button>
 
+                            <!-- REFRESH API DATA -->
+                            <button id="refreshData"
+                                    class="reset-btn"
+                                    type="button"
+                                    aria-label="Refresh case data">
+                                <i data-lucide="refresh-cw"></i>
+                                Refresh
+                            </button>
+
                         </div>
                     </div>
 
@@ -145,13 +168,19 @@
                                     <th>Customer</th>
                                     <th>Submitted by</th>
                                     <th>Version</th>
-                                    <th>Submitted Date</th>
+                                    <th>Last Updated</th>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
 
-                            <tbody id="queueTableBody"></tbody>
+                            <tbody id="queueTableBody">
+                                <tr>
+                                    <td colspan="7">
+                                        Loading cases...
+                                    </td>
+                                </tr>
+                            </tbody>
 
                         </table>
 
@@ -159,21 +188,26 @@
 
                     <!-- FOOTER -->
                     <div class="queue-footer">
+
                         <span id="resultCount">
-                            Showing 0 cases
+                            Loading cases...
                         </span>
 
                         <div class="pagination">
 
                             <button id="prevPage"
-                                    aria-label="Previous page">
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled>
                                 <i data-lucide="chevron-left"></i>
                             </button>
 
                             <span id="pageNumber">1 / 1</span>
 
                             <button id="nextPage"
-                                    aria-label="Next page">
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled>
                                 <i data-lucide="chevron-right"></i>
                             </button>
 

@@ -1,60 +1,22 @@
 
-// ================= DEMO DATA =================
+// ================= IMPORT API =================
 
-const cases = [
-    {
-        id: "CASE-027",
-        customer: "Nguyen Van A",
-        maker: "Maker01",
-        version: "V2",
-        submittedDate: "2026-12-11",
-        status: "Pending Review"
-    },
-    {
-        id: "CASE-026",
-        customer: "Tran Thi B",
-        maker: "Maker02",
-        version: "V1",
-        submittedDate: "2026-12-10",
-        status: "Pending Review"
-    },
-    {
-        id: "CASE-025",
-        customer: "Le Van C",
-        maker: "Maker01",
-        version: "V1",
-        submittedDate: "2026-12-10",
-        status: "In Review"
-    },
-    {
-        id: "CASE-024",
-        customer: "Pham Thi D",
-        maker: "Maker02",
-        version: "V2",
-        submittedDate: "2026-12-09",
-        status: "Changes Requested"
-    },
-    {
-        id: "CASE-023",
-        customer: "Hoang Van E",
-        maker: "Maker01",
-        version: "V1",
-        submittedDate: "2026-12-08",
-        status: "Pending Review"
-    },
-    {
-        id: "CASE-022",
-        customer: "Vo Thi F",
-        maker: "Maker03",
-        version: "V1",
-        submittedDate: "2026-12-07",
-        status: "In Review"
-    }
-];
+import {
+    getCheckerReviewQueue,
+    getCurrentUser
+} from "../services/checker-api.js";
+
+import {
+    requireRole
+} from "../services/auth-guard.js";
 
 // ================= STATE =================
 
+let cases = [];
 let currentPage = 1;
+let isLoading = false;
+let hasError = false;
+
 const pageSize = 5;
 
 const searchInput = document.getElementById("searchInput");
@@ -64,11 +26,102 @@ const tableBody = document.getElementById("queueTableBody");
 const prevPage = document.getElementById("prevPage");
 const nextPage = document.getElementById("nextPage");
 
+const refreshData = document.getElementById("refreshData");
+const resetFilter = document.getElementById("resetFilter");
+const dataStatus = document.getElementById("dataStatus");
+
 const statusClasses = {
     "Pending Review": "status-pending",
     "In Review": "status-review",
     "Changes Requested": "status-returned"
 };
+
+const statusLabels = {
+    PENDING_REVIEW: "Pending Review",
+    IN_REVIEW: "In Review",
+    CHANGES_REQUESTED: "Changes Requested"
+};
+
+// ================= MAP API DATA =================
+
+function mapDossier(item) {
+
+    const normalizedStatus = String(item.status || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_");
+
+    return {
+        id: String(item.id),
+
+        applicationId:
+            item.applicationId || item.id,
+
+        customer:
+            item.applicantName || "Unknown",
+
+        maker:
+            item.makerId || "Unavailable",
+
+        version: null,
+
+        updatedAt:
+            item.updatedAt || null,
+
+        status:
+            statusLabels[normalizedStatus] ||
+            "Unknown Status"
+    };
+}
+
+// ================= FORMAT DATE =================
+
+function formatDate(value) {
+
+    if (!value) {
+        return "Unavailable";
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Unavailable";
+    }
+
+    return new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "Asia/Ho_Chi_Minh"
+    }).format(date);
+}
+
+// ================= CURRENT USER =================
+
+async function loadCurrentUser() {
+
+    const checkerName =
+        document.getElementById("checkerName");
+
+    try {
+
+        const user = await getCurrentUser();
+
+        checkerName.textContent =
+            user?.fullName ||
+            user?.employeeId ||
+            "Checker";
+
+    } catch (error) {
+
+        console.error(
+            "Cannot load current user:",
+            error
+        );
+
+        checkerName.textContent = "Checker";
+    }
+}
 
 // ================= STATISTICS =================
 
@@ -82,11 +135,18 @@ function renderStatistics() {
 
     Object.entries(counts).forEach(([id, status]) => {
 
+        const element = document.getElementById(id);
+
+        if (isLoading || hasError) {
+            element.textContent = "--";
+            return;
+        }
+
         const count = cases.filter(
             item => item.status === status
         ).length;
 
-        document.getElementById(id).textContent =
+        element.textContent =
             String(count).padStart(2, "0");
     });
 }
@@ -94,7 +154,8 @@ function renderStatistics() {
 // ================= SEARCH =================
 
 function normalizeText(value) {
-    return value
+
+    return String(value ?? "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/đ/gi, "d")
@@ -110,7 +171,8 @@ function getFilteredCases() {
     return cases.filter(item => {
 
         const searchableText = normalizeText(
-            `${item.id} ${item.customer} ${item.maker}`
+            `${item.id} ${item.applicationId}
+             ${item.customer} ${item.maker}`
         );
 
         const matchesSearch =
@@ -129,6 +191,7 @@ function getFilteredCases() {
 function getActionLabel(status) {
 
     switch (status) {
+
         case "Pending Review":
             return "Review";
 
@@ -140,9 +203,78 @@ function getActionLabel(status) {
     }
 }
 
+// ================= EMPTY STATE =================
+
+function renderMessage(message) {
+
+    tableBody.replaceChildren();
+
+    const row = tableBody.insertRow();
+    const cell = row.insertCell();
+
+    cell.colSpan = 7;
+    cell.className = "empty-state";
+    cell.textContent = message;
+}
+
+// ================= ACTIVE CARD =================
+
+function updateActiveCards() {
+
+    document.querySelectorAll(".queue-card")
+        .forEach(card => {
+
+            const active =
+                card.dataset.status === statusFilter.value;
+
+            card.classList.toggle("active", active);
+
+            card.setAttribute(
+                "aria-pressed",
+                String(active)
+            );
+        });
+}
+
 // ================= RENDER TABLE =================
 
 function renderTable() {
+
+    const resultCount =
+        document.getElementById("resultCount");
+
+    const pageNumber =
+        document.getElementById("pageNumber");
+
+    // Loading state
+    if (isLoading) {
+
+        renderMessage("Loading cases...");
+
+        resultCount.textContent = "Loading cases...";
+        pageNumber.textContent = "1 / 1";
+
+        prevPage.disabled = true;
+        nextPage.disabled = true;
+
+        return;
+    }
+
+    // API error state
+    if (hasError) {
+
+        renderMessage(
+            "Unable to load cases. Please click Refresh to try again."
+        );
+
+        resultCount.textContent = "Data unavailable";
+        pageNumber.textContent = "1 / 1";
+
+        prevPage.disabled = true;
+        nextPage.disabled = true;
+
+        return;
+    }
 
     const filteredCases = getFilteredCases();
 
@@ -164,12 +296,11 @@ function renderTable() {
 
     if (visibleCases.length === 0) {
 
-        const row = tableBody.insertRow();
-        const cell = row.insertCell();
-
-        cell.colSpan = 7;
-        cell.className = "empty-state";
-        cell.textContent = "No cases found.";
+        renderMessage(
+            cases.length === 0
+                ? "No cases waiting for review."
+                : "No cases match your search."
+        );
 
     } else {
 
@@ -181,43 +312,39 @@ function renderTable() {
             const idCell = row.insertCell();
 
             idCell.className = "case-id";
-            idCell.textContent = item.id;
+            idCell.textContent = item.applicationId;
+            idCell.title = item.id;
 
             // Customer
-            row.insertCell().textContent = item.customer;
+            row.insertCell().textContent =
+                item.customer;
 
             // Maker
-            row.insertCell().textContent = item.maker;
+            row.insertCell().textContent =
+                item.maker;
 
-            // Frozen version
+            // Version
             const versionCell = row.insertCell();
             const version = document.createElement("span");
 
             version.className = "version-badge";
+            version.textContent = "Unavailable";
 
-            const lockIcon = document.createElement("i");
-            lockIcon.dataset.lucide = "lock-keyhole";
-
-            version.append(
-                lockIcon,
-                `Frozen ${item.version}`
-            );
+            version.title =
+                "Analysis version is not provided by the current API.";
 
             versionCell.append(version);
 
-            // Submitted date
+            // Last updated
             row.insertCell().textContent =
-                item.submittedDate
-                    .split("-")
-                    .reverse()
-                    .join("/");
+                formatDate(item.updatedAt);
 
             // Status
             const statusCell = row.insertCell();
             const status = document.createElement("span");
 
             status.className =
-                `queue-status ${statusClasses[item.status]}`;
+                `queue-status ${statusClasses[item.status] || ""}`;
 
             status.textContent = item.status;
 
@@ -230,8 +357,7 @@ function renderTable() {
             action.className = "queue-action";
 
             const params = new URLSearchParams({
-                id: item.id,
-                version: item.version
+                id: item.id
             });
 
             action.href =
@@ -241,6 +367,7 @@ function renderTable() {
                 getActionLabel(item.status);
 
             const arrowIcon = document.createElement("i");
+
             arrowIcon.dataset.lucide = "arrow-right";
 
             action.append(arrowIcon);
@@ -257,86 +384,187 @@ function renderTable() {
         filteredCases.length
     );
 
-    document.getElementById("resultCount").textContent =
+    resultCount.textContent =
         `Showing ${first}-${last} of ${filteredCases.length} cases`;
 
-    document.getElementById("pageNumber").textContent =
+    pageNumber.textContent =
         `${currentPage} / ${totalPages}`;
 
     prevPage.disabled = currentPage === 1;
     nextPage.disabled = currentPage >= totalPages;
 
-    // Active statistics card
-    document.querySelectorAll(".queue-card").forEach(card => {
-
-        const active =
-            card.dataset.status === statusFilter.value;
-
-        card.classList.toggle("active", active);
-        card.setAttribute("aria-pressed", String(active));
-    });
+    updateActiveCards();
 
     window.lucide?.createIcons();
 }
 
+// ================= FILTER CONTROLS =================
+
+function setFiltersDisabled(disabled) {
+
+    searchInput.disabled = disabled;
+    statusFilter.disabled = disabled;
+    resetFilter.disabled = disabled;
+
+    document.querySelectorAll(".queue-card")
+        .forEach(card => {
+            card.disabled = disabled;
+        });
+}
+
+// ================= LOAD API DATA =================
+
+async function loadReviewQueue() {
+
+    if (isLoading) {
+        return;
+    }
+
+    isLoading = true;
+    hasError = false;
+
+    currentPage = 1;
+
+    dataStatus.textContent = "Loading...";
+
+    refreshData.disabled = true;
+
+    setFiltersDisabled(true);
+
+    renderStatistics();
+    renderTable();
+
+    try {
+
+        const dossiers =
+            await getCheckerReviewQueue();
+
+        cases = dossiers.map(mapDossier);
+
+        dataStatus.textContent = "Live data";
+
+        console.log(
+            "Checker Review Queue API loaded successfully",
+            cases.length,
+            "cases"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Review Queue API error:",
+            error
+        );
+
+        cases = [];
+        hasError = true;
+
+        dataStatus.textContent = "API Error";
+
+    } finally {
+
+        isLoading = false;
+
+        refreshData.disabled = false;
+
+        setFiltersDisabled(hasError);
+
+        renderStatistics();
+        renderTable();
+    }
+}
+
 // ================= EVENTS =================
 
-searchInput.addEventListener("input", () => {
-    currentPage = 1;
-    renderTable();
-});
+function bindEvents() {
 
-statusFilter.addEventListener("change", () => {
-    currentPage = 1;
-    renderTable();
-});
+    searchInput.addEventListener("input", () => {
 
-document.getElementById("resetFilter")
-    .addEventListener("click", () => {
+        currentPage = 1;
+        renderTable();
+    });
+
+    statusFilter.addEventListener("change", () => {
+
+        currentPage = 1;
+        renderTable();
+    });
+
+    resetFilter.addEventListener("click", () => {
 
         searchInput.value = "";
         statusFilter.value = "All";
-        currentPage = 1;
-
-        renderTable();
-    });
-
-document.querySelectorAll(".queue-card").forEach(card => {
-
-    card.addEventListener("click", () => {
-
-        statusFilter.value =
-            statusFilter.value === card.dataset.status
-                ? "All"
-                : card.dataset.status;
 
         currentPage = 1;
 
         renderTable();
     });
-});
 
-prevPage.addEventListener("click", () => {
+    refreshData.addEventListener("click", () => {
 
-    if (currentPage > 1) {
-        currentPage--;
-        renderTable();
-    }
-});
+        loadReviewQueue();
+    });
 
-nextPage.addEventListener("click", () => {
+    document.querySelectorAll(".queue-card")
+        .forEach(card => {
 
-    const totalPages = Math.ceil(
-        getFilteredCases().length / pageSize
-    );
+            card.addEventListener("click", () => {
 
-    if (currentPage < totalPages) {
-        currentPage++;
-        renderTable();
-    }
-});
+                statusFilter.value =
+                    statusFilter.value === card.dataset.status
+                        ? "All"
+                        : card.dataset.status;
+
+                currentPage = 1;
+
+                renderTable();
+            });
+        });
+
+    prevPage.addEventListener("click", () => {
+
+        if (currentPage > 1) {
+
+            currentPage--;
+            renderTable();
+        }
+    });
+
+    nextPage.addEventListener("click", () => {
+
+        const totalPages = Math.ceil(
+            getFilteredCases().length / pageSize
+        );
+
+        if (currentPage < totalPages) {
+
+            currentPage++;
+            renderTable();
+        }
+    });
+}
 
 // ================= INITIALIZE =================
 
-renderStatistics();
-renderTable();
+async function initializePage() {
+
+    window.lucide?.createIcons();
+
+    const authorized = await requireRole("checker");
+
+    if (!authorized) {
+        return;
+    }
+
+    bindEvents();
+
+    await Promise.all([
+        loadCurrentUser(),
+        loadReviewQueue()
+    ]);
+}
+
+document.addEventListener(
+    "DOMContentLoaded",
+    initializePage
+);

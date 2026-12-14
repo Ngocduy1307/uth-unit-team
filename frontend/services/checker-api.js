@@ -74,3 +74,48 @@ export async function getCheckerDashboard() {
         ]
     };
 }
+
+// Lấy danh sách hồ sơ Review Queue
+export async function getCheckerReviewQueue() {
+
+    const statuses = [
+        ...CHECKER_STATUSES.pendingReview,
+        ...CHECKER_STATUSES.inReview,
+        ...CHECKER_STATUSES.changesRequested
+    ];
+
+    const results = await Promise.all(
+        statuses.map(getDossiersByStatus)
+    );
+
+    const uniqueCases = new Map();
+
+    results.flat().forEach(item => {
+
+        if (!item || !item.id) {
+            throw new Error("Dossier ID is missing.");
+        }
+
+        const previous = uniqueCases.get(item.id);
+
+        const currentTime =
+            Date.parse(item.updatedAt) || 0;
+
+        const previousTime =
+            Date.parse(previous?.updatedAt) || 0;
+
+        if (!previous || currentTime >= previousTime) {
+            uniqueCases.set(item.id, item);
+        }
+    });
+
+    return [...uniqueCases.values()].sort((a, b) => {
+
+        const dateA = Date.parse(a.updatedAt) || 0;
+        const dateB = Date.parse(b.updatedAt) || 0;
+
+        return dateB - dateA;
+    });
+}
+
+//group-3.review.final   
