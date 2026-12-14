@@ -1,5 +1,5 @@
 
-import { requireRole } from '../services/auth-guard.js?v=20261214b';
+import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import {
   createDossier,
   createPayrollRecord,
@@ -13,7 +13,7 @@ import {
   submitDossier,
   updateIncomeSourceStatus,
   updateTransaction,
-} from '../services/api.js?v=20261214b';
+} from '../services/api.js?v=20261214c';
 
 (() => {
   const $ = id => document.getElementById(id);

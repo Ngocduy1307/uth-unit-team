@@ -1,11 +1,11 @@
-import { requireRole } from "../services/auth-guard.js?v=20261214b";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import {
     approveDossier,
     fetchAllDossiers,
     fetchDossierReviewDetail,
     fetchIncomeReconciliation,
     rejectDossier
-} from "../services/api.js?v=20261214b";
+} from "../services/api.js?v=20261214c";
 
 let allDossiers = [];
 let showAllStatuses = false;

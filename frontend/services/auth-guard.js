@@ -1,5 +1,5 @@
 
-import { getSessionRole, normalizeRole } from "../auth-config.js";
+import { getSessionRole, normalizeRole } from "../auth-config.js?v=20261214c";
 
 export async function requireRole(expectedRole) {
   try {

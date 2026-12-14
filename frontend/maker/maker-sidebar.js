@@ -1,4 +1,4 @@
-import("../services/auth-guard.js?v=20261214").then(({ requireRole }) => requireRole("maker"));
+import("../services/auth-guard.js?v=20261214c").then(({ requireRole }) => requireRole("maker"));
 
 const sidebar = document.querySelector("#maker-sidebar");
 
