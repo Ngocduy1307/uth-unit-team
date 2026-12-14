@@ -1,0 +1,393 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Reports & Audit | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
+    <link rel="stylesheet" href="./reports-audit.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+
+    <script src="./admin-sidebar.js" defer></script>
+
+    <script type="module" src="./reports-audit.js?v=1"></script>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside id="admin-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+
+            <header class="header">
+
+                <h1>Reports & Audit</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification"
+                            type="button"
+                            aria-label="Notifications">
+
+                        <i data-lucide="bell"></i>
+
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+
+                            <strong id="adminName">Admin</strong>
+
+                            <span>Administrator</span>
+
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <!-- MAIN CONTENT -->
+
+            <div class="ra-content"
+                 id="auditWorkspace"
+                 hidden>
+
+                <div class="ra-heading">
+
+                    <p>
+                        Monitor system activities and audit records.
+                    </p>
+
+                    <span class="ra-demo-label">
+                        Demo data
+                    </span>
+
+                </div>
+
+                <!-- STATISTICS -->
+
+                <section class="ra-statistics">
+
+                    <article class="ra-stat-card ra-total">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="clipboard-list"></i>
+                        </div>
+
+                        <strong id="totalActivities">--</strong>
+
+                        <span>Total Activities</span>
+
+                    </article>
+
+                    <article class="ra-stat-card ra-success">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="circle-check"></i>
+                        </div>
+
+                        <strong id="successfulActivities">--</strong>
+
+                        <span>Successful</span>
+
+                    </article>
+
+                    <article class="ra-stat-card ra-failed">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="triangle-alert"></i>
+                        </div>
+
+                        <strong id="failedActivities">--</strong>
+
+                        <span>Failed</span>
+
+                    </article>
+
+                </section>
+
+                <!-- AUDIT PANEL -->
+
+                <section class="ra-panel">
+
+                    <div class="ra-panel-heading">
+
+                        <div>
+
+                            <h2>Audit Logs</h2>
+
+                            <p>
+                                View system activity and accountability records.
+                            </p>
+
+                        </div>
+
+                        <button id="exportCsv"
+                                class="ra-primary-btn"
+                                type="button">
+
+                            <i data-lucide="download"></i>
+
+                            Export CSV
+
+                        </button>
+
+                    </div>
+
+                    <!-- SEARCH & FILTER -->
+
+                    <div class="ra-filter-bar">
+
+                        <div class="ra-search">
+
+                            <i data-lucide="search"></i>
+
+                            <input type="search"
+                                   id="searchInput"
+                                   placeholder="Search activities..."
+                                   aria-label="Search activities">
+
+                        </div>
+
+                        <select id="roleFilter"
+                                aria-label="Filter by role">
+
+                            <option value="All">All Roles</option>
+                            <option value="Maker">Maker</option>
+                            <option value="Checker">Checker</option>
+                            <option value="Admin">Admin</option>
+
+                        </select>
+
+                        <select id="categoryFilter"
+                                aria-label="Filter by category">
+
+                            <option value="All">All Categories</option>
+                            <option value="Authentication">Authentication</option>
+                            <option value="Case Management">Case Management</option>
+                            <option value="Review">Review</option>
+                            <option value="User Management">User Management</option>
+                            <option value="Workflow">Workflow</option>
+                            <option value="Export">Export</option>
+
+                        </select>
+
+                        <select id="statusFilter"
+                                aria-label="Filter by status">
+
+                            <option value="All">All Statuses</option>
+                            <option value="Success">Success</option>
+                            <option value="Failed">Failed</option>
+
+                        </select>
+
+                    </div>
+
+                    <!-- DATE FILTER -->
+
+                    <div class="ra-date-filter">
+
+                        <label>
+
+                            <span>From</span>
+
+                            <input type="date" id="fromDate">
+
+                        </label>
+
+                        <label>
+
+                            <span>To</span>
+
+                            <input type="date" id="toDate">
+
+                        </label>
+
+                        <button id="resetFilter"
+                                class="ra-secondary-btn"
+                                type="button">
+
+                            <i data-lucide="rotate-ccw"></i>
+
+                            Reset
+
+                        </button>
+
+                    </div>
+
+                    <p id="filterMessage"
+                       class="ra-error"
+                       role="status"
+                       hidden>
+                    </p>
+
+                    <!-- AUDIT TABLE -->
+
+                    <div class="ra-table-wrapper">
+
+                        <table class="ra-table">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>Log ID</th>
+                                    <th>Timestamp</th>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Activity</th>
+                                    <th>Category</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="auditTableBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- FOOTER -->
+
+                    <div class="ra-footer">
+
+                        <span id="resultCount">
+                            Showing 0 activities
+                        </span>
+
+                        <div class="ra-pagination">
+
+                            <button id="prevPage"
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled>
+
+                                <i data-lucide="chevron-left"></i>
+
+                            </button>
+
+                            <span id="pageNumber">1 / 1</span>
+
+                            <button id="nextPage"
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled>
+
+                                <i data-lucide="chevron-right"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <div class="ra-info">
+
+                    <i data-lucide="shield-check"></i>
+
+                    <div>
+
+                        <strong>Audit Record Protection</strong>
+
+                        <p>
+                            Audit records are read-only in this interface.
+                            Editing and deletion are not available.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- AUDIT DETAILS DIALOG -->
+
+    <dialog id="auditDialog"
+            class="ra-dialog"
+            aria-labelledby="dialogTitle">
+
+        <div class="ra-dialog-header">
+
+            <div>
+
+                <h2 id="dialogTitle">Audit Details</h2>
+
+                <p id="dialogLogId"></p>
+
+            </div>
+
+            <button id="closeDialog"
+                    type="button"
+                    aria-label="Close details">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <div id="dialogStatus"
+             class="ra-detail-status">
+        </div>
+
+        <div id="dialogDetails"
+             class="ra-detail-grid">
+        </div>
+
+        <section class="ra-description">
+
+            <h3>Description</h3>
+
+            <p id="dialogDescription"></p>
+
+        </section>
+
+        <p class="ra-note">
+            Demo audit record. Read-only access.
+        </p>
+
+        <div class="ra-dialog-footer">
+
+            <button id="doneDialog"
+                    class="ra-primary-btn"
+                    type="button">
+
+                Close
+
+            </button>
+
+        </div>
+
+    </dialog>
+
+</body>
+</html>
