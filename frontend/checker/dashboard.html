@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,7 +10,7 @@
     <link rel="stylesheet" href="./checker-sidebar.css">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script type="module" src="./dashboard.js"></script>
+    <script type="module" src="./dashboard.js?v=2"></script>
     <script src="./checker-sidebar.js" defer></script>
 </head>
 
@@ -35,16 +34,18 @@
                     </button>
 
                     <div class="user-profile">
+
                         <div class="avatar">
                             <i data-lucide="user-round"></i>
                         </div>
 
                         <div class="user-info">
-                            <strong>Checker01</strong>
+                            <strong>Checker</strong>
                             <span>Checker</span>
                         </div>
 
                         <i data-lucide="chevron-down"></i>
+
                     </div>
 
                 </div>
@@ -55,36 +56,52 @@
                 <!-- STATISTICS -->
                 <section class="statistics">
 
+                    <!-- PENDING REVIEW -->
                     <div class="stat-card pending">
+
                         <div class="stat-top">
                             <i data-lucide="clock"></i>
-                            <p id="pendingReview">12</p>
+                            <p id="pendingReview">--</p>
                         </div>
+
                         <h3>Pending Review</h3>
+
                     </div>
 
+                    <!-- IN REVIEW -->
                     <div class="stat-card total selected">
+
                         <div class="stat-top">
                             <i data-lucide="folder-open"></i>
-                            <p id="inReview">08</p>
+                            <p id="inReview">--</p>
                         </div>
+
                         <h3>In Review</h3>
+
                     </div>
 
+                    <!-- CHANGES REQUESTED -->
                     <div class="stat-card progress">
+
                         <div class="stat-top">
                             <i data-lucide="circle-dashed"></i>
-                            <p id="changesRequested">03</p>
+                            <p id="changesRequested">--</p>
                         </div>
+
                         <h3>Changes Requested</h3>
+
                     </div>
 
+                    <!-- COMPLETED CASES -->
                     <div class="stat-card completed">
+
                         <div class="stat-top">
                             <i data-lucide="circle-check"></i>
-                            <p id="completedCases">25</p>
+                            <p id="completedCases">--</p>
                         </div>
+
                         <h3>Completed Cases</h3>
+
                     </div>
 
                 </section>
@@ -93,15 +110,19 @@
                 <section class="panel review-panel">
 
                     <div class="panel-header">
+
                         <h2>Review Queue</h2>
 
                         <button class="view-all" type="button">
                             View All
                         </button>
+
                     </div>
 
                     <div class="table-wrapper">
+
                         <table>
+
                             <thead>
                                 <tr>
                                     <th>Case / Customer</th>
@@ -111,73 +132,20 @@
                                 </tr>
                             </thead>
 
+                            <!-- DATA FROM BACKEND API -->
                             <tbody id="reviewQueue">
 
                                 <tr>
-                                    <td>
-                                        <strong>CASE-027</strong>
-                                        <small>Nguyen Van A</small>
-                                    </td>
-
-                                    <td>Maker01</td>
-
-                                    <td>
-                                        <span class="status pending-status">
-                                            Pending
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <button class="review-btn" type="button">
-                                            Review
-                                        </button>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <strong>CASE-026</strong>
-                                        <small>Tran Thi B</small>
-                                    </td>
-
-                                    <td>Maker02</td>
-
-                                    <td>
-                                        <span class="status pending-status">
-                                            Pending
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <button class="review-btn" type="button">
-                                            Review
-                                        </button>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <strong>CASE-025</strong>
-                                        <small>Le Van C</small>
-                                    </td>
-
-                                    <td>Maker01</td>
-
-                                    <td>
-                                        <span class="status review-status">
-                                            In Review
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <button class="review-btn" type="button">
-                                            Continue
-                                        </button>
+                                    <td colspan="4"
+                                        style="text-align: center; padding: 30px;">
+                                        Loading cases...
                                     </td>
                                 </tr>
 
                             </tbody>
+
                         </table>
+
                     </div>
 
                 </section>
@@ -191,46 +159,75 @@
 
                     <div class="overview-content">
 
-                        <div class="donut-chart" id="caseChart">
+                        <!-- DONUT CHART -->
+                        <div class="donut-chart"
+                             id="caseChart"
+                             style="background: #e5e7eb;">
+
                             <div class="donut-center">
-                                <strong id="totalCases">48</strong>
+
+                                <strong id="totalCases">--</strong>
+
                                 <span>Total Cases</span>
+
                             </div>
+
                         </div>
 
+                        <!-- CHART LEGEND -->
                         <div class="chart-legend">
 
                             <div class="legend-row">
+
                                 <span class="legend-dot orange"></span>
+
                                 <span>Pending Review</span>
-                                <strong id="legendPending">12</strong>
+
+                                <strong id="legendPending">--</strong>
+
                             </div>
 
                             <div class="legend-row">
+
                                 <span class="legend-dot blue"></span>
+
                                 <span>In Review</span>
-                                <strong id="legendReview">08</strong>
+
+                                <strong id="legendReview">--</strong>
+
                             </div>
 
                             <div class="legend-row">
+
                                 <span class="legend-dot purple"></span>
+
                                 <span>Changes Requested</span>
-                                <strong id="legendChanges">03</strong>
+
+                                <strong id="legendChanges">--</strong>
+
                             </div>
 
                             <div class="legend-row">
+
                                 <span class="legend-dot green"></span>
+
                                 <span>Completed Cases</span>
-                                <strong id="legendCompleted">25</strong>
+
+                                <strong id="legendCompleted">--</strong>
+
                             </div>
 
                         </div>
+
                     </div>
 
                 </section>
 
             </div>
+
         </main>
+
     </div>
+
 </body>
 </html>

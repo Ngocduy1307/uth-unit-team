@@ -1,23 +1,100 @@
 import { requireRole } from "../services/auth-guard.js";
-window.addEventListener("DOMContentLoaded",  async () => {
 
-    // Initialize Lucide icons
+import {
+    getCheckerDashboard,
+    getCurrentUser
+} from "../services/checker-api.js";
+
+const $ = id => document.getElementById(id);
+
+// ================= INITIALIZATION =================
+
+window.addEventListener("DOMContentLoaded", async () => {
+
     if (window.lucide) {
         window.lucide.createIcons();
     }
 
-    // Temporary demo data
-    const statistics = {
-        pendingReview: 12,
-        inReview: 8,
-        changesRequested: 3,
-        completedCases: 25
-    };
+    showLoading();
 
-    renderStatistics(statistics);
+    // Kiểm tra quyền Checker
+    const authorized = await requireRole("checker");
 
-    console.log("Checker Dashboard loaded successfully");
+    if (!authorized) return;
+
+    // View All
+    document.querySelector(".view-all")
+        ?.addEventListener("click", () => {
+            window.location.href = "./customer-cases.html";
+        });
+
+    // Lấy thông tin nhân viên
+    try {
+        const user = await getCurrentUser();
+
+        const userName = document.querySelector(
+            ".user-info strong"
+        );
+
+        if (userName) {
+            userName.textContent =
+                user.fullName ||
+                user.employeeId ||
+                "Checker";
+        }
+
+    } catch (error) {
+        console.error("User API error:", error);
+    }
+
+    // Lấy dữ liệu Dashboard
+    try {
+        const data = await getCheckerDashboard();
+
+        renderStatistics(data.statistics);
+
+        renderReviewQueue(data.reviewQueue);
+
+        console.log(
+            "Checker Dashboard API loaded successfully"
+        );
+
+    } catch (error) {
+
+        console.error("Dashboard API error:", error);
+
+        showError();
+    }
 });
+
+// ================= LOADING =================
+
+function showLoading() {
+
+    const ids = [
+        "pendingReview",
+        "inReview",
+        "changesRequested",
+        "completedCases",
+        "totalCases",
+        "legendPending",
+        "legendReview",
+        "legendChanges",
+        "legendCompleted"
+    ];
+
+    ids.forEach(id => {
+        if ($(id)) {
+            $(id).textContent = "--";
+        }
+    });
+
+    $("caseChart").style.background = "#e5e7eb";
+
+    renderMessage("Loading cases...");
+}
+
+// ================= STATISTICS =================
 
 function renderStatistics(data) {
 
@@ -30,38 +107,40 @@ function renderStatistics(data) {
     const format = value =>
         String(value).padStart(2, "0");
 
-    document.getElementById("pendingReview").textContent =
+    $("pendingReview").textContent =
         format(data.pendingReview);
 
-    document.getElementById("inReview").textContent =
+    $("inReview").textContent =
         format(data.inReview);
 
-    document.getElementById("changesRequested").textContent =
+    $("changesRequested").textContent =
         format(data.changesRequested);
 
-    document.getElementById("completedCases").textContent =
+    $("completedCases").textContent =
         format(data.completedCases);
 
-    document.getElementById("totalCases").textContent = total;
+    $("totalCases").textContent = total;
 
-    document.getElementById("legendPending").textContent =
+    $("legendPending").textContent =
         format(data.pendingReview);
 
-    document.getElementById("legendReview").textContent =
+    $("legendReview").textContent =
         format(data.inReview);
 
-    document.getElementById("legendChanges").textContent =
+    $("legendChanges").textContent =
         format(data.changesRequested);
 
-    document.getElementById("legendCompleted").textContent =
+    $("legendCompleted").textContent =
         format(data.completedCases);
 
     renderChart(data, total);
 }
 
+// ================= DONUT CHART =================
+
 function renderChart(data, total) {
 
-    const chart = document.getElementById("caseChart");
+    const chart = $("caseChart");
 
     if (total === 0) {
         chart.style.background = "#e5e7eb";
@@ -86,10 +165,136 @@ function renderChart(data, total) {
         )
     `;
 }
-document.addEventListener("DOMContentLoaded", () => {
 
-    document.querySelector(".view-all")
-        ?.addEventListener("click", () => {
-            window.location.href = "./customer-cases.html";
+// ================= REVIEW QUEUE =================
+
+function renderReviewQueue(cases) {
+
+    const tbody = $("reviewQueue");
+
+    tbody.replaceChildren();
+
+    if (!cases.length) {
+
+        renderMessage("No cases waiting for review.");
+
+        return;
+    }
+
+    // Sắp xếp hồ sơ cập nhật gần nhất
+    const sortedCases = [...cases].sort((a, b) =>
+        (Date.parse(b.updatedAt) || 0) -
+        (Date.parse(a.updatedAt) || 0)
+    );
+
+    // Dashboard hiển thị tối đa 3 hồ sơ
+    sortedCases.slice(0, 3).forEach(item => {
+
+        const row = document.createElement("tr");
+
+        // Case ID và Customer Name
+        const caseCell = document.createElement("td");
+
+        const caseId = document.createElement("strong");
+
+        caseId.textContent =
+            item.applicationId || item.id;
+
+        const customer = document.createElement("small");
+
+        customer.textContent =
+            item.applicantName || "Unknown";
+
+        caseCell.append(caseId, customer);
+
+        // Maker
+        const makerCell = document.createElement("td");
+
+        makerCell.textContent = item.makerId || "--";
+
+        // Status
+        const statusCell = document.createElement("td");
+
+        const badge = document.createElement("span");
+
+        const inReview = item.status === "IN_REVIEW";
+
+        badge.className = inReview
+            ? "status review-status"
+            : "status pending-status";
+
+        badge.textContent = inReview
+            ? "In Review"
+            : "Pending";
+
+        statusCell.append(badge);
+
+        // Action
+        const actionCell = document.createElement("td");
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "review-btn";
+
+        button.textContent = inReview
+            ? "Continue"
+            : "Review";
+
+        button.addEventListener("click", () => {
+
+            const params = new URLSearchParams({
+                id: item.id
+            });
+
+            window.location.href =
+                `./case-details.html?${params.toString()}`;
         });
-});
+
+        actionCell.append(button);
+
+        row.append(
+            caseCell,
+            makerCell,
+            statusCell,
+            actionCell
+        );
+
+        tbody.append(row);
+    });
+}
+
+// ================= EMPTY STATE =================
+
+function renderMessage(message) {
+
+    const tbody = $("reviewQueue");
+
+    tbody.replaceChildren();
+
+    const row = document.createElement("tr");
+
+    const cell = document.createElement("td");
+
+    cell.colSpan = 4;
+
+    cell.style.textAlign = "center";
+
+    cell.style.padding = "30px";
+
+    cell.textContent = message;
+
+    row.append(cell);
+
+    tbody.append(row);
+}
+
+// ================= ERROR STATE =================
+
+function showError() {
+
+    renderMessage(
+        "Unable to load dashboard data. Please try again."
+    );
+}
