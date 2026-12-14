@@ -1,0 +1,443 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Financial Review | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./financial-review.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js" defer></script>
+    <script src="./financial-review.js" defer></script>
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside id="checker-sidebar"></aside>
+
+    <main class="main-content">
+
+        <!-- HEADER -->
+
+        <header class="header">
+
+            <h1>Financial Review</h1>
+
+            <div class="header-actions">
+
+                <button class="notification" aria-label="Notifications">
+                    <i data-lucide="bell"></i>
+                </button>
+
+                <div class="user-profile">
+
+                    <div class="avatar">
+                        <i data-lucide="user-round"></i>
+                    </div>
+
+                    <div class="user-info">
+                        <strong>Checker01</strong>
+                        <span>Checker</span>
+                    </div>
+
+                    <i data-lucide="chevron-down"></i>
+
+                </div>
+
+            </div>
+
+        </header>
+
+        <div class="financial-content">
+
+            <p class="page-description">
+                Independently review financial inputs before affordability analysis.
+            </p>
+
+            <div id="pageMessage" role="status" hidden></div>
+
+            <div id="financialWorkspace" hidden>
+
+                <!-- CASE INFORMATION -->
+
+                <section class="case-banner">
+
+                    <div>
+                        <span>Case ID</span>
+                        <strong id="caseId"></strong>
+                    </div>
+
+                    <div>
+                        <span>Customer Name</span>
+                        <strong id="customerName"></strong>
+                    </div>
+
+                    <div>
+                        <span>Case Version</span>
+                        <strong id="caseVersion"></strong>
+                    </div>
+
+                    <div>
+                        <span>Submitted By</span>
+                        <strong>Maker01</strong>
+                    </div>
+
+                    <div>
+                        <span>Review Mode</span>
+
+                        <strong class="readonly-label">
+                            <i data-lucide="lock-keyhole"></i>
+                            Read Only
+                        </strong>
+                    </div>
+
+                </section>
+
+                <!-- SUMMARY -->
+
+                <section class="summary-grid">
+
+                    <article class="summary-card income-card">
+
+                        <div class="summary-icon">
+                            <i data-lucide="wallet"></i>
+                        </div>
+
+                        <span>Eligible Income (I)</span>
+                        <strong id="totalIncome"></strong>
+                        <small>VND / month · Provisional</small>
+
+                    </article>
+
+                    <article class="summary-card expense-card">
+
+                        <div class="summary-icon">
+                            <i data-lucide="shopping-cart"></i>
+                        </div>
+
+                        <span>Living Expenses (E)</span>
+                        <strong id="totalExpenses"></strong>
+                        <small>VND / month · Provisional</small>
+
+                    </article>
+
+                    <article class="summary-card debt-card">
+
+                        <div class="summary-icon">
+                            <i data-lucide="credit-card"></i>
+                        </div>
+
+                        <span>Existing Debts (D)</span>
+                        <strong id="totalDebts"></strong>
+                        <small>VND / first forecast month</small>
+
+                    </article>
+
+                    <article class="summary-card payment-card">
+
+                        <div class="summary-icon">
+                            <i data-lucide="calendar-days"></i>
+                        </div>
+
+                        <span>Proposed Payment (P)</span>
+                        <strong id="totalPayment"></strong>
+                        <small>VND / first installment</small>
+
+                    </article>
+
+                </section>
+
+                <!-- FINANCIAL INPUTS -->
+
+                <section class="financial-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+                            <h2>Financial Inputs</h2>
+
+                            <p>
+                                Review declared, verified and proposed financial information.
+                            </p>
+                        </div>
+
+                        <span class="status neutral">
+                            Demo Data
+                        </span>
+
+                    </div>
+
+                    <div class="financial-tabs" role="tablist">
+
+                        <button type="button"
+                                role="tab"
+                                aria-selected="true"
+                                data-tab="income"
+                                class="financial-tab active">
+
+                            <i data-lucide="wallet"></i>
+                            Income
+
+                        </button>
+
+                        <button type="button"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="expenses"
+                                class="financial-tab">
+
+                            <i data-lucide="shopping-cart"></i>
+                            Expenses
+
+                        </button>
+
+                        <button type="button"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="debts"
+                                class="financial-tab">
+
+                            <i data-lucide="credit-card"></i>
+                            Debts
+
+                        </button>
+
+                        <button type="button"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="schedule"
+                                class="financial-tab">
+
+                            <i data-lucide="calendar-days"></i>
+                            Repayment Schedule
+
+                        </button>
+
+                        <button type="button"
+                                role="tab"
+                                aria-selected="false"
+                                data-tab="buckets"
+                                class="financial-tab">
+
+                            <i data-lucide="table-2"></i>
+                            Monthly Buckets
+
+                        </button>
+
+                    </div>
+
+                    <div id="tabContent"
+                         class="tab-content"
+                         role="tabpanel">
+                    </div>
+
+                    <!-- SECTION REVIEW -->
+
+                    <div class="section-review">
+
+                        <div class="panel-heading">
+
+                            <div>
+                                <h3>Section Review</h3>
+
+                                <p id="sectionReviewTitle">
+                                    Review the selected financial section.
+                                </p>
+                            </div>
+
+                            <span id="sectionStatus"
+                                  class="status neutral">
+                                Not Reviewed
+                            </span>
+
+                        </div>
+
+                        <label for="sectionDecision">
+                            Review Finding
+                        </label>
+
+                        <select id="sectionDecision">
+
+                            <option value="">
+                                Select review finding
+                            </option>
+
+                            <option value="CHECKED">
+                                Checked - No additional finding
+                            </option>
+
+                            <option value="ISSUE_FOUND">
+                                Issue Found - Correction Required
+                            </option>
+
+                        </select>
+
+                        <label for="sectionNotes">
+                            Section Notes
+                        </label>
+
+                        <textarea id="sectionNotes"
+                                  rows="3"
+                                  maxlength="500"
+                                  placeholder="Record evidence references or review findings..."></textarea>
+
+                        <div class="section-save-row">
+
+                            <span id="sectionNoteCount"
+                                  class="muted">
+                                0 / 500
+                            </span>
+
+                            <button type="button"
+                                    id="saveSection"
+                                    class="btn btn-secondary">
+
+                                <i data-lucide="save"></i>
+                                Save Section Review
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- VALIDATION -->
+
+                <section class="financial-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+                            <h2>Financial Validation</h2>
+
+                            <p>
+                                Identify missing, duplicate or conflicting financial inputs.
+                            </p>
+                        </div>
+
+                        <span id="validationCount"
+                              class="status warning">
+                        </span>
+
+                    </div>
+
+                    <div id="validationList"></div>
+
+                </section>
+
+                <!-- CHECKLIST -->
+
+                <section class="financial-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+                            <h2>Checker Review Checklist</h2>
+
+                            <p>
+                                A checked item confirms inspection, not data validity.
+                            </p>
+                        </div>
+
+                        <span id="checklistCount"
+                              class="status info">
+                            0 / 9
+                        </span>
+
+                    </div>
+
+                    <div class="review-progress">
+
+                        <div id="reviewProgressBar"></div>
+
+                    </div>
+
+                    <div id="reviewChecklist"
+                         class="checklist-grid">
+                    </div>
+
+                    <label for="checkerNotes">
+                        Overall Checker Notes
+                    </label>
+
+                    <textarea id="checkerNotes"
+                              rows="4"
+                              maxlength="1000"
+                              placeholder="Summarize financial review findings..."></textarea>
+
+                    <div class="section-save-row">
+
+                        <span id="overallNoteCount"
+                              class="muted">
+                            0 / 1000
+                        </span>
+
+                        <button type="button"
+                                id="saveReview"
+                                class="btn btn-secondary">
+
+                            <i data-lucide="save"></i>
+                            Save Review
+
+                        </button>
+
+                    </div>
+
+                </section>
+
+                <!-- ACTIONS -->
+
+                <div class="financial-actions">
+
+                    <button type="button"
+                            id="backToDocuments"
+                            class="btn btn-outline">
+
+                        <i data-lucide="arrow-left"></i>
+                        Document Review
+
+                    </button>
+
+                    <div class="right-actions">
+
+                        <button type="button"
+                                id="requestCorrection"
+                                class="btn btn-outline">
+
+                            <i data-lucide="message-square-warning"></i>
+                            Request Correction
+
+                        </button>
+
+                        <button type="button"
+                                id="confirmReview"
+                                class="btn btn-primary">
+
+                            Complete Financial Review
+                            <i data-lucide="arrow-right"></i>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+</body>
+</html>
