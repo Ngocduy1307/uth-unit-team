@@ -8,66 +8,18 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script type="module" src="./dashboard.js"></script>
+    <script src="./checker-sidebar.js" defer></script>
 </head>
 
 <body>
     <div class="app-layout">
 
         <!-- SIDEBAR -->
-        <aside class="sidebar">
-
-            <div class="brand">
-                <img src="../assets/logo.svg" alt="FinSight AI">
-                <h2>FinSight AI</h2>
-            </div>
-
-            <nav class="sidebar-menu">
-
-                <button class="menu-item active" type="button">
-                    <i data-lucide="house"></i>
-                    <span>Dashboard</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="folder-plus"></i>
-                    <span>Customer Cases</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="clipboard-check"></i>
-                    <span>Document Review</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="chart-no-axes-combined"></i>
-                    <span>Income Analysis</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="wallet"></i>
-                    <span>Expenses &amp; Liabilities</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="calculator"></i>
-                    <span>Affordability Analysis</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="file-check"></i>
-                    <span>Review &amp; Approval</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="clipboard-list"></i>
-                    <span>Report &amp; Audit</span>
-                </button>
-
-            </nav>
-        </aside>
+        <aside id="checker-sidebar"></aside>
 
         <!-- MAIN CONTENT -->
         <main class="main-content">
@@ -142,6 +94,7 @@
 
                     <div class="panel-header">
                         <h2>Review Queue</h2>
+
                         <button class="view-all" type="button">
                             View All
                         </button>
@@ -165,12 +118,15 @@
                                         <strong>CASE-027</strong>
                                         <small>Nguyen Van A</small>
                                     </td>
+
                                     <td>Maker01</td>
+
                                     <td>
                                         <span class="status pending-status">
                                             Pending
                                         </span>
                                     </td>
+
                                     <td>
                                         <button class="review-btn" type="button">
                                             Review
@@ -183,12 +139,15 @@
                                         <strong>CASE-026</strong>
                                         <small>Tran Thi B</small>
                                     </td>
+
                                     <td>Maker02</td>
+
                                     <td>
                                         <span class="status pending-status">
                                             Pending
                                         </span>
                                     </td>
+
                                     <td>
                                         <button class="review-btn" type="button">
                                             Review
@@ -201,12 +160,15 @@
                                         <strong>CASE-025</strong>
                                         <small>Le Van C</small>
                                     </td>
+
                                     <td>Maker01</td>
+
                                     <td>
                                         <span class="status review-status">
                                             In Review
                                         </span>
                                     </td>
+
                                     <td>
                                         <button class="review-btn" type="button">
                                             Continue
@@ -264,6 +226,7 @@
 
                         </div>
                     </div>
+
                 </section>
 
             </div>

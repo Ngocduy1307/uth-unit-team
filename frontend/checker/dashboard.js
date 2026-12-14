@@ -86,3 +86,10 @@ function renderChart(data, total) {
         )
     `;
 }
+document.addEventListener("DOMContentLoaded", () => {
+
+    document.querySelector(".view-all")
+        ?.addEventListener("click", () => {
+            window.location.href = "./customer-cases.html";
+        });
+});

@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Document Review | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./document-review.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js" defer></script>
+    <script src="./document-review.js" defer></script>
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside id="checker-sidebar"></aside>
+
+    <main class="main-content">
+
+        <!-- HEADER -->
+
+        <header class="header">
+            <h1>Document Review</h1>
+
+            <div class="header-actions">
+
+                <button class="notification" aria-label="Notifications">
+                    <i data-lucide="bell"></i>
+                </button>
+
+                <div class="user-profile">
+                    <div class="avatar">
+                        <i data-lucide="user-round"></i>
+                    </div>
+
+                    <div class="user-info">
+                        <strong>Checker01</strong>
+                        <span>Checker</span>
+                    </div>
+
+                    <i data-lucide="chevron-down"></i>
+                </div>
+
+            </div>
+        </header>
+
+        <div class="document-content">
+
+            <p class="page-description">
+                Review supporting documents and extracted information.
+            </p>
+
+            <div id="pageMessage" role="status" hidden></div>
+
+            <div id="reviewWorkspace" hidden>
+
+                <!-- CASE INFORMATION -->
+
+                <section class="case-banner">
+
+                    <div class="case-info">
+                        <strong id="caseId">—</strong>
+                        <span id="customerName">—</span>
+                    </div>
+
+                    <div class="case-info">
+                        <span>Case Version</span>
+                        <strong id="caseVersion">—</strong>
+                    </div>
+
+                    <div class="case-info">
+                        <span>Application Type</span>
+                        <strong>Installment Loan</strong>
+                    </div>
+
+                    <div class="case-info">
+                        <span>Review Mode</span>
+                        <strong class="frozen-label">
+                            <i data-lucide="lock-keyhole"></i>
+                            Read Only
+                        </strong>
+                    </div>
+
+                </section>
+
+                <!-- DOCUMENT REVIEW WORKSPACE -->
+
+                <div class="document-grid">
+
+                    <!-- LEFT PANEL -->
+
+                    <section class="document-panel">
+
+                        <div class="panel-heading">
+                            <h2>Documents (<span id="documentCount">0</span>)</h2>
+                            <span class="demo-label">Demo data</span>
+                        </div>
+
+                        <p class="panel-description">
+                            Select a document to view its details.
+                        </p>
+
+                        <div class="document-table-wrapper">
+
+                            <table class="document-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Document Type</th>
+                                        <th>File Name</th>
+                                        <th>Upload Date</th>
+                                        <th>Processing</th>
+                                        <th>Evidence Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="documentTableBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                        <!-- QUALITY ISSUES -->
+
+                        <div class="quality-warning" id="qualityWarning">
+
+                            <div class="warning-heading">
+                                <i data-lucide="triangle-alert"></i>
+                                <strong id="warningTitle"></strong>
+                            </div>
+
+                            <div id="warningList"></div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- RIGHT PANEL -->
+
+                    <section class="document-panel">
+
+                        <div class="panel-heading">
+                            <h2>Document Preview</h2>
+                        </div>
+
+                        <p class="preview-filename" id="previewFilename"></p>
+
+                        <div class="preview-container" id="documentPreview">
+                        </div>
+
+                        <div class="preview-caption">
+                            Illustrative preview — not the original file
+                        </div>
+
+                        <!-- OCR DATA -->
+
+                        <h3>Extracted Information</h3>
+
+                        <div class="document-table-wrapper">
+
+                            <table class="ocr-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Field / Value</th>
+                                        <th>OCR</th>
+                                        <th>Source</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="ocrTableBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                        <!-- VALIDATION -->
+
+                        <h3>Validation Result</h3>
+
+                        <div id="validationResult"
+                             class="validation-result">
+                        </div>
+
+                        <!-- CHECKER REVIEW -->
+
+                        <h3>Checker Review</h3>
+
+                        <label class="review-option">
+                            <input type="radio"
+                                   name="documentDecision"
+                                   value="confirmed">
+                            Information matches requirements
+                        </label>
+
+                        <label class="review-option">
+                            <input type="radio"
+                                   name="documentDecision"
+                                   value="issue">
+                            Mark as missing / invalid
+                        </label>
+
+                        <label for="checkerNotes" class="notes-label">
+                            Checker Notes
+                        </label>
+
+                        <textarea id="checkerNotes"
+                                  rows="3"
+                                  placeholder="Enter review comments..."></textarea>
+
+                        <button type="button"
+                                class="save-note-btn"
+                                id="saveReview">
+                            <i data-lucide="save"></i>
+                            Save Document Review
+                        </button>
+
+                    </section>
+
+                </div>
+
+                <!-- FOOTER ACTIONS -->
+
+                <div class="review-actions">
+
+                    <button type="button"
+                            class="request-btn"
+                            id="requestDocuments">
+                        <i data-lucide="file-plus"></i>
+                        Request Additional Documents
+                    </button>
+
+                    <button type="button"
+                            class="confirm-btn"
+                            id="confirmReview">
+                        Confirm Review
+                        <i data-lucide="arrow-right"></i>
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+</body>
+</html>
