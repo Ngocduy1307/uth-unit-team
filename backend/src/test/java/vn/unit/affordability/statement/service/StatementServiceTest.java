@@ -257,4 +257,31 @@ class StatementServiceTest {
         assertThrows(BusinessValidationException.class,
                 () -> statementService.parseFlexibleDate("2026.99.99"));
     }
+
+    @Test
+    @DisplayName("Should reject zero transaction amount and blank manual description")
+    void shouldRejectZeroAmountAndBlankManualDescription() {
+        assertThrows(BusinessValidationException.class,
+                () -> statementService.normalizeAmountAndDirection(BigDecimal.ZERO, "CREDIT"));
+
+        Dossier dossier = Dossier.builder().id("dos-val").status("DRAFT").build();
+        StatementAccount acc = StatementAccount.builder().id("acc-val").dossierId("dos-val").build();
+        when(dossierRepository.findById("dos-val")).thenReturn(Optional.of(dossier));
+        when(accountRepository.findByDossierId("dos-val")).thenReturn(List.of(acc));
+
+        NormalizeStatementRequest badManual = NormalizeStatementRequest.builder()
+                .source("MANUAL")
+                .transactions(List.of(
+                        RawTransactionInput.builder()
+                                .transactionDate("2026-11-05")
+                                .amount(BigDecimal.ZERO)
+                                .direction("CREDIT")
+                                .description("")
+                                .build()
+                ))
+                .build();
+
+        assertThrows(BusinessValidationException.class,
+                () -> statementService.normalizeDossierStatements("dos-val", badManual, "maker01", "MAKER"));
+    }
 }

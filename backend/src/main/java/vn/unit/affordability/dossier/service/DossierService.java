@@ -282,6 +282,7 @@ public class DossierService {
                 .reviewedAt(d.getReviewedAt())
                 .checkerComment(d.getCheckerComment())
                 .workflowInstanceKey(d.getWorkflowInstanceKey())
+                .version(d.getVersion())
                 .createdAt(d.getCreatedAt())
                 .updatedAt(d.getUpdatedAt())
                 .build();

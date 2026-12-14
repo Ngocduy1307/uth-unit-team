@@ -1,10 +1,11 @@
-import { requireRole } from "../services/auth-guard.js?v=20261213d";
+import { requireRole } from "../services/auth-guard.js?v=20261214b";
 import {
     approveDossier,
     fetchAllDossiers,
     fetchDossierReviewDetail,
+    fetchIncomeReconciliation,
     rejectDossier
-} from "../services/api.js?v=20261213d";
+} from "../services/api.js?v=20261214b";
 
 let allDossiers = [];
 let showAllStatuses = false;
@@ -163,7 +164,10 @@ async function openReviewDetail(dossierId) {
     dialog.showModal();
 
     try {
-        const detail = await fetchDossierReviewDetail(dossierId);
+        const [detail, recon] = await Promise.all([
+            fetchDossierReviewDetail(dossierId),
+            fetchIncomeReconciliation(dossierId).catch(() => null)
+        ]);
         const d = detail.dossier || {};
         const summary = detail.incomeSummary || {};
         const txs = detail.transactions || [];
@@ -217,6 +221,44 @@ async function openReviewDetail(dossierId) {
                 r.insertCell().textContent = s.evidence || "-";
                 r.insertCell().textContent = s.status || "-";
                 r.insertCell().textContent = s.note || "-";
+            }
+        }
+
+        const reconSummaryEl = document.getElementById("reviewReconciliationSummary");
+        const reconBody = document.getElementById("reviewReconciliationRows");
+        if (reconSummaryEl && reconBody) {
+            reconBody.replaceChildren();
+            if (!recon) {
+                reconSummaryEl.textContent = "Không tải được dữ liệu Payroll & Bank Credits.";
+            } else {
+                reconSummaryEl.textContent =
+                    `Payroll: ${recon.payrollCount} bản ghi (TB ${formatMoney(recon.averageMonthlyPayroll)}/tháng) · ` +
+                    `Bank Credits: ${recon.bankCreditsCount} giao dịch (TB ${formatMoney(recon.averageMonthlyBankCredits)}/tháng)`;
+                const payrollList = recon.payrollRecords || [];
+                const creditList = recon.bankCredits || [];
+                if (!payrollList.length && !creditList.length) {
+                    const r = reconBody.insertRow();
+                    const c = r.insertCell();
+                    c.colSpan = 5;
+                    c.textContent = "Chưa có dữ liệu Payroll hoặc Bank Credits.";
+                } else {
+                    for (const p of payrollList) {
+                        const r = reconBody.insertRow();
+                        r.insertCell().textContent = "Payroll";
+                        r.insertCell().textContent = p.payPeriod || "-";
+                        r.insertCell().textContent = p.employerName || "-";
+                        r.insertCell().textContent = formatMoney(p.netSalary);
+                        r.insertCell().textContent = p.source || "MANUAL";
+                    }
+                    for (const bc of creditList) {
+                        const r = reconBody.insertRow();
+                        r.insertCell().textContent = "Bank Credit";
+                        r.insertCell().textContent = bc.transactionDate || "-";
+                        r.insertCell().textContent = bc.normalizedDescription || bc.description || "-";
+                        r.insertCell().textContent = formatMoney(bc.amount);
+                        r.insertCell().textContent = bc.normalizedCategory || bc.classification || "SALARY";
+                    }
+                }
             }
         }
 

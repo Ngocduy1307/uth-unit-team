@@ -1,9 +1,11 @@
 
-import { requireRole } from '../services/auth-guard.js?v=20261214';
+import { requireRole } from '../services/auth-guard.js?v=20261214b';
 import {
   createDossier,
+  createPayrollRecord,
   fetchDossierById,
   fetchDossiersByStatus,
+  fetchIncomeReconciliation,
   fetchIncomeSummary,
   fetchTransactions,
   matchIncome,
@@ -11,7 +13,7 @@ import {
   submitDossier,
   updateIncomeSourceStatus,
   updateTransaction,
-} from '../services/api.js';
+} from '../services/api.js?v=20261214b';
 
 (() => {
   const $ = id => document.getElementById(id);
@@ -122,6 +124,7 @@ import {
     const submitBtn = $('submitForApprovalBtn');
     const normalizeBtn = $('normalizeBtn');
     const addBtn = $('add');
+    const addPayrollBtn = $('addPayrollBtn');
 
     if (!activeDossierId) {
       if (badge) badge.hidden = true;
@@ -129,6 +132,7 @@ import {
       if (submitBtn) submitBtn.disabled = true;
       if (normalizeBtn) normalizeBtn.disabled = false;
       if (addBtn) addBtn.disabled = false;
+      if (addPayrollBtn) addPayrollBtn.disabled = true;
       return;
     }
 
@@ -152,6 +156,7 @@ import {
     const locked = isDossierLocked();
     if (normalizeBtn) normalizeBtn.disabled = locked;
     if (addBtn) addBtn.disabled = locked;
+    if (addPayrollBtn) addPayrollBtn.disabled = locked;
     const hasEligible = Number(activeRealSummary?.eligibleMonthlyIncome || 0) > 0;
     if (submitBtn) submitBtn.disabled = locked || !hasEligible;
   }
@@ -694,6 +699,76 @@ import {
     `;
   }
 
+  function renderReconciliation(recon) {
+    const sumBox = $('reconciliationSummary');
+    const payrollBody = $('payrollRows');
+    const bankBody = $('bankCreditsRows');
+
+    if (sumBox) {
+      if (!recon) {
+        sumBox.hidden = true;
+      } else {
+        sumBox.hidden = false;
+        sumBox.innerHTML = `
+          <span><strong>Payroll:</strong> ${recon.payrollCount} bản ghi (TB ${money(Number(recon.averageMonthlyPayroll || 0))}/tháng)</span>
+          <span><strong>Bank Credits:</strong> ${recon.bankCreditsCount} giao dịch (TB ${money(Number(recon.averageMonthlyBankCredits || 0))}/tháng)</span>
+          <span><strong>Matching Ready:</strong> ${recon.matchingReady ? 'READY' : 'WAITING_DATA'}</span>
+        `;
+      }
+    }
+
+    if (payrollBody) {
+      payrollBody.replaceChildren();
+      const items = recon?.payrollRecords || [];
+      if (!items.length) {
+        const r = payrollBody.insertRow();
+        const c = r.insertCell();
+        c.colSpan = 4;
+        c.textContent = 'Chưa có dữ liệu Payroll.';
+      } else {
+        for (const p of items) {
+          const r = payrollBody.insertRow();
+          r.insertCell().textContent = p.payPeriod || '';
+          r.insertCell().textContent = p.employerName || '';
+          r.insertCell().textContent = money(Number(p.netSalary || 0));
+          r.insertCell().textContent = p.source || 'MANUAL';
+        }
+      }
+    }
+
+    if (bankBody) {
+      bankBody.replaceChildren();
+      const credits = recon?.bankCredits || [];
+      if (!credits.length) {
+        const r = bankBody.insertRow();
+        const c = r.insertCell();
+        c.colSpan = 4;
+        c.textContent = 'Chưa có giao dịch Bank Credits.';
+      } else {
+        for (const bc of credits) {
+          const r = bankBody.insertRow();
+          r.insertCell().textContent = bc.transactionDate || '';
+          r.insertCell().textContent = money(Number(bc.amount || 0));
+          r.insertCell().textContent = bc.normalizedCategory || bc.classification || '';
+          r.insertCell().textContent = bc.normalizedDescription || bc.description || '';
+        }
+      }
+    }
+  }
+
+  async function loadReconciliation(dossierId) {
+    if (!dossierId) {
+      renderReconciliation(null);
+      return;
+    }
+    try {
+      const recon = await fetchIncomeReconciliation(dossierId);
+      renderReconciliation(recon);
+    } catch {
+      renderReconciliation(null);
+    }
+  }
+
   async function loadRealIncomeSummary(dossierId, runMatch = false) {
     if (!dossierId) {
       return;
@@ -709,7 +784,54 @@ import {
       : await fetchIncomeSummary(dossierId);
     activeRealSummary = summary;
     render();
+    await loadReconciliation(dossierId);
   }
+
+  $('addPayrollBtn')?.addEventListener('click', () => {
+    if (!activeDossierId || isDossierLocked()) {
+      return;
+    }
+    setText('payrollError', '');
+    $('payrollDialog')?.showModal();
+  });
+
+  $('cancelPayrollBtn')?.addEventListener('click', () => {
+    $('payrollDialog')?.close();
+  });
+
+  $('payrollForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!activeDossierId) {
+      return;
+    }
+    const saveBtn = $('savePayrollBtn');
+    setText('payrollError', '');
+    const grossVal = $('payrollGrossSalary')?.value?.trim();
+    const payload = {
+      employerName: $('payrollEmployer').value.trim(),
+      payPeriod: $('payrollPeriod').value.trim(),
+      netSalary: Number($('payrollNetSalary').value),
+      ...(grossVal ? { grossSalary: Number(grossVal) } : {}),
+      notes: $('payrollNotes').value.trim(),
+    };
+    try {
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Đang lưu...';
+      }
+      await createPayrollRecord(activeDossierId, payload);
+      $('payrollDialog')?.close();
+      await loadReconciliation(activeDossierId);
+      setNormStatus(`Đã lưu bản ghi Payroll kỳ ${payload.payPeriod} cho hồ sơ ${activeDossierId}.`);
+    } catch (err) {
+      setText('payrollError', `Lỗi: ${err.message}`);
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Lưu Payroll';
+      }
+    }
+  });
 
   function openSubmitConfirmDialog() {
     if (!activeDossierId) {

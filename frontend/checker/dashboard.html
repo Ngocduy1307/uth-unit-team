@@ -7,10 +7,10 @@
     <title>Checker Dashboard | FinSight AI</title>
 
     <link rel="stylesheet" href="../maker/dashboard.css">
-    <link rel="stylesheet" href="./dashboard.css?v=20261213c">
+    <link rel="stylesheet" href="./dashboard.css?v=20261214b">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script type="module" src="./dashboard.js?v=20261213d"></script>
+    <script type="module" src="./dashboard.js?v=20261214b"></script>
 </head>
 
 <body>
@@ -316,6 +316,25 @@
                         </tr>
                     </thead>
                     <tbody id="reviewIncomeSources"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="review-section">
+            <h3>Payroll &amp; Bank Credits (KAN-240)</h3>
+            <p id="reviewReconciliationSummary" class="queue-status-msg"></p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Loại nguồn</th>
+                            <th>Kỳ / Ngày</th>
+                            <th>Đơn vị / Nội dung</th>
+                            <th>Số tiền (VND)</th>
+                            <th>Nguồn / Phân loại</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewReconciliationRows"></tbody>
                 </table>
             </div>
         </section>

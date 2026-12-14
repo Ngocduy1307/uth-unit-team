@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
@@ -145,5 +146,21 @@ class DossierControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.dossier.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.data.incomeSummary.dmnGateStatus").value("READY"));
+    }
+
+    @Test
+    @DisplayName("POST /approve returns 409 Conflict on optimistic locking failure")
+    void shouldReturn409OnOptimisticLockConflict() throws Exception {
+        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01")))
+                .thenThrow(new ObjectOptimisticLockingFailureException("Dossier", "dos-1"));
+
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/approve")
+                        .header("X-Actor-Id", "checker01")
+                        .header("X-Actor-Roles", "CHECKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
     }
 }

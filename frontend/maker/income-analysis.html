@@ -4,11 +4,11 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Income Analysis | FinSight AI</title>
-        <link rel="stylesheet" href="./maker-sidebar.css?v=20261213c">
-        <link rel="stylesheet" href="./income-analysis.css?v=20261213c">
+        <link rel="stylesheet" href="./maker-sidebar.css?v=20261214b">
+        <link rel="stylesheet" href="./income-analysis.css?v=20261214b">
         <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-        <script defer src="./maker-sidebar.js?v=20261214"></script>
-        <script type="module" src="./income-analysis.js?v=20261214"></script>
+        <script defer src="./maker-sidebar.js?v=20261214b"></script>
+        <script type="module" src="./income-analysis.js?v=20261214b"></script>
     </head>
     <body>
         <aside id="maker-sidebar" class="sidebar"></aside>
@@ -82,6 +82,53 @@
                         <i data-lucide="chart-column"></i> Monthly Eligible Income
                     </h2>
                     <div id="chart" class="chart"></div>
+                </section>
+                <section class="panel" id="reconciliationPanel">
+                    <div class="section-head">
+                        <h2>
+                            <i data-lucide="file-spreadsheet"></i> Payroll &amp; Bank Credits Reconciliation
+                        </h2>
+                        <button class="btn-secondary" type="button" id="addPayrollBtn" disabled>+ Thêm Payroll</button>
+                    </div>
+                    <div id="reconciliationSummary" class="norm-summary" hidden></div>
+                    <div class="reconciliation-grid">
+                        <div class="reconciliation-card">
+                            <h3>Payroll (Bảng lương / Chứng từ)</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Kỳ lương</th>
+                                            <th>Đơn vị</th>
+                                            <th>Thực nhận (VND)</th>
+                                            <th>Nguồn</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="payrollRows">
+                                        <tr><td colspan="4">Chưa có dữ liệu Payroll.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="reconciliation-card">
+                            <h3>Bank Credits (Báo có Sao kê)</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ngày</th>
+                                            <th>Số tiền (VND)</th>
+                                            <th>Phân loại</th>
+                                            <th>Nội dung</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bankCreditsRows">
+                                        <tr><td colspan="4">Chưa có giao dịch Bank Credits.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </section>
                 <section class="panel" id="normalizationPanel">
                     <div class="section-head">
@@ -236,6 +283,31 @@
                 <button type="button" id="cancelSubmitConfirmBtn">Hủy</button>
                 <button class="btn-submit-approval" type="button" id="confirmSubmitBtn">Xác nhận gửi duyệt</button>
             </div>
+        </dialog>
+        <dialog id="payrollDialog">
+            <form id="payrollForm">
+                <h2>Thêm thông tin Payroll (Bảng lương)</h2>
+                <label>Tên đơn vị / Công ty *
+                    <input id="payrollEmployer" type="text" required maxlength="255" placeholder="CTY TNHH ABC">
+                </label>
+                <label>Kỳ lương (YYYY-MM) *
+                    <input id="payrollPeriod" type="month" required value="2026-11">
+                </label>
+                <label>Lương thực nhận (Net Salary - VND) *
+                    <input id="payrollNetSalary" type="number" required min="1" step="1" value="25000000">
+                </label>
+                <label>Lương gộp (Gross Salary - VND)
+                    <input id="payrollGrossSalary" type="number" min="0" step="1" placeholder="30000000">
+                </label>
+                <label>Ghi chú
+                    <input id="payrollNotes" type="text" maxlength="500" placeholder="Xác nhận bảng lương tháng">
+                </label>
+                <div id="payrollError" class="norm-status error"></div>
+                <div class="actions">
+                    <button type="button" id="cancelPayrollBtn">Hủy</button>
+                    <button class="primary" type="submit" id="savePayrollBtn">Lưu Payroll</button>
+                </div>
+            </form>
         </dialog>
     </body>
 </html>

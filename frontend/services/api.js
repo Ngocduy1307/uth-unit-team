@@ -119,3 +119,27 @@ export function rejectDossier(dossierId, comment) {
     });
 }
 
+export function fetchPayrollRecords(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/payroll`);
+}
+
+export function createPayrollRecord(dossierId, payload) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/payroll`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+
+export function fetchBankCredits(dossierId, month = "", category = "") {
+    const params = new URLSearchParams();
+    if (month) params.set("month", month);
+    if (category) params.set("category", category);
+    const qs = params.toString();
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/bank-credits${qs ? `?${qs}` : ""}`);
+}
+
+export function fetchIncomeReconciliation(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income-sources/reconciliation`);
+}
+
+

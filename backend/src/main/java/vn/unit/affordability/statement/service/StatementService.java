@@ -158,6 +158,9 @@ public class StatementService {
             record.setExclusionReason(request.getExclusionReason());
         }
         if (request.getAdjustedAmount() != null) {
+            if (request.getAdjustedAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessValidationException("Adjusted amount must be greater than 0");
+            }
             record.setAdjustedAmount(request.getAdjustedAmount().setScale(2, RoundingMode.HALF_UP));
             record.setAdjustedBy(actorId);
             record.setAdjustedAt(OffsetDateTime.now());
@@ -313,6 +316,14 @@ public class StatementService {
         LocalDate bookingDate = raw.getBookingDate() != null && !raw.getBookingDate().isBlank()
                 ? parseFlexibleDate(raw.getBookingDate())
                 : txDate;
+        if ("MANUAL".equalsIgnoreCase(sourceSystem)) {
+            if (raw.getAmount() == null || raw.getAmount().compareTo(BigDecimal.ZERO) == 0) {
+                throw new BusinessValidationException("Transaction amount must be non-zero");
+            }
+            if (raw.getDescription() == null || raw.getDescription().isBlank()) {
+                throw new BusinessValidationException("Transaction description is required");
+            }
+        }
         AmountAndDirection amountAndDir = normalizeAmountAndDirection(raw.getAmount(), raw.getDirection());
         String cleanDesc = cleanDescription(raw.getDescription());
         String category = classifyTransaction(cleanDesc, amountAndDir.direction(), raw.getCategory());
@@ -444,6 +455,9 @@ public class StatementService {
     public AmountAndDirection normalizeAmountAndDirection(BigDecimal rawAmount, String rawDirection) {
         if (rawAmount == null) {
             throw new BusinessValidationException("Transaction amount cannot be null");
+        }
+        if (rawAmount.compareTo(BigDecimal.ZERO) == 0) {
+            throw new BusinessValidationException("Transaction amount must be greater than 0");
         }
         String direction;
         if (rawDirection != null && !rawDirection.isBlank()) {
