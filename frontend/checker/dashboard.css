@@ -276,19 +276,29 @@
     color: #b91c1c;
 }
 
-.checker-review-dialog {
+dialog {
+    margin: auto;
+}
+
+dialog.checker-review-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     border: 0;
-    border-radius: 14px;
-    padding: 22px;
-    width: min(980px, 95vw);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 1000px;
+    width: min(1000px, calc(100vw - 48px));
     max-height: 90vh;
     overflow-y: auto;
+    z-index: 1000;
     color: #0f172a;
+    background: #ffffff;
     box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
 }
 
-.checker-review-dialog::backdrop {
-    background: rgba(15, 23, 42, 0.5);
+dialog.checker-review-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
 }
 
 .review-dialog-head {
