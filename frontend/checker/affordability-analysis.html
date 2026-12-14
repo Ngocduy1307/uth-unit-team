@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Affordability Analysis | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./affordability-analysis.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.js" defer></script>
+    <script src="./checker-sidebar.js" defer></script>
+    <script type="module" src="./affordability-analysis.js"></script>
+</head>
+
+<body>
+<div class="app-layout">
+    <aside id="checker-sidebar"></aside>
+
+    <main class="main-content">
+        <header class="header">
+            <h1>Affordability Analysis</h1>
+            <div class="header-actions">
+                <div class="notification">
+                    <i data-lucide="bell"></i>
+                </div>
+                <div class="user-profile">
+                    <div class="avatar">
+                        <i data-lucide="user-round"></i>
+                    </div>
+                    <div class="user-info">
+                        <strong>Checker</strong>
+                        <span>Checker</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="affordability-content">
+            <div id="pageMessage" class="aff-notice">
+                Loading analysis...
+            </div>
+
+            <div id="analysisWorkspace" hidden>
+
+                <!-- Case information -->
+                <section class="aff-card case-banner">
+                    <div>
+                        <div class="aff-eyebrow">CASE ANALYSIS</div>
+                        <h2 id="caseId">CASE-027</h2>
+                        <p id="customerName">Nguyen Van A</p>
+                    </div>
+
+                    <div class="case-meta">
+                        <div>
+                            <span>Version</span>
+                            <strong id="caseVersion">V2</strong>
+                        </div>
+                        <div>
+                            <span>Submitted by</span>
+                            <strong>Maker01</strong>
+                        </div>
+                        <div>
+                            <span>Loan term</span>
+                            <strong>24 months</strong>
+                        </div>
+                    </div>
+
+                    <span class="aff-badge purple">Read Only</span>
+                </section>
+
+                <div class="aff-notice warning">
+                    <i data-lucide="info"></i>
+                    Demo / provisional analysis.
+                    The full repayment schedule, verified evidence
+                    and approved policy are not available.
+                </div>
+
+                <!-- Financial inputs -->
+                <div class="aff-section-heading">
+                    <h2>Financial Inputs</h2>
+                    <span>VND / month</span>
+                </div>
+
+                <section class="aff-grid four-columns">
+                    <article class="aff-stat income">
+                        <i data-lucide="wallet"></i>
+                        <p>Eligible Income (I)</p>
+                        <strong id="incomeValue">--</strong>
+                    </article>
+
+                    <article class="aff-stat expenses">
+                        <i data-lucide="shopping-bag"></i>
+                        <p>Living Expenses (E)</p>
+                        <strong id="expenseValue">--</strong>
+                    </article>
+
+                    <article class="aff-stat debts">
+                        <i data-lucide="credit-card"></i>
+                        <p>Existing Debts (D)</p>
+                        <strong id="debtValue">--</strong>
+                    </article>
+
+                    <article class="aff-stat payment">
+                        <i data-lucide="calendar-days"></i>
+                        <p>Proposed Payment (P)</p>
+                        <strong id="paymentValue">--</strong>
+                    </article>
+                </section>
+
+                <!-- Calculation results -->
+                <section class="aff-grid two-columns">
+                    <article class="aff-card result-card">
+                        <span>Minimum Known Residual Cash</span>
+                        <strong id="residualValue">--</strong>
+                        <p>R = I − E − D − P</p>
+                        <small id="residualPeriod"></small>
+                    </article>
+
+                    <article class="aff-card result-card">
+                        <span>Maximum Defined Debt Service Ratio</span>
+                        <strong id="dsrValue">--</strong>
+                        <p>Q = (D + P) / I</p>
+                        <small id="dsrPeriod"></small>
+                    </article>
+                </section>
+
+                <!-- Monthly analysis -->
+                <section class="aff-card">
+                    <div class="aff-section-heading">
+                        <h2>Monthly Calculation</h2>
+                        <span id="scheduleCoverage"></span>
+                    </div>
+
+                    <div class="aff-tabs" role="group"
+                         aria-label="Analysis scenario">
+                        <button class="aff-tab active"
+                                data-scenario="baseline">
+                            Baseline
+                        </button>
+                        <button class="aff-tab"
+                                data-scenario="incomeReduction">
+                            Income Reduction
+                        </button>
+                        <button class="aff-tab"
+                                data-scenario="combined">
+                            Combined Stress
+                        </button>
+                    </div>
+
+                    <p id="scenarioDescription" class="aff-muted"></p>
+
+                    <div class="aff-table-wrap monthly-scroll">
+                        <table class="aff-table">
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th>Income</th>
+                                    <th>Expenses</th>
+                                    <th>Debts</th>
+                                    <th>Payment</th>
+                                    <th>Residual</th>
+                                    <th>DSR</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthlyTable"></tbody>
+                        </table>
+                    </div>
+
+                    <p class="aff-muted">
+                        Unknown amounts are not treated as zero.
+                        Ratios are rounded for display only.
+                    </p>
+                </section>
+
+                <!-- Stress comparison -->
+                <section class="aff-card">
+                    <h2>Stress Scenario Comparison</h2>
+                    <p class="aff-muted">
+                        Illustrative stress assumptions,
+                        not approved bank policy.
+                    </p>
+
+                    <div id="scenarioCards"
+                         class="aff-grid three-columns"></div>
+
+                    <div class="aff-table-wrap">
+                        <table class="aff-table">
+                            <thead>
+                                <tr>
+                                    <th>Scenario</th>
+                                    <th>Income</th>
+                                    <th>Expenses</th>
+                                    <th>Min. Known Residual</th>
+                                    <th>Max. Defined DSR</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scenarioTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Policy and evidence -->
+                <section class="aff-card">
+                    <div class="aff-section-heading">
+                        <h2>Policy & Evidence Validation</h2>
+                        <span class="aff-badge warning">
+                            Insufficient Evidence
+                        </span>
+                    </div>
+
+                    <div class="aff-grid two-columns policy-grid">
+                        <div>
+                            <span>Policy Version</span>
+                            <strong>Not available</strong>
+                        </div>
+                        <div>
+                            <span>Residual Buffer</span>
+                            <strong>Not configured</strong>
+                        </div>
+                        <div>
+                            <span>DSR Threshold</span>
+                            <strong>Not configured</strong>
+                        </div>
+                        <div>
+                            <span>Rounding Convention</span>
+                            <strong>Demo display only</strong>
+                        </div>
+                    </div>
+
+                    <div id="validationList"></div>
+
+                    <div class="aff-links">
+                        <a id="documentLink" href="#">
+                            View Document Review
+                        </a>
+                        <a id="financialLink" href="#">
+                            View Financial Review
+                        </a>
+                    </div>
+                </section>
+
+                <!-- Reference and boundary tests -->
+                <section class="aff-card">
+                    <div class="aff-section-heading">
+                        <h2>Reference & Boundary Cases</h2>
+                        <span id="testCount" class="aff-badge"></span>
+                    </div>
+
+                    <p class="aff-muted">
+                        Local reference checks.
+                        Not official calculation acceptance tests.
+                    </p>
+
+                    <div class="aff-table-wrap">
+                        <table class="aff-table">
+                            <thead>
+                                <tr>
+                                    <th>Test Case</th>
+                                    <th>Expected</th>
+                                    <th>Actual</th>
+                                    <th>Result</th>
+                                </tr>
+                            </thead>
+                            <tbody id="testTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Correction history -->
+                <section class="aff-card">
+                    <h2>Correction History</h2>
+                    <p class="aff-muted">
+                        Local demo records only.
+                    </p>
+
+                    <div class="aff-table-wrap">
+                        <table class="aff-table">
+                            <thead>
+                                <tr>
+                                    <th>Version</th>
+                                    <th>Action</th>
+                                    <th>Reason</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="correctionTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Calculation sign-off -->
+                <section class="aff-card">
+                    <div class="aff-section-heading">
+                        <h2>Calculation Sign-off</h2>
+                        <span id="reviewStatus" class="aff-badge">
+                            In Progress
+                        </span>
+                    </div>
+
+                    <div class="aff-section-heading">
+                        <span>Review checklist</span>
+                        <strong id="checklistCount">0 / 7</strong>
+                    </div>
+
+                    <div class="aff-progress">
+                        <div id="reviewProgress"></div>
+                    </div>
+
+                    <div id="reviewChecklist" class="aff-checklist">
+                        <label>
+                            <input type="checkbox" data-check="inputs">
+                            Financial inputs and evidence verified
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="baseline">
+                            Baseline calculations verified
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="precision">
+                            Decimal precision and rounding verified
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="incomeStress">
+                            Income reduction scenario verified
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="combinedStress">
+                            Combined stress scenario verified
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="boundary">
+                            Reference and boundary cases reviewed
+                        </label>
+                        <label>
+                            <input type="checkbox" data-check="policy">
+                            Policy and frozen version verified
+                        </label>
+                    </div>
+
+                    <label class="aff-label" for="checkerNotes">
+                        Checker Notes
+                    </label>
+
+                    <textarea id="checkerNotes"
+                              maxlength="1000"
+                              rows="4"
+                              placeholder="Enter findings or correction reasons..."></textarea>
+
+                    <div class="aff-section-heading">
+                        <span id="saveMessage" role="status"></span>
+                        <small id="noteCount">0 / 1000</small>
+                    </div>
+
+                    <button id="saveDraft"
+                            class="aff-btn secondary">
+                        Save Draft
+                    </button>
+
+                    <div id="signOffMessage"
+                         class="aff-notice warning"></div>
+                </section>
+
+                <footer class="aff-actions">
+                    <a id="backToFinancial"
+                       class="aff-btn secondary" href="#">
+                        Back to Financial Review
+                    </a>
+
+                    <div>
+                        <button id="requestCorrection"
+                                class="aff-btn danger">
+                            Request Correction
+                        </button>
+
+                        <button id="confirmReview"
+                                class="aff-btn primary" disabled>
+                            Confirm Review
+                        </button>
+                    </div>
+                </footer>
+
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>
