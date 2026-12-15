@@ -1,1160 +1,577 @@
 
-import { requireRole } from "../services/auth-guard.js";
+// ================= IMPORTS =================
 
-// ==========================================
-// 1. DEMO CASE AND POLICY CONFIGURATION
-// ==========================================
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { apiRequest } from "../services/api.js?v=20261214c";
 
-const $ = (id) => document.getElementById(id);
+// ================= STATE =================
 
-const demoCase = {
-    id: "CASE-027",
-    customer: "Nguyen Van A",
-    version: "V2",
-    maker: "Maker01",
-    loanTerm: 24,
-    currency: "VND",
+const $ = id => document.getElementById(id);
 
-    // Missing approved policy
-    policyVersion: null,
-    residualBuffer: null,
-    dsrThreshold: null,
-
-    // Illustrative assumptions only
-    incomeReductionPercent: 20,
-    expenseIncreasePercent: 10
-};
-
-const scenarios = {
-    baseline: {
-        name: "Baseline",
-        incomeFactor: 100n,
-        expenseFactor: 100n,
-        description: "Original provisional financial inputs."
-    },
-
-    incomeReduction: {
-        name: "Income Reduction",
-        incomeFactor: 80n,
-        expenseFactor: 100n,
-        description: "Illustrative income reduction of 20%."
-    },
-
-    combined: {
-        name: "Combined Stress",
-        incomeFactor: 80n,
-        expenseFactor: 110n,
-        description:
-            "Illustrative income reduction of 20% " +
-            "and expense increase of 10%."
-    }
-};
-
-const blockers = [
-    {
-        title: "Income evidence not fully verified",
-        detail: "Bank statement verification is still pending."
-    },
-    {
-        title: "Expense policy unavailable",
-        detail: "Approved expense floor and applicant share are missing."
-    },
-    {
-        title: "Repayment schedule incomplete",
-        detail: "Only 6 of 24 proposed installments are available."
-    },
-    {
-        title: "Policy and rounding rules unavailable",
-        detail: "Approved thresholds and rounding convention are missing."
-    },
-    {
-        title: "Payment timing requires verification",
-        detail: "Salary dates, debt due dates and schedule sources are provisional."
-    }
-];
-
+let cases = [];
+let selectedCase = null;
 let selectedScenario = "baseline";
-let storageKey = "";
-let financialStorageKey = "";
-let documentStorageKey = "";
+let requestId = 0;
 
-let reviewState = {
-    checklist: {},
-    notes: "",
-    status: "IN_PROGRESS",
-    history: []
-};
+// ================= API =================
 
-// ==========================================
-// 2. EXACT DECIMAL HELPERS
-// ==========================================
+async function getCases() {
+    const data = await apiRequest("/dossiers");
 
-// Monetary values use hundredths of VND.
-// Example: 25,000,000 VND = 2,500,000,000 units.
+    if (!Array.isArray(data)) {
+        throw new Error("Invalid dossier response.");
+    }
 
-function parseMoney(value) {
-    if (value === null || value === undefined) {
+    return data;
+}
+
+async function getSnapshots(id) {
+    const data = await apiRequest(
+        `/dossiers/${encodeURIComponent(id)}/snapshots`
+    );
+
+    if (!Array.isArray(data)) {
+        throw new Error("Invalid snapshot response.");
+    }
+
+    return data;
+}
+
+// ================= FORMAT =================
+
+function number(value) {
+    if (
+        value == null ||
+        value === "" ||
+        typeof value === "boolean"
+    ) {
         return null;
     }
 
-    const text = String(value).trim();
+    const result = Number(value);
 
-    if (!/^-?\d+(\.\d{1,2})?$/.test(text)) {
-        throw new Error("Invalid monetary value: " + text);
+    return Number.isFinite(result) ? result : null;
+}
+
+function money(value) {
+    const amount = number(value);
+
+    if (amount === null) return "—";
+
+    return new Intl.NumberFormat("en-US", {
+        maximumFractionDigits: 2
+    }).format(amount) + " VND";
+}
+
+function percent(value) {
+    const ratio = number(value);
+
+    if (ratio === null) return "—";
+
+    return new Intl.NumberFormat("en-US", {
+        style: "percent",
+        maximumFractionDigits: 2
+    }).format(ratio);
+}
+
+function formatRatio(value, income) {
+    const i = number(income);
+
+    if (i === null) return "—";
+
+    if (i <= 0) return "Undefined";
+
+    return percent(value);
+}
+
+function setText(id, value) {
+    const element = $(id);
+
+    if (element) {
+        element.textContent = value ?? "—";
     }
-
-    const negative = text.startsWith("-");
-    const unsigned = negative ? text.slice(1) : text;
-
-    const [whole, decimal = ""] = unsigned.split(".");
-
-    const units =
-        BigInt(whole) * 100n +
-        BigInt(decimal.padEnd(2, "0"));
-
-    return negative ? -units : units;
 }
 
-// Half-up rounding for demo display only.
-// This is NOT an approved bank rounding convention.
+function formatDate(value) {
+    if (!value) return "—";
 
-function roundDivide(numerator, denominator) {
-    if (denominator <= 0n) {
-        throw new Error("Invalid denominator");
-    }
+    const date = new Date(value);
 
-    const negative = numerator < 0n;
-    const absolute = negative ? -numerator : numerator;
+    if (Number.isNaN(date.getTime())) return "—";
 
-    const rounded =
-        (absolute * 2n + denominator) /
-        (denominator * 2n);
-
-    return negative ? -rounded : rounded;
+    return date.toLocaleString("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh"
+    });
 }
 
-// Calculated amounts are represented as
-// 1/10,000 VND to preserve stress precision.
+function showMessage(message, error = false) {
+    setText("pageMessage", message);
 
-function formatMoney(value) {
-    if (value === null || value === undefined) {
-        return "Unknown";
-    }
-
-    const integerVnd = roundDivide(value, 10000n);
-
-    return integerVnd.toLocaleString("en-US");
+    $("pageMessage").classList.toggle("error", error);
 }
 
-function formatRatio(ratio) {
-    if (!ratio) {
-        return "Undefined";
-    }
+// ================= RESET =================
 
-    const hundredthsPercent = roundDivide(
-        ratio.numerator * 10000n,
-        ratio.denominator
-    );
+function resetAnalysis() {
+    const fields = [
+        "snapshotVersion",
+        "eligibleIncome",
+        "livingExpenses",
+        "existingDebt",
+        "proposedPayment",
+        "baselineR",
+        "baselineQ",
+        "stress1R",
+        "stress1Q",
+        "stress2R",
+        "stress2Q",
+        "maxDti",
+        "minResidual",
+        "policyStatus"
+    ];
 
-    const whole = hundredthsPercent / 100n;
-    const fraction = hundredthsPercent % 100n;
+    fields.forEach(id => {
+        setText(id, "—");
 
-    return `${whole}.${fraction.toString().padStart(2, "0")}%`;
-}
-
-function ratioGreater(a, b) {
-    return (
-        a.numerator * b.denominator >
-        b.numerator * a.denominator
-    );
-}
-
-// ==========================================
-// 3. MONTHLY FINANCIAL INPUTS
-// ==========================================
-
-// December 2026: before first installment.
-// January 2027 - December 2028: 24 installments.
-// Only the first six installments have demo values.
-
-function buildMonthlyInputs() {
-    const rows = [];
-
-    for (let index = 0; index <= 24; index++) {
-        const date = new Date(
-            Date.UTC(2026, 11 + index, 1)
+        $(id)?.classList.remove(
+            "aff-positive",
+            "aff-negative",
+            "aff-conditional"
         );
-
-        const year = date.getUTCFullYear();
-        const month = date.getUTCMonth() + 1;
-
-        const period =
-            `${year}-${String(month).padStart(2, "0")}`;
-
-        const label = date.toLocaleDateString("en-US", {
-            month: "short",
-            year: "numeric",
-            timeZone: "UTC"
-        });
-
-        // Demo debt maturity:
-        // Debt A: 2M through Dec 2028
-        // Debt B: 1M through Dec 2027
-
-        const debtA =
-            period <= "2028-12" ? 2000000n : 0n;
-
-        const debtB =
-            period <= "2027-12" ? 1000000n : 0n;
-
-        let proposedPayment = null;
-
-        if (index === 0) {
-            proposedPayment = "0";
-        } else if (index <= 6) {
-            proposedPayment = "5000000";
-        }
-
-        rows.push({
-            period,
-            label,
-            income: "25000000",
-            expenses: "10000000",
-            debts: (debtA + debtB).toString(),
-            payment: proposedPayment
-        });
-    }
-
-    return rows;
-}
-
-const monthlyInputs = buildMonthlyInputs();
-
-// ==========================================
-// 4. AFFORDABILITY CALCULATION
-// ==========================================
-
-function calculateMonth(input, scenarioKey) {
-    const scenario = scenarios[scenarioKey];
-
-    if (!scenario) {
-        throw new Error("Invalid scenario");
-    }
-
-    const rawIncome = parseMoney(input.income);
-    const rawExpenses = parseMoney(input.expenses);
-    const rawDebts = parseMoney(input.debts);
-    const rawPayment = parseMoney(input.payment);
-
-    const income = rawIncome === null
-        ? null
-        : rawIncome * scenario.incomeFactor;
-
-    const expenses = rawExpenses === null
-        ? null
-        : rawExpenses * scenario.expenseFactor;
-
-    const debts = rawDebts === null
-        ? null
-        : rawDebts * 100n;
-
-    const payment = rawPayment === null
-        ? null
-        : rawPayment * 100n;
-
-    const complete = [
-        income,
-        expenses,
-        debts,
-        payment
-    ].every(value => value !== null);
-
-    const validCosts = [expenses, debts, payment]
-        .every(value => value === null || value >= 0n);
-
-    const residual = complete && validCosts
-        ? income - expenses - debts - payment
-        : null;
-
-    // DSR requires positive income and known debt/payment.
-    // Expense is not part of the DSR formula.
-
-    const ratio =
-        income !== null &&
-        income > 0n &&
-        debts !== null &&
-        payment !== null &&
-        debts >= 0n &&
-        payment >= 0n
-            ? {
-                numerator: debts + payment,
-                denominator: income
-            }
-            : null;
-
-    return {
-        ...input,
-        income,
-        expenses,
-        debts,
-        payment,
-        residual,
-        ratio,
-        complete: complete && validCosts
-    };
-}
-
-function calculateScenario(scenarioKey) {
-    const rows = monthlyInputs.map(input =>
-        calculateMonth(input, scenarioKey)
-    );
-
-    let minimum = null;
-    let maximum = null;
-
-    for (const row of rows) {
-        if (
-            row.residual !== null &&
-            (minimum === null ||
-                row.residual < minimum.residual)
-        ) {
-            minimum = row;
-        }
-
-        if (
-            row.ratio &&
-            (maximum === null ||
-                ratioGreater(row.ratio, maximum.ratio))
-        ) {
-            maximum = row;
-        }
-    }
-
-    return {
-        rows,
-        minimum,
-        maximum,
-        completeMonths: rows.filter(row => row.complete).length
-    };
-}
-
-// ==========================================
-// 5. SAFE DOM RENDERING
-// ==========================================
-
-function appendRow(tbody, values, classes = {}) {
-    const row = document.createElement("tr");
-
-    values.forEach((value, index) => {
-        const cell = document.createElement("td");
-
-        cell.textContent = value;
-
-        if (classes[index]) {
-            cell.className = classes[index];
-        }
-
-        row.appendChild(cell);
     });
 
-    tbody.appendChild(row);
+    setText("policyNotes", "No assessment available.");
+    setText("calculationInfo", "");
+    setText("worstMonth", "Unavailable");
 
-    return row;
+    renderMonthlyState(false);
 }
 
-function appendBadge(cell, text, type) {
-    cell.textContent = "";
+// ================= CURRENT USER =================
 
-    const badge = document.createElement("span");
+async function loadCurrentUser() {
+    try {
+        const user = await apiRequest("/auth/me");
 
-    badge.className = `aff-badge ${type}`;
-    badge.textContent = text;
+        setText(
+            "checkerName",
+            user?.fullName || user?.employeeId || "Checker"
+        );
 
-    cell.appendChild(badge);
+    } catch (error) {
+        console.error("Unable to load current user:", error);
+    }
 }
 
-function renderFinancialInputs() {
-    // Show first proposed installment month.
-    const row = calculateMonth(
-        monthlyInputs[1],
-        "baseline"
+// ================= CASE SELECTOR =================
+
+function renderCaseOptions() {
+    const select = $("caseSelect");
+
+    select.replaceChildren(
+        new Option("Select a case", "")
     );
 
-    $("incomeValue").textContent = formatMoney(row.income);
-    $("expenseValue").textContent = formatMoney(row.expenses);
-    $("debtValue").textContent = formatMoney(row.debts);
-    $("paymentValue").textContent = formatMoney(row.payment);
+    cases.forEach(item => {
+        const label =
+            `${item.applicationId || item.id} — ` +
+            `${item.applicantName || "Unknown customer"}`;
+
+        select.add(new Option(label, item.id));
+    });
 }
 
-function renderMonthlyAnalysis() {
-    const result = calculateScenario(selectedScenario);
-    const tbody = $("monthlyTable");
+function getSelectedId() {
+    const params = new URLSearchParams(location.search);
 
-    tbody.replaceChildren();
+    return params.get("id");
+}
 
-    for (const row of result.rows) {
-        const classes = {};
+function updateCaseContext(item) {
+    const url = new URL(location.href);
 
-        if (row.residual === null) {
-            classes[5] = "unknown";
-        } else if (row.residual < 0n) {
-            classes[5] = "negative";
-        }
+    url.searchParams.delete("id");
+    url.searchParams.delete("version");
 
-        if (!row.ratio) {
-            classes[6] = "unknown";
-        }
+    if (!item) {
+        sessionStorage.removeItem("checkerSelectedCase");
 
-        appendRow(tbody, [
-            row.label,
-            formatMoney(row.income),
-            formatMoney(row.expenses),
-            formatMoney(row.debts),
-            formatMoney(row.payment),
-            formatMoney(row.residual),
-            formatRatio(row.ratio)
-        ], classes);
+        history.replaceState(null, "", url);
+
+        $("financialLink").href = "./financial-review.html";
+
+        return;
     }
 
-    $("residualValue").textContent =
-        formatMoney(result.minimum?.residual);
+    const params = new URLSearchParams({
+        id: item.id
+    });
 
-    $("dsrValue").textContent =
-        formatRatio(result.maximum?.ratio);
+    // Dossier version is different from snapshotVersion.
+    if (item.version != null) {
+        params.set("version", String(item.version));
+    }
 
-    $("residualPeriod").textContent =
-        result.minimum
-            ? `${result.minimum.label} · Known months only`
-            : "No complete monthly inputs";
+    sessionStorage.setItem(
+        "checkerSelectedCase",
+        JSON.stringify({
+            id: item.id,
+            version: item.version ?? null
+        })
+    );
 
-    $("dsrPeriod").textContent =
-        result.maximum
-            ? `${result.maximum.label} · Defined ratios only`
-            : "No defined ratio";
+    params.forEach((value, key) => {
+        url.searchParams.set(key, value);
+    });
 
-    $("scheduleCoverage").textContent =
-        "6 / 24 installments available";
+    history.replaceState(null, "", url);
 
-    $("scenarioDescription").textContent =
-        scenarios[selectedScenario].description +
-        ` ${result.completeMonths} of ${result.rows.length}` +
-        " forecast months have known demo amounts.";
+    $("financialLink").href =
+        `./financial-review.html?${params.toString()}`;
+}
 
+// ================= CASE INFORMATION =================
+
+function renderCaseInfo(item) {
+    setText("caseId", item?.applicationId || item?.id);
+    setText("customerName", item?.applicantName);
+
+    setText(
+        "caseStatus",
+        item?.status?.replaceAll("_", " ")
+    );
+}
+
+// ================= FINANCIAL INPUTS =================
+
+function renderFinancialInputs(snapshot) {
+    setText(
+        "eligibleIncome",
+        money(snapshot.eligibleNetIncome)
+    );
+
+    setText(
+        "livingExpenses",
+        money(snapshot.effectiveLivingExpenses)
+    );
+
+    setText(
+        "existingDebt",
+        money(snapshot.existingDebtService)
+    );
+
+    setText(
+        "proposedPayment",
+        money(snapshot.proposedLoanPayment)
+    );
+
+    setText(
+        "snapshotVersion",
+        snapshot.snapshotVersion == null
+            ? "—"
+            : `V${snapshot.snapshotVersion}`
+    );
+}
+
+// ================= SCENARIOS =================
+
+function renderResidual(id, value) {
+    const amount = number(value);
+
+    setText(id, money(amount));
+
+    $(id).classList.toggle(
+        "aff-negative",
+        amount !== null && amount < 0
+    );
+}
+
+function renderScenarios(snapshot) {
+    const income = number(snapshot.eligibleNetIncome);
+
+    // Display stored backend results.
+    // Do not calculate new official results in Checker.
+
+    renderResidual("baselineR", snapshot.baselineResidual);
+    renderResidual("stress1R", snapshot.stress1Residual);
+    renderResidual("stress2R", snapshot.stress2Residual);
+
+    setText(
+        "baselineQ",
+        formatRatio(snapshot.baselineDti, income)
+    );
+
+    setText(
+        "stress1Q",
+        formatRatio(snapshot.stress1Dti, income)
+    );
+
+    setText(
+        "stress2Q",
+        formatRatio(snapshot.stress2Dti, income)
+    );
+}
+
+// ================= MONTHLY ANALYSIS =================
+
+function renderMonthlyState(hasSnapshot) {
     document.querySelectorAll("[data-scenario]")
         .forEach(button => {
             const active =
                 button.dataset.scenario === selectedScenario;
 
             button.classList.toggle("active", active);
-            button.setAttribute("aria-pressed", String(active));
-        });
-}
 
-// ==========================================
-// 6. STRESS SCENARIO COMPARISON
-// ==========================================
-
-function renderScenarioComparison() {
-    const cards = $("scenarioCards");
-    const tbody = $("scenarioTable");
-
-    cards.replaceChildren();
-    tbody.replaceChildren();
-
-    const baseline = calculateScenario("baseline");
-    const baselineResidual = baseline.minimum?.residual;
-
-    for (const [key, scenario] of Object.entries(scenarios)) {
-        const result = calculateScenario(key);
-
-        const firstMonth = calculateMonth(
-            monthlyInputs[1],
-            key
-        );
-
-        const card = document.createElement("article");
-        card.className = "scenario-card";
-
-        const title = document.createElement("h3");
-        title.textContent = scenario.name;
-
-        const label = document.createElement("p");
-        label.textContent = "Minimum known residual";
-
-        const amount = document.createElement("strong");
-        amount.textContent =
-            formatMoney(result.minimum?.residual);
-
-        const track = document.createElement("div");
-        track.className = "scenario-track";
-
-        const bar = document.createElement("div");
-
-        let width = 0;
-
-        if (
-            baselineResidual > 0n &&
-            result.minimum?.residual > 0n
-        ) {
-            // Conversion to Number is for chart width only.
-            const scaled =
-                result.minimum.residual * 10000n /
-                baselineResidual;
-
-            width = Number(
-                scaled > 10000n ? 10000n : scaled
-            ) / 100;
-        }
-
-        bar.style.width = `${width}%`;
-        track.appendChild(bar);
-
-        const ratio = document.createElement("p");
-        ratio.textContent =
-            "Max. defined DSR: " +
-            formatRatio(result.maximum?.ratio);
-
-        card.append(title, label, amount, track, ratio);
-        cards.appendChild(card);
-
-        appendRow(tbody, [
-            scenario.name,
-            formatMoney(firstMonth.income),
-            formatMoney(firstMonth.expenses),
-            formatMoney(result.minimum?.residual),
-            formatRatio(result.maximum?.ratio)
-        ]);
-    }
-}
-
-// ==========================================
-// 7. REFERENCE AND BOUNDARY CASES
-// ==========================================
-
-function runReferenceTests() {
-    const reference = {
-        income: "25000000",
-        expenses: "10000000",
-        debts: "3000000",
-        payment: "5000000"
-    };
-
-    const tests = [
-        {
-            name: "Baseline reference",
-            input: reference,
-            scenario: "baseline",
-            residual: "7000000",
-            ratio: [8n, 25n]
-        },
-        {
-            name: "Income reduction reference",
-            input: reference,
-            scenario: "incomeReduction",
-            residual: "2000000",
-            ratio: [2n, 5n]
-        },
-        {
-            name: "Combined stress reference",
-            input: reference,
-            scenario: "combined",
-            residual: "1000000",
-            ratio: [2n, 5n]
-        },
-        {
-            name: "Zero income",
-            input: { ...reference, income: "0" },
-            scenario: "baseline",
-            residual: "-18000000",
-            ratio: null
-        },
-        {
-            name: "Negative income",
-            input: { ...reference, income: "-1000000" },
-            scenario: "baseline",
-            residual: "-19000000",
-            ratio: null
-        },
-        {
-            name: "Missing payment",
-            input: { ...reference, payment: null },
-            scenario: "baseline",
-            residual: null,
-            ratio: null
-        },
-        {
-            name: "Missing expenses",
-            input: { ...reference, expenses: null },
-            scenario: "baseline",
-            residual: null,
-            ratio: [8n, 25n]
-        },
-        {
-            name: "Zero residual",
-            input: { ...reference, income: "18000000" },
-            scenario: "baseline",
-            residual: "0",
-            ratio: [4n, 9n]
-        },
-        {
-            name: "Negative residual",
-            input: { ...reference, income: "15000000" },
-            scenario: "baseline",
-            residual: "-3000000",
-            ratio: [8n, 15n]
-        },
-        {
-            name: "Exact decimal subtraction",
-            input: {
-                income: "100.10",
-                expenses: "20.03",
-                debts: "30.02",
-                payment: "10.01"
-            },
-            scenario: "baseline",
-            residual: "40.04",
-            ratio: [4003n, 10010n]
-        },
-        {
-            name: "Before first installment",
-            input: { ...reference, payment: "0" },
-            scenario: "baseline",
-            residual: "12000000",
-            ratio: [3n, 25n]
-        },
-        {
-            name: "After existing debt maturity",
-            input: { ...reference, debts: "2000000" },
-            scenario: "baseline",
-            residual: "8000000",
-            ratio: [7n, 25n]
-        }
-    ];
-
-    return tests.map(test => {
-        const actual = calculateMonth(
-            test.input,
-            test.scenario
-        );
-
-        const expectedResidual =
-            test.residual === null
-                ? null
-                : parseMoney(test.residual) * 100n;
-
-        const residualMatched =
-            actual.residual === expectedResidual;
-
-        const ratioMatched = test.ratio === null
-            ? actual.ratio === null
-            : actual.ratio !== null &&
-              actual.ratio.numerator * test.ratio[1] ===
-              test.ratio[0] * actual.ratio.denominator;
-
-        // Display exact residual in 1/10,000 VND units
-        // for the decimal test.
-
-        const exactDecimalTest =
-            test.name === "Exact decimal subtraction";
-
-        const expectedText = exactDecimalTest
-            ? "R = 40.0400 VND"
-            : `R = ${formatMoney(expectedResidual)}`;
-
-        const actualText = exactDecimalTest
-            ? `R units = ${actual.residual} / 10000 VND`
-            : `R = ${formatMoney(actual.residual)}`;
-
-        return {
-            name: test.name,
-            expected:
-                expectedText +
-                " | DSR: " +
-                formatRatio(
-                    test.ratio
-                        ? {
-                            numerator: test.ratio[0],
-                            denominator: test.ratio[1]
-                        }
-                        : null
-                ),
-            actual:
-                actualText +
-                " | DSR: " +
-                formatRatio(actual.ratio),
-            passed: residualMatched && ratioMatched
-        };
-    });
-}
-
-const referenceResults = runReferenceTests();
-
-function renderReferenceTests() {
-    const tbody = $("testTable");
-
-    tbody.replaceChildren();
-
-    let passedCount = 0;
-
-    for (const test of referenceResults) {
-        if (test.passed) {
-            passedCount++;
-        }
-
-        const row = appendRow(tbody, [
-            test.name,
-            test.expected,
-            test.actual,
-            ""
-        ]);
-
-        appendBadge(
-            row.lastElementChild,
-            test.passed ? "Passed" : "Failed",
-            test.passed ? "success" : "danger"
-        );
-    }
-
-    $("testCount").textContent =
-        `${passedCount} / ${referenceResults.length} passed`;
-}
-
-// ==========================================
-// 8. POLICY AND EVIDENCE VALIDATION
-// ==========================================
-
-function renderValidation() {
-    const container = $("validationList");
-
-    container.replaceChildren();
-
-    const allPassed =
-        referenceResults.every(test => test.passed);
-
-    const validations = [
-        {
-            title: "Local arithmetic checks",
-            detail: allPassed
-                ? "All local reference checks matched."
-                : "One or more local reference checks failed.",
-            success: allPassed
-        },
-        ...blockers.map(blocker => ({
-            ...blocker,
-            success: false
-        }))
-    ];
-
-    for (const item of validations) {
-        const row = document.createElement("div");
-
-        row.className =
-            "validation-item " +
-            (item.success ? "success" : "warning");
-
-        const icon = document.createElement("i");
-
-        icon.setAttribute(
-            "data-lucide",
-            item.success
-                ? "check-circle"
-                : "alert-triangle"
-        );
-
-        const content = document.createElement("div");
-
-        const title = document.createElement("strong");
-        title.textContent = item.title;
-
-        const detail = document.createElement("p");
-        detail.textContent = item.detail;
-
-        content.append(title, detail);
-        row.append(icon, content);
-        container.appendChild(row);
-    }
-
-    window.lucide?.createIcons();
-}
-
-// ==========================================
-// 9. LOCAL REVIEW STORAGE
-// ==========================================
-
-function readStorage(key) {
-    try {
-        return JSON.parse(
-            sessionStorage.getItem(key) || "null"
-        );
-    } catch {
-        return null;
-    }
-}
-
-function loadReview() {
-    const saved = readStorage(storageKey);
-
-    if (
-        saved &&
-        saved.schemaVersion === 1 &&
-        saved.caseId === demoCase.id &&
-        saved.caseVersion === demoCase.version
-    ) {
-        reviewState = {
-            ...reviewState,
-            ...saved,
-            checklist: saved.checklist || {},
-            history: Array.isArray(saved.history)
-                ? saved.history
-                : []
-        };
-    }
-
-    document.querySelectorAll("[data-check]")
-        .forEach(checkbox => {
-            checkbox.checked = Boolean(
-                reviewState.checklist[checkbox.dataset.check]
+            button.setAttribute(
+                "aria-pressed",
+                String(active)
             );
         });
 
-    $("checkerNotes").value = reviewState.notes || "";
+    setText(
+        "monthlyMessage",
+        hasSnapshot
+            ? "Monthly breakdown is not provided by the current API."
+            : "No monthly analysis available."
+    );
+
+    setText("worstMonth", "Unavailable");
 }
 
-function collectReview() {
-    document.querySelectorAll("[data-check]")
-        .forEach(checkbox => {
-            reviewState.checklist[checkbox.dataset.check] =
-                checkbox.checked;
-        });
+// ================= POLICY =================
 
-    reviewState.notes = $("checkerNotes").value.trim();
+function renderPolicy(snapshot) {
+    setText("maxDti", percent(snapshot.maxDtiLimit));
+
+    setText(
+        "minResidual",
+        money(snapshot.minResidualLimit)
+    );
+
+    const status = String(
+        snapshot.policyStatus || ""
+    ).toUpperCase();
+
+    setText("policyStatus", status || "—");
+
+    $("policyStatus").classList.toggle(
+        "aff-positive",
+        status === "PASS"
+    );
+
+    $("policyStatus").classList.toggle(
+        "aff-negative",
+        status === "FAIL"
+    );
+
+    $("policyStatus").classList.toggle(
+        "aff-conditional",
+        status === "CONDITIONAL"
+    );
+
+    const notes = [
+        snapshot.policyNotes,
+        "Backend assessment only. Not a credit approval."
+    ].filter(Boolean);
+
+    const income = number(snapshot.eligibleNetIncome);
+
+    if (income !== null && income <= 0) {
+        notes.push(
+            "DTI is undefined for non-positive income. " +
+            "Backend policy status requires verification."
+        );
+    }
+
+    notes.push(
+        "Monthly breakdown and bank repayment schedule " +
+        "verification are not available in this snapshot."
+    );
+
+    setText("policyNotes", notes.join(" "));
+
+    setText(
+        "calculationInfo",
+        `Formula: ${snapshot.formulaVersion || "—"} | ` +
+        `Calculated by: ${snapshot.calculatedBy || "—"} | ` +
+        `Created: ${formatDate(snapshot.createdAt)}`
+    );
 }
 
-function saveReview() {
-    collectReview();
+// ================= RENDER SNAPSHOT =================
 
-    try {
-        sessionStorage.setItem(
-            storageKey,
-            JSON.stringify({
-                ...reviewState,
-                schemaVersion: 1,
-                caseId: demoCase.id,
-                caseVersion: demoCase.version,
-                updatedAt: new Date().toISOString()
-            })
+let currentSnapshot = null;
+
+function renderSnapshot(snapshot) {
+    currentSnapshot = snapshot;
+
+    renderFinancialInputs(snapshot);
+    renderScenarios(snapshot);
+    renderMonthlyState(true);
+    renderPolicy(snapshot);
+}
+
+// ================= LOAD ANALYSIS =================
+
+async function loadAnalysis(id) {
+    const currentRequest = ++requestId;
+
+    selectedCase = cases.find(item => item.id === id) || null;
+
+    currentSnapshot = null;
+
+    resetAnalysis();
+    renderCaseInfo(selectedCase);
+
+    updateCaseContext(selectedCase);
+
+    if (!selectedCase) {
+        showMessage(
+            cases.length
+                ? "Select a case to view affordability results."
+                : "No cases available."
         );
 
-        $("saveMessage").textContent =
-            "Saved locally for this session.";
+        return;
+    }
 
-        return true;
+    showMessage("Loading affordability results...");
+
+    try {
+        const snapshots = await getSnapshots(selectedCase.id);
+
+        // Prevent outdated responses from replacing another case.
+        if (currentRequest !== requestId) return;
+
+        if (!snapshots.length) {
+            showMessage(
+                "No affordability assessment has been created for this case."
+            );
+
+            return;
+        }
+
+        const validSnapshots = snapshots.filter(
+            item => item.dossierId === id
+        );
+
+        if (!validSnapshots.length) {
+            throw new Error("Snapshot does not match selected case.");
+        }
+
+        const latest = [...validSnapshots].sort(
+            (a, b) =>
+                Number(b.snapshotVersion) -
+                Number(a.snapshotVersion)
+        )[0];
+
+        renderSnapshot(latest);
+
+        showMessage(
+            "Latest stored assessment loaded. Read-only Checker view."
+        );
 
     } catch (error) {
-        console.error(error);
+        if (currentRequest !== requestId) return;
 
-        $("saveMessage").textContent =
-            "Unable to save local review.";
+        console.error("Affordability error:", error);
 
-        return false;
+        showMessage(
+            "Unable to load affordability results. Please refresh.",
+            true
+        );
     }
 }
 
-// ==========================================
-// 10. CALCULATION SIGN-OFF
-// ==========================================
+// ================= LOAD CASES =================
 
-function getReviewBlockers() {
-    const issues = blockers.map(item => item.title);
+async function loadCases() {
+    ++requestId;
 
-    const financialReview =
-        readStorage(financialStorageKey);
+    $("refreshBtn").disabled = true;
+    $("caseSelect").disabled = true;
 
-    const documentReview =
-        readStorage(documentStorageKey);
+    currentSnapshot = null;
 
-    if (financialReview?.status !== "CONFIRMED") {
-        issues.push("Financial Review is not confirmed.");
-    }
+    resetAnalysis();
+    renderCaseInfo(null);
 
-    if (documentReview?.sectionState !== "CONFIRMED") {
-        issues.push("Document Review is not confirmed.");
-    }
+    showMessage("Loading cases...");
 
-    if (referenceResults.some(test => !test.passed)) {
-        issues.push("Reference calculation checks failed.");
-    }
+    try {
+        const previousId =
+            $("caseSelect").value || getSelectedId();
 
-    return issues;
-}
+        const data = await getCases();
 
-function updateReviewUI() {
-    const checks = [
-        ...document.querySelectorAll("[data-check]")
-    ];
+        cases = data.filter(item => item?.id);
 
-    const checked = checks.filter(item => item.checked).length;
+        renderCaseOptions();
 
-    $("checklistCount").textContent =
-        `${checked} / ${checks.length}`;
+        const exists = cases.some(
+            item => item.id === previousId
+        );
 
-    $("reviewProgress").style.width =
-        `${checked / checks.length * 100}%`;
+        $("caseSelect").value = exists ? previousId : "";
 
-    $("noteCount").textContent =
-        `${$("checkerNotes").value.length} / 1000`;
+        await loadAnalysis($("caseSelect").value);
 
-    const financialReview =
-        readStorage(financialStorageKey);
+    } catch (error) {
+        console.error("Unable to load cases:", error);
 
-    const documentReview =
-        readStorage(documentStorageKey);
+        cases = [];
+        selectedCase = null;
 
-    const locked =
-        reviewState.status === "CORRECTION_REQUESTED" ||
-        reviewState.status === "CONFIRMED" ||
-        financialReview?.status === "CORRECTION_REQUESTED" ||
-        documentReview?.sectionState === "CHANGES_REQUESTED";
+        renderCaseOptions();
 
-    const issues = getReviewBlockers();
+        showMessage(
+            "Unable to load cases. Check the backend connection.",
+            true
+        );
 
-    $("confirmReview").disabled =
-        locked ||
-        checked !== checks.length ||
-        issues.length > 0;
-
-    $("requestCorrection").disabled = locked;
-    $("saveDraft").disabled = locked;
-    $("checkerNotes").disabled = locked;
-
-    checks.forEach(check => {
-        check.disabled = locked;
-    });
-
-    const status = $("reviewStatus");
-
-    if (reviewState.status === "CORRECTION_REQUESTED") {
-        status.textContent = "Correction Requested (Local)";
-        status.className = "aff-badge warning";
-
-    } else if (reviewState.status === "CONFIRMED") {
-        status.textContent = "Confirmed (Local)";
-        status.className = "aff-badge success";
-
-    } else {
-        status.textContent = "In Progress";
-        status.className = "aff-badge purple";
-    }
-
-    $("signOffMessage").textContent = locked
-        ? "Review is locked in this demo session."
-        : issues.length > 0
-            ? "Sign-off blocked: " + issues.join(" ")
-            : "Complete the checklist before confirming.";
-}
-
-function renderCorrectionHistory() {
-    const tbody = $("correctionTable");
-
-    tbody.replaceChildren();
-
-    if (reviewState.history.length === 0) {
-        const row = appendRow(tbody, [
-            "No local correction records."
-        ]);
-
-        row.firstElementChild.colSpan = 4;
-        return;
-    }
-
-    for (const item of reviewState.history) {
-        appendRow(tbody, [
-            item.version,
-            item.action,
-            item.reason,
-            new Date(item.createdAt).toLocaleString("en-GB")
-        ]);
+    } finally {
+        $("refreshBtn").disabled = false;
+        $("caseSelect").disabled = false;
     }
 }
 
-function requestCorrection() {
-    if ($("requestCorrection").disabled) {
-        return;
-    }
-
-    collectReview();
-
-    if (!reviewState.notes) {
-        $("saveMessage").textContent =
-            "Please enter a correction reason.";
-
-        $("checkerNotes").focus();
-        return;
-    }
-
-    const confirmed = window.confirm(
-        "Save a local correction request for this demo version? " +
-        "This will not send a request to the backend."
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    const previousStatus = reviewState.status;
-
-    reviewState.status = "CORRECTION_REQUESTED";
-
-    reviewState.history.unshift({
-        version: demoCase.version,
-        action: "Correction Requested (Local)",
-        reason: reviewState.notes,
-        createdAt: new Date().toISOString()
-    });
-
-    if (!saveReview()) {
-        reviewState.status = previousStatus;
-        reviewState.history.shift();
-        return;
-    }
-
-    renderCorrectionHistory();
-    updateReviewUI();
-}
-
-function confirmReview() {
-    updateReviewUI();
-
-    if ($("confirmReview").disabled) {
-        return;
-    }
-
-    // Real sign-off requires backend authorization,
-    // frozen version verification and audit persistence.
-    // Do not simulate official completion.
-
-    $("saveMessage").textContent =
-        "Backend sign-off is not integrated.";
-}
-
-// ==========================================
-// 11. PAGE INITIALIZATION
-// ==========================================
+// ================= INITIALIZE =================
 
 async function initializePage() {
-    window.lucide?.createIcons();
-
     const authorized = await requireRole("checker");
 
-    if (!authorized) {
-        return;
-    }
+    if (!authorized) return;
 
-    const params = new URLSearchParams(
-        window.location.search
-    );
+    window.lucide?.createIcons();
 
-    const caseId = params.get("id");
-    const caseVersion = params.get("version");
-
-    // Never show CASE-027 mock data for another case.
-
-    if (
-        caseId !== demoCase.id ||
-        caseVersion !== demoCase.version
-    ) {
-        $("pageMessage").textContent =
-            "No affordability demo data for this case/version. " +
-            "Open CASE-027 V2 to view the demo.";
-
-        return;
-    }
-
-    storageKey =
-        `checkerAffordabilityReview:${caseId}:${caseVersion}`;
-
-    financialStorageKey =
-        `checkerFinancialReview:${caseId}:${caseVersion}`;
-
-    documentStorageKey =
-        `checkerDocumentReview:${caseId}:${caseVersion}`;
-
-    const query = new URLSearchParams({
-        id: caseId,
-        version: caseVersion
+    $("caseSelect").addEventListener("change", event => {
+        loadAnalysis(event.target.value);
     });
 
-    $("caseId").textContent = demoCase.id;
-    $("customerName").textContent = demoCase.customer;
-    $("caseVersion").textContent = demoCase.version;
-
-    $("documentLink").href =
-        `./document-review.html?${query}`;
-
-    $("financialLink").href =
-        `./financial-review.html?${query}`;
-
-    $("backToFinancial").href =
-        `./financial-review.html?${query}`;
-
-    loadReview();
-
-    renderFinancialInputs();
-    renderMonthlyAnalysis();
-    renderScenarioComparison();
-    renderReferenceTests();
-    renderValidation();
-    renderCorrectionHistory();
+    $("refreshBtn").addEventListener("click", loadCases);
 
     document.querySelectorAll("[data-scenario]")
         .forEach(button => {
             button.addEventListener("click", () => {
                 selectedScenario = button.dataset.scenario;
-                renderMonthlyAnalysis();
+
+                renderMonthlyState(Boolean(currentSnapshot));
             });
         });
 
-    document.querySelectorAll("[data-check]")
-        .forEach(checkbox => {
-            checkbox.addEventListener(
-                "change",
-                updateReviewUI
-            );
-        });
-
-    $("checkerNotes").addEventListener(
-        "input",
-        updateReviewUI
-    );
-
-    $("saveDraft").addEventListener("click", saveReview);
-
-    $("requestCorrection").addEventListener(
-        "click",
-        requestCorrection
-    );
-
-    $("confirmReview").addEventListener(
-        "click",
-        confirmReview
-    );
-
-    updateReviewUI();
-
-    $("pageMessage").hidden = true;
-    $("analysisWorkspace").hidden = false;
-
-    window.lucide?.createIcons();
-
-    console.log("Checker Affordability Analysis loaded");
+    await Promise.all([
+        loadCurrentUser(),
+        loadCases()
+    ]);
 }
 
 window.addEventListener("DOMContentLoaded", () => {
     initializePage().catch(error => {
-        console.error("Affordability Analysis error:", error);
+        console.error(error);
 
-        $("pageMessage").hidden = false;
-        $("pageMessage").textContent =
-            "Unable to load affordability analysis.";
+        showMessage(
+            "Unable to initialize Affordability Analysis.",
+            true
+        );
     });
 });

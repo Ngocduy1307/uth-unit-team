@@ -1,9 +1,11 @@
 
 // ================= CHECKER SIDEBAR =================
 
-const sidebar = document.querySelector("#checker-sidebar");
+function renderCheckerSidebar() {
 
-if (sidebar) {
+    const sidebar = document.getElementById("checker-sidebar");
+
+    if (!sidebar) return;
 
     const page = location.pathname.split("/").pop();
 
@@ -21,8 +23,6 @@ if (sidebar) {
         ["reports-audit.html", "Reports & Audit", "clipboard-list"]
     ];
 
-    // ================= CASE PAGES =================
-
     const casePages = [
         "case-details.html",
         "document-review.html",
@@ -31,36 +31,47 @@ if (sidebar) {
         "review-decision.html"
     ];
 
-    // ================= SELECTED CASE =================
+    // ================= CASE CONTEXT =================
 
-    let selectedCase = null;
+    function getSelectedCase() {
 
-    try {
+        const params = new URLSearchParams(location.search);
 
-        selectedCase = JSON.parse(
-            sessionStorage.getItem("checkerSelectedCase")
-        );
+        const id = params.get("id");
+        const version = params.get("version");
 
-    } catch {
+        if (id) {
+            return { id, version };
+        }
 
-        selectedCase = null;
+        try {
+            return JSON.parse(
+                sessionStorage.getItem("checkerSelectedCase")
+            );
+        } catch {
+            return null;
+        }
     }
 
-    // Get case information from current URL
+    function getPageUrl(href) {
 
-    const currentParams = new URLSearchParams(
-        window.location.search
-    );
+        const selectedCase = getSelectedCase();
 
-    const currentId = currentParams.get("id");
-    const currentVersion = currentParams.get("version");
+        if (casePages.includes(href) && selectedCase?.id) {
 
-    if (currentId && currentVersion) {
+            const params = new URLSearchParams({
+                id: selectedCase.id
+            });
 
-        selectedCase = {
-            id: currentId,
-            version: currentVersion
-        };
+            if (selectedCase.version != null) {
+                params.set("version", selectedCase.version);
+            }
+
+            return `./${href}?${params.toString()}`;
+        }
+
+        // Allow navigation even when no case is selected.
+        return `./${href}`;
     }
 
     // ================= BRAND =================
@@ -74,11 +85,9 @@ if (sidebar) {
     logo.src = "../assets/logo.svg";
     logo.alt = "";
 
-    logo.addEventListener(
-        "error",
-        () => logo.remove(),
-        { once: true }
-    );
+    logo.addEventListener("error", () => {
+        logo.remove();
+    }, { once: true });
 
     brand.append(logo, "FinSight AI");
 
@@ -91,70 +100,52 @@ if (sidebar) {
         "Checker navigation"
     );
 
+    // ================= MENU ITEMS =================
+
     for (const [href, label, iconName] of links) {
 
         const link = document.createElement("a");
 
-        // ================= CASE NAVIGATION =================
+        link.href = getPageUrl(href);
 
-        if (casePages.includes(href)) {
+        // Refresh case context before navigation.
+        link.addEventListener("click", () => {
+            link.href = getPageUrl(href);
+        });
 
-            if (selectedCase?.id && selectedCase?.version) {
-
-                const params = new URLSearchParams({
-                    id: selectedCase.id,
-                    version: selectedCase.version
-                });
-
-                link.href =
-                    `./${href}?${params.toString()}`;
-
-            } else {
-
-                // Require selecting a case first
-
-                link.href = "./customer-cases.html";
-
-                link.title =
-                    "Select a case from the Review Queue first";
-            }
-
-        } else {
-
-            link.href = "./" + href;
-        }
-
-        // ================= ACTIVE MENU =================
-
+        // Highlight current page.
         if (page === href) {
-
-            link.setAttribute(
-                "aria-current",
-                "page"
-            );
+            link.setAttribute("aria-current", "page");
         }
-
-        // ================= ICON =================
 
         const icon = document.createElement("i");
 
         icon.dataset.lucide = iconName;
 
-        icon.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-
-        // ================= APPEND MENU =================
+        icon.setAttribute("aria-hidden", "true");
 
         link.append(icon, label);
 
         nav.append(link);
     }
 
-    // ================= RENDER SIDEBAR =================
+    // ================= RENDER =================
 
     sidebar.replaceChildren(brand, nav);
 
     window.lucide?.createIcons();
+}
+
+// ================= INITIALIZE =================
+
+if (document.readyState === "loading") {
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        renderCheckerSidebar
+    );
+
+} else {
+
+    renderCheckerSidebar();
 }
