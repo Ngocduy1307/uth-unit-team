@@ -288,3 +288,35 @@ hr {
         flex-wrap: wrap;
     }
 }
+
+/* ================= FORM MESSAGE ================= */
+
+#formMessage:empty {
+    display: none;
+}
+
+#formMessage {
+    margin: 18px 0;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+#formMessage.error {
+    color: #b91c1c;
+    background: #fee2e2;
+    border: 1px solid #fecaca;
+}
+
+#formMessage.success {
+    color: #166534;
+    background: #dcfce7;
+    border: 1px solid #bbf7d0;
+}
+
+.btn-create:disabled,
+.btn-cancel:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

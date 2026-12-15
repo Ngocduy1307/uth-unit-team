@@ -1,533 +1,597 @@
 
-// ================= MOCK DATA =================
+import { apiRequest } from '../services/api.js';
 
-const cases = [
-    {
-        id: "CASE-001",
-        name: "Nguyen Van A",
-        date: "24/11/2026"
-    },
-    {
-        id: "CASE-002",
-        name: "Tran Thi B",
-        date: "24/11/2026"
-    },
-    {
-        id: "CASE-003",
-        name: "Le Van C",
-        date: "23/11/2026",
-        feedback: "Please provide the October 2026 bank statement.",
-        missingCategory: "bank",
-        files: [
-            {
-                name: "Salary_Slip_Oct2026.pdf",
-                category: "salary",
-                size: 1258291,
-                ocrStatus: "Completed"
-            },
-            {
-                name: "Bank_Statement_Sep2026.pdf",
-                category: "bank",
-                size: 2726298,
-                ocrStatus: "Completed"
-            }
-        ]
-    },
-    {
-        id: "CASE-004",
-        name: "Pham Thi D",
-        date: "22/11/2026",
-        files: [
-            {
-                name: "Salary_Slip.pdf",
-                category: "salary",
-                ocrStatus: "Completed"
-            }
-        ]
-    }
-].map(item => ({
-    files: [],
-    submitted: false,
-    feedback: "",
-    ...item
-}));
+// ================= DOM & STATE =================
 
-// ================= DOM =================
+const $ = id => document.getElementById(id);
 
-const byId = id => document.getElementById(id);
+let cases = [];
+let current = null;
+let generation = 0;
+let timer;
 
-const queue = byId("queue");
-const detail = byId("detail");
-const rows = byId("case-rows");
-const search = byId("search");
-const filter = byId("filter");
-const notice = byId("notice");
-const category = byId("category");
-const input = byId("files");
-const dropZone = byId("drop-zone");
-const list = byId("file-list");
-const submit = byId("submit");
-const confirmation = byId("confirm-supplement");
+const icons = () => window.lucide?.createIcons();
 
-let current;
+const notice = message => {
+    $("notice").textContent = message;
+};
 
-function refreshIcons() {
-    window.lucide?.createIcons();
-}
+const path = id =>
+    `/dossiers/${encodeURIComponent(id)}`;
 
-function createIcon(name, className = "") {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.className = className;
-    return icon;
-}
+const date = value =>
+    value && !isNaN(new Date(value))
+        ? new Date(value).toLocaleDateString("vi-VN")
+        : "—";
 
-function statusClass(value) {
-    return value.toLowerCase().replaceAll(" ", "-");
+const node = (tag, text, cls) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+
+    if (cls) el.className = cls;
+
+    return el;
+};
+
+const badge = (text, cls = "badge") =>
+    node(
+        "span",
+        text,
+        `${cls} ${text.toLowerCase().replaceAll(" ", "-")}`
+    );
+
+// ================= DOCUMENT CATEGORY =================
+
+function categoryOf(type) {
+
+    // Confirm remaining fileType values with Backend
+    const categories = {
+        SALARY_CONFIRMATION: "salary",
+        SALARY_SLIP: "salary",
+        BANK_STATEMENT: "bank",
+        LABOR_CONTRACT: "supporting"
+    };
+
+    return categories[type] || "";
 }
 
 // ================= CASE STATUS =================
 
-function status(item) {
-    if (item.submitted) return "Submitted";
-    if (item.feedback) return "Needs Supplement";
+function state(item) {
+
+    if (item.error || !item.files) {
+        return "Unknown";
+    }
 
     return item.files.length
         ? "Incomplete"
         : "Not Uploaded";
 }
 
-const actions = {
-    "Not Uploaded": ["Upload", "upload"],
-    "Incomplete": ["Continue Upload", "upload"],
-    "Needs Supplement": ["View Request", "eye"],
-    "Submitted": ["View", "eye"]
-};
+// ================= EVIDENCE API =================
+
+async function evidences(id) {
+
+    const data = await apiRequest(
+        `${path(id)}/evidences`
+    );
+
+    if (!Array.isArray(data)) {
+        throw new Error("Invalid evidence list");
+    }
+
+    return data;
+}
 
 // ================= UPLOAD QUEUE =================
 
 function renderQueue() {
-    const waiting = cases.filter(c => !c.submitted).length;
 
-    byId("count").textContent =
-        String(waiting).padStart(2, "0");
+    $("count").textContent = String(
+        cases.filter(c => !c.error && c.files).length
+    ).padStart(2, "0");
 
-    const keyword = search.value.trim().toLowerCase();
+    const keyword = $("search")
+        .value.trim().toLowerCase();
 
-    const visible = cases.filter(item =>
-        `${item.id} ${item.name}`.toLowerCase().includes(keyword)
-        && (!filter.value || status(item) === filter.value)
-    );
+    const filter = $("filter").value;
 
-    rows.replaceChildren();
-    byId("empty-queue").hidden = visible.length > 0;
+    const visible = cases.filter(c => {
 
-    visible.forEach(item => {
-        const row = rows.insertRow();
+        const searchable = `
+            ${c.applicationId || ""}
+            ${c.applicantName || ""}
+            ${c.applicantId || ""}
+            ${c.id}
+        `.toLowerCase();
 
-        const id = document.createElement("strong");
-        id.textContent = item.id;
-
-        const customer = document.createElement("small");
-        customer.textContent = item.name;
-
-        row.insertCell().append(id, customer);
-        row.insertCell().textContent = item.date;
-
-        const state = status(item);
-        const badge = document.createElement("span");
-
-        badge.className = "badge " + statusClass(state);
-        badge.textContent = state;
-
-        row.insertCell().append(badge);
-
-        const [label, icon] = actions[state];
-        const button = document.createElement("button");
-
-        button.append(createIcon(icon), label);
-        button.addEventListener("click", () => openCase(item));
-
-        row.insertCell().append(button);
+        return searchable.includes(keyword)
+            && (!filter || state(c) === filter);
     });
 
-    refreshIcons();
+    $("case-rows").replaceChildren();
+
+    $("empty-queue").hidden = visible.length > 0;
+
+    for (const c of visible) {
+
+        const row = $("case-rows").insertRow();
+
+        row.insertCell().append(
+            node("strong", c.applicationId || c.id),
+            node("small", c.applicantName || "—")
+        );
+
+        row.insertCell().textContent =
+            date(c.createdAt);
+
+        row.insertCell().append(
+            badge(state(c))
+        );
+
+        const button = node(
+            "button",
+            "View Documents"
+        );
+
+        button.type = "button";
+
+        button.onclick = () => openCase(c.id);
+
+        row.insertCell().append(button);
+    }
+
+    icons();
 }
 
-// ================= CASE DETAIL =================
+// ================= LOAD CASES FROM API =================
 
-function openCase(item) {
-    current = item;
-    notice.textContent = "";
+async function loadQueue() {
 
-    category.value = item.missingCategory || "salary";
-    confirmation.checked = false;
+    const token = ++generation;
 
-    byId("case-title").textContent =
-        `${item.id} – ${item.name}`;
+    notice("Loading draft cases...");
 
-    byId("case-date").textContent =
-        "Created Date: " + item.date;
+    $("empty-queue").hidden = true;
 
-    const badge = byId("case-status");
+    try {
 
-    badge.textContent = status(item);
-    badge.className = "badge " + statusClass(status(item));
+        // Temporary workaround:
+        // GET /dossiers without status returns [].
+        const data = await apiRequest(
+            "/dossiers?status=DRAFT"
+        );
 
-    byId("checker-feedback").hidden =
-        !item.feedback || item.submitted;
+        if (!Array.isArray(data)) {
+            throw new Error("Invalid dossier list");
+        }
 
-    byId("feedback-message").textContent = item.feedback;
+        const loaded = await Promise.all(
+            data.map(async c => {
 
-    byId("supplement-confirmation").hidden =
-        !item.feedback || item.submitted;
+                try {
 
-    byId("browse").disabled = item.submitted;
-    category.disabled = item.submitted;
+                    return {
+                        ...c,
+                        files: await evidences(c.id)
+                    };
 
-    queue.hidden = true;
-    detail.hidden = false;
+                } catch (error) {
 
-    renderFiles();
-}
+                    return {
+                        ...c,
+                        files: null,
+                        error: error.message
+                    };
+                }
+            })
+        );
 
-function backToQueue(message = "") {
-    current = undefined;
-    detail.hidden = true;
-    queue.hidden = false;
-    notice.textContent = message;
+        if (token !== generation) return;
 
-    renderQueue();
+        cases = loaded;
+
+        renderQueue();
+
+        notice(
+            cases.some(c => c.error)
+                ? "Some document lists could not be loaded. Open a case to retry."
+                : "Showing draft cases only. Upload is awaiting backend support."
+        );
+
+    } catch (error) {
+
+        if (token === generation) {
+            notice(
+                "Cannot load cases: " + error.message
+            );
+        }
+    }
 }
 
 // ================= UPLOADED FILES =================
 
 function renderFiles() {
+
     if (!current) return;
 
-    byId("file-count").textContent =
-        `Uploaded Files (${current.files.length})`;
+    const files = current.files;
 
-    byId("empty-files").hidden = current.files.length > 0;
+    $("file-count").textContent =
+        `Uploaded Files (${files.length})`;
 
-    list.replaceChildren();
+    $("empty-files").hidden = files.length > 0;
 
-    current.files.forEach((file, index) => {
-        const row = document.createElement("li");
+    $("file-list").replaceChildren();
 
-        const info = document.createElement("div");
-        info.className = "file-info";
+    for (const f of files) {
 
-        const name = document.createElement("div");
-        name.className = "file-name";
-        name.textContent = file.name;
+        const row = node("li", "");
 
-        const description = document.createElement("small");
-
-        const kind = [...category.options].find(
-            option => option.value === file.category
+        const icon = node(
+            "i",
+            "",
+            "file-icon"
         );
 
-        description.textContent =
-            (kind?.textContent || file.category) +
-            (file.size
-                ? ` · ${(file.size / 1048576).toFixed(1)} MiB`
-                : "");
+        icon.dataset.lucide = "file-text";
 
-        const ocr = document.createElement("div");
-        ocr.className = "file-ocr";
+        const info = node(
+            "div",
+            "",
+            "file-info"
+        );
 
-        const badge = document.createElement("span");
-        badge.className =
-            "ocr-badge " + file.ocrStatus.toLowerCase();
+        info.append(
+            node(
+                "div",
+                f.fileName || "Unnamed file",
+                "file-name"
+            )
+        );
 
-        badge.textContent = file.ocrStatus;
+        const fileSize = f.fileSizeBytes != null
+            ? ` · ${(f.fileSizeBytes / 1048576).toFixed(1)} MiB`
+            : "";
 
-        ocr.append("OCR:", badge);
-        info.append(name, description, ocr);
+        const version = f.version != null
+            ? ` · v${f.version}`
+            : "";
 
-        row.append(createIcon("file-text", "file-icon"), info);
+        const previousVersion = f.isLatest === false
+            ? " · Previous version"
+            : "";
 
-        const fileActions = document.createElement("div");
-        fileActions.className = "file-actions";
+        info.append(
+            node(
+                "small",
+                `${f.fileType || "Unknown type"}${fileSize}${version}${previousVersion}`
+            )
+        );
 
-        if (!current.submitted) {
-            if (file.ocrStatus === "Failed") {
-                const retry = document.createElement("button");
-                retry.textContent = "Retry OCR";
+        const ocr = node(
+            "div",
+            "OCR: ",
+            "file-ocr"
+        );
 
-                retry.onclick = () => startOCR(current, file);
+        ocr.append(
+            badge(
+                f.ocrStatus || "Unknown",
+                "ocr-badge"
+            )
+        );
 
-                fileActions.append(retry);
-            }
+        info.append(ocr);
 
-            const remove = document.createElement("button");
-            remove.className = "remove-file";
-            remove.setAttribute("aria-label", "Remove " + file.name);
+        row.append(icon, info);
 
-            remove.append(createIcon("trash-2"));
-
-            remove.onclick = () => {
-                current.files.splice(index, 1);
-                confirmation.checked = false;
-                renderFiles();
-            };
-
-            fileActions.append(remove);
-        }
-
-        row.append(fileActions);
-        list.append(row);
-    });
+        $("file-list").append(row);
+    }
 
     updateChecklist();
     renderOCRSummary();
-    refreshIcons();
+
+    const status = state(current);
+
+    $("case-status").textContent = status;
+
+    $("case-status").className =
+        badge(status).className;
+
+    icons();
 }
 
 // ================= DOCUMENT CHECKLIST =================
 
 function updateChecklist() {
-    const files = current.files;
 
-    const categories = new Set(
-        files.map(file => file.category)
+    if (!current) return;
+
+    const latest = current.files.filter(
+        f => f.isLatest !== false
     );
 
-    const supplementAdded = files.some(file =>
-        file.isNew &&
-        file.category === current.missingCategory &&
-        file.ocrStatus === "Completed"
-    );
+    for (const key of [
+        "salary",
+        "bank",
+        "supporting"
+    ]) {
 
-    const supplementReady =
-        !current.feedback ||
-        (supplementAdded && confirmation.checked);
+        const present = latest.some(
+            f => categoryOf(f.fileType) === key
+        );
 
-    for (const key of ["salary", "bank", "supporting"]) {
-        const indicator = byId(key + "-status");
-        const present = categories.has(key);
+        const el = $(`${key}-status`);
 
-        indicator.textContent = present
+        el.textContent = present
             ? "Added"
-            : key === "supporting" ? "If required" : "Missing";
+            : key === "supporting"
+                ? "If required"
+                : "Missing";
 
-        indicator.className = present
+        el.className = present
             ? "ready"
-            : key === "supporting" ? "" : "missing";
-
-        if (
-            current.feedback &&
-            !current.submitted &&
-            key === current.missingCategory
-        ) {
-            indicator.textContent = supplementReady
-                ? "Supplement Added"
-                : "Supplement Required";
-
-            indicator.className = supplementReady
-                ? "ready"
+            : key === "supporting"
+                ? ""
                 : "missing";
-        }
     }
 
-    const allCompleted =
-        files.length > 0 &&
-        files.every(file => file.ocrStatus === "Completed");
-
-    submit.disabled =
-        current.submitted ||
-        !categories.has("salary") ||
-        !categories.has("bank") ||
-        !allCompleted ||
-        !supplementReady;
+    // TODO: Confirm document submission workflow with BE.
+    $("submit").disabled = true;
 }
 
 // ================= OCR SUMMARY =================
 
 function renderOCRSummary() {
+
+    if (!current) return;
+
     const files = current.files;
 
-    byId("ocr-total").textContent = files.length;
+    $("ocr-total").textContent = files.length;
 
-    for (const state of ["Pending", "Processing", "Completed", "Failed"]) {
-        byId("ocr-" + state.toLowerCase()).textContent =
-            files.filter(file => file.ocrStatus === state).length;
+    const count = status =>
+        files.filter(
+            f => String(f.ocrStatus || "")
+                .toUpperCase() === status
+        ).length;
+
+    const states = [
+        "PENDING",
+        "PROCESSING",
+        "COMPLETED",
+        "FAILED"
+    ];
+
+    for (const status of states) {
+
+        $(`ocr-${status.toLowerCase()}`)
+            .textContent = count(status);
     }
 
-    const completed = files.filter(
-        file => file.ocrStatus === "Completed"
-    ).length;
+    const completed = count("COMPLETED");
+
+    const unknown = files.length -
+        states.reduce(
+            (total, status) => total + count(status),
+            0
+        );
 
     const progress = files.length
         ? Math.round(completed / files.length * 100)
         : 0;
 
-    byId("ocr-progress-bar").style.width = progress + "%";
+    $("ocr-progress-bar").style.width =
+        `${progress}%`;
 
-    byId("ocr-progress-text").textContent =
+    $("ocr-progress-text").textContent =
         files.length
             ? `${completed}/${files.length} completed (${progress}%)`
+                + (unknown
+                    ? ` · ${unknown} other/unknown`
+                    : "")
             : "No documents to process";
 }
 
-// ================= MOCK OCR =================
+// ================= OPEN CASE DETAIL =================
 
-function startOCR(item, file) {
-    if (item.submitted || !item.files.includes(file)) return;
+async function openCase(id) {
 
-    file.ocrStatus = "Pending";
-    refreshCase(item);
+    clearTimeout(timer);
 
-    setTimeout(() => {
-        if (!item.files.includes(file)) return;
+    const token = ++generation;
 
-        file.ocrStatus = "Processing";
-        refreshCase(item);
+    notice("Loading case...");
 
-        setTimeout(() => {
-            if (!item.files.includes(file)) return;
+    try {
 
-            const failed =
-                file.name.toLowerCase().includes("fail")
-                && !file.failedOnce;
+        const [dossier, files] = await Promise.all([
+            apiRequest(path(id)),
+            evidences(id)
+        ]);
 
-            file.ocrStatus = failed ? "Failed" : "Completed";
+        if (token !== generation) return;
 
-            if (failed) file.failedOnce = true;
-
-            refreshCase(item);
-        }, 2500);
-
-    }, 800);
-}
-
-function refreshCase(item) {
-    if (current === item) {
-        renderFiles();
-    } else if (!queue.hidden) {
-        renderQueue();
-    }
-}
-
-// ================= ADD FILES =================
-
-function addFiles(files) {
-    if (!current || current.submitted) return;
-
-    const skipped = [];
-
-    for (const file of files) {
-        const supported = /\.(pdf|jpe?g|png|csv)$/i.test(file.name);
-
-        const duplicate = current.files.some(
-            entry => entry.name === file.name
-                && entry.category === category.value
-        );
-
-        if (
-            !supported ||
-            duplicate ||
-            file.size === 0 ||
-            file.size > 20 * 1024 * 1024 ||
-            current.files.length >= 10
-        ) {
-            skipped.push(file.name);
-            continue;
+        if (!dossier?.id) {
+            throw new Error("Invalid dossier");
         }
 
-        const newFile = {
-            name: file.name,
-            size: file.size,
-            category: category.value,
-            ocrStatus: "Pending",
-            isNew: true
+        current = {
+            ...dossier,
+            files
         };
 
-        current.files.push(newFile);
-        confirmation.checked = false;
+        $("case-title").textContent =
+            `${dossier.applicationId || dossier.id} – ${dossier.applicantName || "—"}`;
 
-        startOCR(current, newFile);
+        $("case-date").textContent =
+            "Created Date: " + date(dossier.createdAt);
+
+        $("queue").hidden = true;
+
+        $("detail").hidden = false;
+
+        // TODO: Integrate Checker Feedback API.
+        $("checker-feedback").hidden = true;
+
+        $("supplement-confirmation").hidden = true;
+
+        renderFiles();
+
+        notice(
+            "Document viewing is available. File upload and submission are awaiting backend support."
+        );
+
+        scheduleRefresh(token, id);
+
+    } catch (error) {
+
+        if (token === generation) {
+
+            notice(
+                "Cannot open case: " + error.message
+            );
+        }
     }
+}
 
-    notice.textContent = skipped.length
-        ? "Skipped invalid, duplicate or oversized files, or file limit reached: "
-            + skipped.join(", ")
-        : "";
+// ================= AUTO REFRESH OCR =================
 
-    renderFiles();
+function scheduleRefresh(token, id) {
+
+    timer = setTimeout(async () => {
+
+        if (token !== generation) return;
+
+        try {
+
+            const files = await evidences(id);
+
+            if (token !== generation) return;
+
+            current.files = files;
+
+            renderFiles();
+
+        } catch (error) {
+
+            if (token === generation) {
+
+                notice(
+                    "Cannot refresh OCR: " + error.message
+                );
+            }
+        }
+
+        if (token === generation) {
+
+            scheduleRefresh(token, id);
+        }
+
+    }, 10000);
+}
+
+// ================= BACK TO QUEUE =================
+
+function backToQueue() {
+
+    clearTimeout(timer);
+
+    current = null;
+
+    $("detail").hidden = true;
+
+    $("queue").hidden = false;
+
+    const url = new URL(location.href);
+
+    url.searchParams.delete("caseId");
+
+    url.searchParams.delete("dossierId");
+
+    history.replaceState(null, "", url);
+
+    loadQueue();
 }
 
 // ================= EVENTS =================
 
-search.addEventListener("input", renderQueue);
-filter.addEventListener("change", renderQueue);
+$("search").addEventListener(
+    "input",
+    renderQueue
+);
 
-confirmation.addEventListener("change", updateChecklist);
+$("filter").addEventListener(
+    "change",
+    renderQueue
+);
 
-byId("back").onclick = () => backToQueue();
+$("back").onclick = backToQueue;
 
-byId("browse").onclick = () => input.click();
+$("save").onclick = backToQueue;
 
-input.onchange = () => {
-    addFiles(input.files);
-    input.value = "";
+// ================= PENDING BACKEND APIs =================
+
+// TODO: Integrate actual file storage API.
+// Then POST evidence metadata with a real storagePath.
+
+$("browse").disabled = true;
+
+$("files").disabled = true;
+
+$("category").disabled = true;
+
+$("drop-zone").ondragover = event => {
+    event.preventDefault();
 };
 
-dropZone.ondragover = event => {
+$("drop-zone").ondrop = event => {
+
     event.preventDefault();
 
-    if (current && !current.submitted) {
-        dropZone.classList.add("dragging");
-    }
-};
-
-dropZone.ondragleave = () => {
-    dropZone.classList.remove("dragging");
-};
-
-dropZone.ondrop = event => {
-    event.preventDefault();
-    dropZone.classList.remove("dragging");
-
-    addFiles(event.dataTransfer.files);
-};
-
-byId("save").onclick = () => {
-    backToQueue("Draft saved until the page is refreshed.");
-};
-
-submit.onclick = () => {
-    if (!current || submit.disabled) return;
-
-    const wasSupplement = Boolean(current.feedback);
-
-    current.submitted = true;
-    current.feedback = "";
-
-    backToQueue(
-        wasSupplement
-            ? "Supplementary documents submitted in demo mode."
-            : "Documents submitted in demo mode."
+    notice(
+        "File upload is not available yet."
     );
 };
 
-// ================= INITIAL RENDER =================
+// TODO: Integrate document submission API.
+// TODO: Integrate Delete Evidence API.
+// TODO: Integrate Retry OCR API.
+// TODO: Integrate Checker Feedback API.
 
-renderQueue();
+$("submit").disabled = true;
 
-const requestedCaseId = new URLSearchParams(
-    window.location.search
-).get("caseId");
+// Disable unsupported status filters temporarily.
 
-if (requestedCaseId) {
-    const item = cases.find(c => c.id === requestedCaseId);
+for (const option of $("filter").options) {
 
-    if (item) {
-        openCase(item);
-    } else {
-        notice.textContent = "Requested case was not found.";
+    if ([
+        "Needs Supplement",
+        "Submitted"
+    ].includes(option.value)) {
+
+        option.disabled = true;
     }
 }
 
-refreshIcons();
+// ================= INITIAL RENDER =================
+
+const params = new URLSearchParams(
+    window.location.search
+);
+
+const requestedCaseId =
+    params.get("dossierId") ||
+    params.get("caseId");
+
+if (requestedCaseId) {
+
+    openCase(requestedCaseId);
+
+} else {
+
+    loadQueue();
+}
+
+icons();

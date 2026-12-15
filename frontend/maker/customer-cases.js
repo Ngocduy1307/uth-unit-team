@@ -3,6 +3,7 @@ import { apiRequest } from '../services/api.js';
 const $ = id => document.getElementById(id);
 
 const labels = {
+    DRAFT: 'Draft',
     NEEDS_SUPPLEMENT:'Needs Supplement', 
     COMPLETED:'Completed', 
     COMPLETE:'Completed', 
@@ -14,6 +15,7 @@ const labels = {
 };
 
 const actions = {
+    Draft: 'Continue',
     'Needs Supplement':'View Request',
     Completed:'View Result',
     'In Progress':'Continue',
@@ -64,7 +66,7 @@ async function load(){
     loading=true;
     error='';
     render();
-    try{const data=await apiRequest('/dossiers');
+    try{const data = await apiRequest('/dossiers?status=DRAFT');
         if(!Array.isArray(data))
             throw new Error('Unexpected API response');
         cases=data.slice().sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
@@ -101,8 +103,12 @@ function render(){
     const start=(page-1)*pageSize;
     for(const c of filtered.slice(start,start+pageSize)){
         const r=rows.insertRow();
-        for(const v of [c.id??'—',c.applicantName??'—',date(c.createdAt)])
-            r.insertCell().textContent=v;
+        for (const v of [
+            c.applicationId ?? '—',
+            c.applicantName ?? '—',
+            date(c.createdAt)
+        ])
+            r.insertCell().textContent = v;
         const s=status(c.status);
         const pill=document.createElement('span');
         pill.className='pill '+s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
@@ -144,7 +150,7 @@ function note(text){
 
 async function openCase(item){
     const id=item.id;
-    if(status(item.status)==='Not Uploaded'){
+    if (['Draft', 'Not Uploaded'].includes(status(item.status))) {
         location.href='document-upload.html?caseId='+encodeURIComponent(id);
         return;
     }

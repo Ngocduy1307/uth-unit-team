@@ -1,100 +1,250 @@
 
-document.addEventListener("DOMContentLoaded", () => {
+import { apiRequest } from "../services/api.js";
 
-    // Initialize icons
-    if (window.lucide) {
-        window.lucide.createIcons();
+import { requireRole } from "../services/auth-guard.js";
+
+const $ = id => document.getElementById(id);
+
+const form = $("createCaseForm");
+const amount = $("requestAmount");
+const livingExpense = $("livingExpense");
+const createBtn = $("createBtn");
+const cancelBtn = $("cancelBtn");
+const message = $("formMessage");
+
+let currentMaker = null;
+let submitting = false;
+
+// ================= INITIALIZE =================
+
+async function init() {
+
+    window.lucide?.createIcons();
+
+    createBtn.disabled = true;
+
+    const authorized = await requireRole("maker");
+
+    if (!authorized) return;
+
+    try {
+
+        // Get current authenticated user
+        const data = await apiRequest("/auth/me");
+
+        currentMaker = data?.user ?? data;
+
+        if (!currentMaker?.id) {
+            throw new Error("Maker information is unavailable.");
+        }
+
+        $("makerEmployeeId").textContent =
+            currentMaker.employeeId || currentMaker.id;
+
+        createBtn.disabled = false;
+
+    } catch (error) {
+
+        showMessage(
+            "Unable to load Maker information: " + error.message,
+            "error"
+        );
+
     }
+}
 
-    const $ = id => document.getElementById(id);
+// ================= NOTIFICATION =================
 
-    const form = $("createCaseForm");
-    const amount = $("requestAmount");
+function showMessage(text, type = "error") {
 
-    // Format loan amount
-    amount.addEventListener("input", () => {
+    message.textContent = text;
+    message.className = type;
 
-        const value = amount.value.replace(/\D/g, "");
+}
 
-        amount.value = value.replace(
+// ================= FORMAT MONEY =================
+
+function formatMoneyInput(input) {
+
+    input.addEventListener("input", () => {
+
+        const value = input.value.replace(/\D/g, "");
+
+        input.value = value.replace(
             /\B(?=(\d{3})+(?!\d))/g,
             ","
         );
 
     });
 
-    // Cancel
-    $("cancelBtn").addEventListener("click", () => {
+}
 
-        const confirmed = confirm(
-            "Are you sure you want to cancel this case?"
-        );
+formatMoneyInput(amount);
+formatMoneyInput(livingExpense);
 
-        if (confirmed) {
-            window.location.href = "./dashboard.html";
-        }
+// Convert formatted amount to number
+function parseMoney(value) {
 
-    });
+    return Number(value.replaceAll(",", ""));
 
-    // Create case
-    form.addEventListener("submit", event => {
+}
 
-        event.preventDefault();
+// ================= CANCEL =================
 
-        const caseData = {
+cancelBtn.addEventListener("click", () => {
 
-            caseId: "DEMO-" + Date.now(),
+    if (submitting) return;
 
-            fullName: $("fullName").value.trim(),
+    const confirmed = confirm(
+        "Are you sure you want to cancel this case?"
+    );
 
-            customerId: $("customerId").value.trim(),
+    if (confirmed) {
 
-            phone: $("phone").value.trim(),
+        window.location.href = "./customer-cases.html";
 
-            applicationType: $("applicationType").value,
-
-            requestAmount: Number(
-                amount.value.replaceAll(",", "")
-            ),
-
-            loanTerm: Number($("loanTerm").value),
-
-            purpose: $("purpose").value,
-
-            notes: $("notes").value.trim(),
-
-            status: "Draft",
-
-            createdAt: new Date().toISOString()
-
-        };
-
-        // Validate required fields
-        if (
-            !caseData.fullName ||
-            !caseData.customerId ||
-            !caseData.applicationType ||
-            !Number.isSafeInteger(caseData.requestAmount) ||
-            caseData.requestAmount <= 0 ||
-            !caseData.loanTerm
-        ) {
-            alert("Please complete all required fields correctly.");
-            return;
-        }
-
-        // Demo notification
-        alert(
-            "Demo case created successfully!\n" +
-            "Case ID: " + caseData.caseId
-        );
-
-        // TODO: Connect Create Case API
-
-        // Redirect after successful API response
-        // window.location.href =
-        //     "./document-upload.html?caseId=" +
-        //     encodeURIComponent(caseData.caseId);
-
-    });
+    }
 
 });
+
+// ================= APPLICATION ID =================
+
+function generateApplicationId() {
+
+    return "APP-" + crypto.randomUUID();
+
+}
+
+// ================= CREATE CASE =================
+
+form.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    if (submitting || !currentMaker) return;
+
+    showMessage("");
+
+    // Get form values
+    const caseData = {
+
+        applicationId: generateApplicationId(),
+
+        applicantId: $("customerId").value.trim(),
+
+        applicantName: $("fullName").value.trim(),
+
+        bankCode: $("bankCode").value.trim().toUpperCase(),
+
+        makerId: currentMaker.id,
+
+        loanProduct: $("applicationType").value,
+
+        requestedAmount: parseMoney(amount.value),
+
+        requestedTenorMonths: Number($("loanTerm").value),
+
+        proposedInterestRate:
+            Number($("interestRate").value) / 100,
+
+        monthlyDeclaredLivingExpense:
+            parseMoney(livingExpense.value)
+
+    };
+
+    // Validate required fields
+    if (
+        !caseData.applicantId ||
+        !caseData.applicantName ||
+        !caseData.bankCode ||
+        !caseData.makerId ||
+        !caseData.loanProduct ||
+        !Number.isSafeInteger(caseData.requestedAmount) ||
+        caseData.requestedAmount <= 0 ||
+        !Number.isInteger(caseData.requestedTenorMonths) ||
+        caseData.requestedTenorMonths <= 0 ||
+        $("interestRate").value === "" ||
+        !Number.isFinite(caseData.proposedInterestRate) ||
+        caseData.proposedInterestRate < 0 ||
+        caseData.proposedInterestRate > 1 ||
+        livingExpense.value.trim() === "" ||
+        !Number.isSafeInteger(caseData.monthlyDeclaredLivingExpense) ||
+        caseData.monthlyDeclaredLivingExpense < 0
+    ) {
+
+        showMessage(
+            "Please complete all required fields correctly.",
+            "error"
+        );
+
+        return;
+
+    }
+
+    submitting = true;
+    createBtn.disabled = true;
+    cancelBtn.disabled = true;
+
+    createBtn.textContent = "Creating...";
+
+    let created = false;
+
+    try {
+
+        // POST API: Create dossier
+        const result = await apiRequest("/dossiers", {
+
+            method: "POST",
+
+            body: JSON.stringify(caseData)
+
+        });
+
+        created = true;
+
+        showMessage(
+            "Case created successfully!",
+            "success"
+        );
+
+        alert(
+            "Case created successfully!\n" +
+            "Case ID: " + (result?.id ?? "Not returned")
+        );
+
+        // Redirect to Customer Cases
+        window.location.href = "./customer-cases.html";
+
+    } catch (error) {
+
+        console.error("Create case error:", error.message);
+
+        showMessage(
+            "Unable to create case: " + error.message,
+            "error"
+        );
+
+    } finally {
+
+        if (!created) {
+
+            submitting = false;
+            createBtn.disabled = false;
+            cancelBtn.disabled = false;
+
+            createBtn.innerHTML = `
+                Create Case
+                <i data-lucide="arrow-right"></i>
+            `;
+
+            window.lucide?.createIcons();
+
+        }
+
+    }
+
+});
+
+// ================= START =================
+
+init();
