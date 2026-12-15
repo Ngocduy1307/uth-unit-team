@@ -39,6 +39,7 @@ public class TransactionRecordResponse {
     private Boolean isAnomaly;
     private String anomalyReason;
     private String externalTransactionId;
+    private String source;
     private OffsetDateTime normalizedAt;
     private Integer sourcePage;
     private Integer sourceRow;

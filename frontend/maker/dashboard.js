@@ -1,6 +1,5 @@
-
 import { apiRequest } from "../services/api.js";
-import { requireRole } from "../services/auth-guard.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
 // ==============================
 // DOM ELEMENTS
@@ -662,11 +661,26 @@ requestDialog.addEventListener("click", event => {
 // INITIALIZATION
 // ==============================
 
-window.lucide?.createIcons();
+window.addEventListener("DOMContentLoaded", async () => {
 
-loadDashboard();
+    // Check Maker authentication
+    const ok = await requireRole("maker");
 
-// Refresh when returning to Dashboard
-window.addEventListener("focus", () => {
-    loadDashboard();
+    if (!ok) {
+        return;
+    }
+
+    // Initialize Lucide icons
+    window.lucide?.createIcons();
+
+    // Load dashboard data
+    await loadDashboard();
+
+    // Refresh when returning to Dashboard
+    window.addEventListener("focus", () => {
+        loadDashboard();
+    });
+
+    console.log("Maker Dashboard loaded successfully");
+
 });

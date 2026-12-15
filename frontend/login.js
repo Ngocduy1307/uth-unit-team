@@ -1,5 +1,5 @@
 
-import { authConfig, getSessionRole } from "./auth-config.js";
+import { authConfig, clearTabAuth, getSessionRole, saveTabAuth } from "./auth-config.js?v=20261214c";
 
 const form = document.querySelector("#login-form");
 const employeeId = document.querySelector("#employee-id");
@@ -100,10 +100,13 @@ form.addEventListener("submit", async (event) => {
       throw new Error("Login request failed.");
     }
 
-    // Verify authenticated session
+    const loginData = await response.json();
+    saveTabAuth(loginData);
+
     const sessionRole = await getSessionRole();
 
     if (sessionRole !== role) {
+      clearTabAuth();
       error.textContent =
         "Your account does not have the selected role.";
       return;

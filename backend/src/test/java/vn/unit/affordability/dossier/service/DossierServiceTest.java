@@ -1,0 +1,179 @@
+package vn.unit.affordability.dossier.service;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
+import vn.unit.affordability.dossier.dto.CreateDossierRequest;
+import vn.unit.affordability.dossier.dto.DossierResponse;
+import vn.unit.affordability.dossier.model.Dossier;
+import vn.unit.affordability.dossier.repository.DossierRepository;
+import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
+import vn.unit.affordability.financial.service.IncomeAggregationService;
+import vn.unit.affordability.shared.audit.model.AuditLog;
+import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
+import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.statement.service.StatementService;
+import vn.unit.affordability.workflow.service.DossierWorkflowService;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class DossierServiceTest {
+
+    @Mock
+    private DossierRepository dossierRepository;
+
+    @Mock
+    private IncomeAggregationService incomeAggregationService;
+
+    @Mock
+    private StatementService statementService;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
+
+    @Mock
+    private DossierWorkflowService dossierWorkflowService;
+
+    private DossierService dossierService;
+
+    @BeforeEach
+    void setUp() {
+        dossierService = new DossierService(
+                dossierRepository,
+                incomeAggregationService,
+                statementService,
+                auditLogRepository,
+                dossierWorkflowService
+        );
+    }
+
+    @Test
+    @DisplayName("Should create manual dossier without externalCaseId and auto-generate applicationId")
+    void shouldCreateManualDossier() {
+        CreateDossierRequest request = CreateDossierRequest.builder()
+                .applicantName("Nguyen Van A")
+                .applicantId("079201009999")
+                .declaredMonthlyIncome(new BigDecimal("25000000"))
+                .requestedAmount(new BigDecimal("100000000"))
+                .requestedTenorMonths(24)
+                .intakeSource("MANUAL")
+                .build();
+
+        when(dossierRepository.existsByApplicationId(anyString())).thenReturn(false);
+        when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DossierResponse response = dossierService.createDossier(request);
+
+        assertNotNull(response.getId());
+        assertTrue(response.getApplicationId().startsWith("MANUAL-"));
+        assertEquals("MANUAL", response.getIntakeSource());
+        assertEquals("MANUAL", response.getBankCode());
+        assertNull(response.getExternalCaseId());
+        assertEquals(new BigDecimal("25000000"), response.getDeclaredMonthlyIncome());
+    }
+
+    @Test
+    @DisplayName("Should submit dossier to PENDING_APPROVAL when verified eligible income exists")
+    void shouldSubmitDossierForApproval() {
+        Dossier dossier = Dossier.builder()
+                .id("dos-1")
+                .applicationId("APP-001")
+                .applicantId("CUST-01")
+                .applicantName("Nguyen Van A")
+                .bankCode("VCB")
+                .status("DRAFT")
+                .build();
+
+        when(dossierRepository.findById("dos-1")).thenReturn(Optional.of(dossier));
+        when(incomeAggregationService.getIncomeSummary("dos-1")).thenReturn(
+                IncomeSummaryResponse.builder()
+                        .dossierId("dos-1")
+                        .eligibleMonthlyIncome(new BigDecimal("25000000.00"))
+                        .verifiedMonths(6)
+                        .build()
+        );
+        when(dossierWorkflowService.startApprovalProcess(any(Dossier.class))).thenReturn(10001L);
+        when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DossierResponse res = dossierService.submitDossier("dos-1", "maker01");
+
+        assertEquals("PENDING_APPROVAL", res.getStatus());
+        assertEquals("maker01", res.getMakerId());
+        assertEquals(10001L, res.getWorkflowInstanceKey());
+        assertNotNull(res.getSubmittedAt());
+        verify(auditLogRepository).save(any(AuditLog.class));
+    }
+
+    @Test
+    @DisplayName("Should fail submit when dossier has no verified eligible income")
+    void shouldRejectSubmitWithoutEligibleIncome() {
+        Dossier dossier = Dossier.builder()
+                .id("dos-2")
+                .status("DRAFT")
+                .build();
+
+        when(dossierRepository.findById("dos-2")).thenReturn(Optional.of(dossier));
+        when(incomeAggregationService.getIncomeSummary("dos-2")).thenReturn(
+                IncomeSummaryResponse.builder()
+                        .dossierId("dos-2")
+                        .eligibleMonthlyIncome(BigDecimal.ZERO)
+                        .build()
+        );
+
+        assertThrows(BusinessValidationException.class,
+                () -> dossierService.submitDossier("dos-2", "maker01"));
+    }
+
+    @Test
+    @DisplayName("Should approve and reject PENDING_APPROVAL dossier by Checker")
+    void shouldApproveAndRejectDossier() {
+        Dossier pending = Dossier.builder()
+                .id("dos-3")
+                .status("PENDING_APPROVAL")
+                .build();
+
+        when(dossierRepository.findById("dos-3")).thenReturn(Optional.of(pending));
+        when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DossierResponse approved = dossierService.approveDossier(
+                "dos-3",
+                CheckerDecisionRequest.builder().comment("Verified 6 months").build(),
+                "checker01"
+        );
+        assertEquals("APPROVED", approved.getStatus());
+        assertEquals("checker01", approved.getCheckerId());
+        assertEquals("Verified 6 months", approved.getCheckerComment());
+        verify(dossierWorkflowService).completeCheckerDecision(any(Dossier.class), eq("APPROVED"), eq("Verified 6 months"));
+
+        pending.setStatus("PENDING_APPROVAL");
+        assertThrows(BusinessValidationException.class,
+                () -> dossierService.rejectDossier("dos-3", new CheckerDecisionRequest(), "checker01"));
+
+        DossierResponse rejected = dossierService.rejectDossier(
+                "dos-3",
+                CheckerDecisionRequest.builder().comment("Missing June payslip").build(),
+                "checker01"
+        );
+        assertEquals("REJECTED", rejected.getStatus());
+        assertEquals("Missing June payslip", rejected.getCheckerComment());
+    }
+}

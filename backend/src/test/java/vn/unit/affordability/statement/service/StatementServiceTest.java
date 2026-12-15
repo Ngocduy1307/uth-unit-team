@@ -144,12 +144,14 @@ class StatementServiceTest {
                 "dossier-1", request, "maker01", "MAKER");
 
         assertEquals(7, response.getTotalTransactions());
+        assertEquals("MANUAL", response.getSourceSystem());
         assertEquals(2, response.getDuplicateCount());
         assertEquals(1, response.getAnomalyCount());
         assertEquals(6, response.getMonthsCovered());
         assertTrue(response.isHasSixMonthContinuity());
 
         List<TransactionRecordResponse> txs = response.getTransactions();
+        assertEquals("MANUAL", txs.get(0).getSource());
         assertEquals("SALARY", txs.get(0).getNormalizedCategory());
         assertEquals("CTY ABC TRA LUONG T01/2026", txs.get(0).getNormalizedDescription());
         assertTrue(txs.get(0).getIsDuplicate());
@@ -254,5 +256,32 @@ class StatementServiceTest {
     void shouldRejectInvalidDateFormat() {
         assertThrows(BusinessValidationException.class,
                 () -> statementService.parseFlexibleDate("2026.99.99"));
+    }
+
+    @Test
+    @DisplayName("Should reject zero transaction amount and blank manual description")
+    void shouldRejectZeroAmountAndBlankManualDescription() {
+        assertThrows(BusinessValidationException.class,
+                () -> statementService.normalizeAmountAndDirection(BigDecimal.ZERO, "CREDIT"));
+
+        Dossier dossier = Dossier.builder().id("dos-val").status("DRAFT").build();
+        StatementAccount acc = StatementAccount.builder().id("acc-val").dossierId("dos-val").build();
+        when(dossierRepository.findById("dos-val")).thenReturn(Optional.of(dossier));
+        when(accountRepository.findByDossierId("dos-val")).thenReturn(List.of(acc));
+
+        NormalizeStatementRequest badManual = NormalizeStatementRequest.builder()
+                .source("MANUAL")
+                .transactions(List.of(
+                        RawTransactionInput.builder()
+                                .transactionDate("2026-11-05")
+                                .amount(BigDecimal.ZERO)
+                                .direction("CREDIT")
+                                .description("")
+                                .build()
+                ))
+                .build();
+
+        assertThrows(BusinessValidationException.class,
+                () -> statementService.normalizeDossierStatements("dos-val", badManual, "maker01", "MAKER"));
     }
 }

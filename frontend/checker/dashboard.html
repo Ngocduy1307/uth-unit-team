@@ -6,12 +6,12 @@
     <title>Checker Dashboard | FinSight AI</title>
 
     <link rel="stylesheet" href="../maker/dashboard.css">
-    <link rel="stylesheet" href="./dashboard.css">
-    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./dashboard.css?v=20261214d">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script type="module" src="./dashboard.js?v=2"></script>
-    <script src="./checker-sidebar.js" defer></script>
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <script src="./checker-sidebar.js?v=20261214c" defer></script>
+    <script type="module" src="./dashboard.js?v=20261214c"></script>
 </head>
 
 <body>
@@ -34,7 +34,6 @@
                     </button>
 
                     <div class="user-profile">
-
                         <div class="avatar">
                             <i data-lucide="user-round"></i>
                         </div>
@@ -45,7 +44,6 @@
                         </div>
 
                         <i data-lucide="chevron-down"></i>
-
                     </div>
 
                 </div>
@@ -56,52 +54,36 @@
                 <!-- STATISTICS -->
                 <section class="statistics">
 
-                    <!-- PENDING REVIEW -->
                     <div class="stat-card pending">
-
                         <div class="stat-top">
                             <i data-lucide="clock"></i>
                             <p id="pendingReview">--</p>
                         </div>
-
                         <h3>Pending Review</h3>
-
                     </div>
 
-                    <!-- IN REVIEW -->
                     <div class="stat-card total selected">
-
                         <div class="stat-top">
                             <i data-lucide="folder-open"></i>
                             <p id="inReview">--</p>
                         </div>
-
                         <h3>In Review</h3>
-
                     </div>
 
-                    <!-- CHANGES REQUESTED -->
                     <div class="stat-card progress">
-
                         <div class="stat-top">
                             <i data-lucide="circle-dashed"></i>
                             <p id="changesRequested">--</p>
                         </div>
-
                         <h3>Changes Requested</h3>
-
                     </div>
 
-                    <!-- COMPLETED CASES -->
                     <div class="stat-card completed">
-
                         <div class="stat-top">
                             <i data-lucide="circle-check"></i>
                             <p id="completedCases">--</p>
                         </div>
-
                         <h3>Completed Cases</h3>
-
                     </div>
 
                 </section>
@@ -110,19 +92,20 @@
                 <section class="panel review-panel">
 
                     <div class="panel-header">
-
                         <h2>Review Queue</h2>
-
-                        <button class="view-all" type="button">
-                            View All
-                        </button>
-
+                        <div class="queue-controls">
+                            <button class="view-all" id="viewAllBtn" type="button">
+                                View All
+                            </button>
+                            <button class="view-all" id="refreshQueueBtn" type="button">
+                                Refresh
+                            </button>
+                        </div>
                     </div>
+                    <p id="queueStatusMsg" class="queue-status-msg"></p>
 
                     <div class="table-wrapper">
-
                         <table>
-
                             <thead>
                                 <tr>
                                     <th>Case / Customer</th>
@@ -132,20 +115,12 @@
                                 </tr>
                             </thead>
 
-                            <!-- DATA FROM BACKEND API -->
                             <tbody id="reviewQueue">
-
                                 <tr>
-                                    <td colspan="4"
-                                        style="text-align: center; padding: 30px;">
-                                        Loading cases...
-                                    </td>
+                                    <td colspan="4">Loading cases...</td>
                                 </tr>
-
                             </tbody>
-
                         </table>
-
                     </div>
 
                 </section>
@@ -159,75 +134,140 @@
 
                     <div class="overview-content">
 
-                        <!-- DONUT CHART -->
-                        <div class="donut-chart"
-                             id="caseChart"
-                             style="background: #e5e7eb;">
-
+                        <div class="donut-chart" id="caseChart">
                             <div class="donut-center">
-
                                 <strong id="totalCases">--</strong>
-
                                 <span>Total Cases</span>
-
                             </div>
-
                         </div>
 
-                        <!-- CHART LEGEND -->
                         <div class="chart-legend">
 
                             <div class="legend-row">
-
                                 <span class="legend-dot orange"></span>
-
                                 <span>Pending Review</span>
-
                                 <strong id="legendPending">--</strong>
-
                             </div>
 
                             <div class="legend-row">
-
                                 <span class="legend-dot blue"></span>
-
                                 <span>In Review</span>
-
                                 <strong id="legendReview">--</strong>
-
                             </div>
 
                             <div class="legend-row">
-
                                 <span class="legend-dot purple"></span>
-
                                 <span>Changes Requested</span>
-
                                 <strong id="legendChanges">--</strong>
-
                             </div>
 
                             <div class="legend-row">
-
                                 <span class="legend-dot green"></span>
-
                                 <span>Completed Cases</span>
-
                                 <strong id="legendCompleted">--</strong>
-
                             </div>
 
                         </div>
-
                     </div>
-
                 </section>
 
             </div>
-
         </main>
-
     </div>
 
+    <dialog id="reviewDetailDialog" class="checker-review-dialog">
+        <div class="review-dialog-head">
+            <div>
+                <h2 id="reviewDialogTitle">Dossier Review</h2>
+                <small id="reviewDialogSubtitle"></small>
+            </div>
+            <button type="button" id="closeReviewDialogBtn" class="close-dialog-btn">×</button>
+        </div>
+
+        <div id="reviewMetaGrid" class="review-meta-grid"></div>
+
+        <div class="review-income-metrics">
+            <div class="review-metric-card">
+                <span>Eligible Monthly Income</span>
+                <strong id="reviewEligibleIncome">0đ</strong>
+            </div>
+            <div class="review-metric-card">
+                <span>Months Verified</span>
+                <strong id="reviewVerifiedMonths">0/6</strong>
+            </div>
+            <div class="review-metric-card">
+                <span>DMN Gate Status</span>
+                <strong id="reviewDmnGate">-</strong>
+            </div>
+        </div>
+
+        <section class="review-section">
+            <h3>Income Sources (KAN-239)</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Monthly Amount</th>
+                            <th>Evidence</th>
+                            <th>Status</th>
+                            <th>Note</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewIncomeSources"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="review-section">
+            <h3>Payroll &amp; Bank Credits (KAN-240)</h3>
+            <p id="reviewReconciliationSummary" class="queue-status-msg"></p>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Loại nguồn</th>
+                            <th>Kỳ / Ngày</th>
+                            <th>Đơn vị / Nội dung</th>
+                            <th>Số tiền (VND)</th>
+                            <th>Nguồn / Phân loại</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewReconciliationRows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="review-section">
+            <h3>Normalized / Manual Transactions</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Amount (VND)</th>
+                            <th>Direction</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Flags</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviewTransactions"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="decision-box">
+            <label for="checkerCommentInput">Ghi chú / Lý do phản hồi cho Maker</label>
+            <textarea id="checkerCommentInput" rows="3" maxlength="1000" placeholder="Nhập ghi chú phê duyệt hoặc lý do trả lại/từ chối hồ sơ (bắt buộc khi Reject)..."></textarea>
+            <div id="reviewActionMsg" class="review-action-msg"></div>
+            <div class="decision-actions">
+                <button type="button" id="openCaseDetailsBtn" class="btn-neutral">Case Details</button>
+                <button type="button" id="cancelReviewBtn" class="btn-neutral">Đóng</button>
+                <button type="button" id="rejectDossierBtn" disabled class="btn-reject">Trả lại / Từ chối (Reject)</button>
+                <button type="button" id="approveDossierBtn" disabled class="btn-approve">Phê duyệt (Approve)</button>
+            </div>
+        </section>
+    </dialog>
 </body>
 </html>

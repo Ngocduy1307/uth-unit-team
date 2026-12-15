@@ -24,4 +24,6 @@ application-secret.yaml
 *.pdf
 *.xlsx
 code_procedure.md
+uploads/
+backend/uploads/
 

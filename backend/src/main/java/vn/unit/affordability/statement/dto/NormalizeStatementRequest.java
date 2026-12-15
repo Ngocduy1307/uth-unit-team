@@ -18,5 +18,6 @@ public class NormalizeStatementRequest {
     private String accountId;
     private String externalCaseId;
     private Boolean fetchFromDataAi;
+    private String source;
     private List<RawTransactionInput> transactions;
 }

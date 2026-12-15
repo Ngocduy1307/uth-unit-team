@@ -46,12 +46,12 @@ class StatementControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/dossiers/{dossierId}/statements/normalize succeeds for MAKER")
+    @DisplayName("POST /api/v1/dossiers/{dossierId}/statements/normalize and /transactions/normalize succeed for MAKER")
     void shouldNormalizeStatementsForMaker() throws Exception {
         StatementNormalizationResponse response = StatementNormalizationResponse.builder()
                 .runId("run-1")
                 .dossierId("dossier-1")
-                .sourceSystem("DIRECT_INPUT")
+                .sourceSystem("MANUAL")
                 .totalTransactions(6)
                 .monthsCovered(6)
                 .hasSixMonthContinuity(true)
@@ -61,6 +61,16 @@ class StatementControllerTest {
         when(statementService.normalizeDossierStatements(
                 eq("dossier-1"), any(), eq("maker01"), eq("MAKER")))
                 .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/dossiers/dossier-1/transactions/normalize")
+                        .header("X-Actor-Id", "maker01")
+                        .header("X-Actor-Roles", "MAKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new NormalizeStatementRequest())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.runId").value("run-1"))
+                .andExpect(jsonPath("$.data.hasSixMonthContinuity").value(true));
 
         mockMvc.perform(post("/api/v1/dossiers/dossier-1/statements/normalize")
                         .header("X-Actor-Id", "maker01")

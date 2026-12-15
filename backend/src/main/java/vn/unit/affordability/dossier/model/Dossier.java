@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -68,6 +69,33 @@ public class Dossier {
 
     @Column(name = "monthly_declared_living_expense", precision = 18, scale = 2)
     private BigDecimal monthlyDeclaredLivingExpense;
+
+    @Column(name = "declared_monthly_income", precision = 18, scale = 2)
+    private BigDecimal declaredMonthlyIncome;
+
+    @Column(name = "external_case_id", length = 64)
+    private String externalCaseId;
+
+    @Column(name = "intake_source", length = 32, nullable = false)
+    @Builder.Default
+    private String intakeSource = "MANUAL";
+
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    @Column(name = "checker_comment", columnDefinition = "TEXT")
+    private String checkerComment;
+
+    @Column(name = "workflow_instance_key")
+    private Long workflowInstanceKey;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    @Builder.Default
+    private Long version = 0L;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

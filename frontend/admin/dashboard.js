@@ -3,11 +3,11 @@
 
 import {
     requireRole
-} from "../services/auth-guard.js";
+} from "../services/auth-guard.js?v=20261214c";
 
 import {
     apiRequest
-} from "../services/api.js";
+} from "../services/api.js?v=20261214c";
 
 // ================= DEMO DATA =================
 

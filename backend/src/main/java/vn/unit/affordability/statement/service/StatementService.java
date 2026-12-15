@@ -118,6 +118,7 @@ public class StatementService {
     public TransactionRecordResponse adjustTransaction(String transactionId, AdjustTransactionRequest request) {
         TransactionRecord record = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        dossierRepository.findById(record.getDossierId()).ifPresent(this::requireEditableDossier);
         record.setAdjustedAmount(request.getAdjustedAmount());
         record.setAdjustedBy(request.getAdjustedBy());
         record.setAdjustedAt(OffsetDateTime.now());
@@ -136,6 +137,7 @@ public class StatementService {
             String actorId) {
         TransactionRecord record = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        dossierRepository.findById(record.getDossierId()).ifPresent(this::requireEditableDossier);
 
         String oldSummary = "category=" + record.getNormalizedCategory() + ",accepted=" + record.getIsAccepted();
 
@@ -156,6 +158,9 @@ public class StatementService {
             record.setExclusionReason(request.getExclusionReason());
         }
         if (request.getAdjustedAmount() != null) {
+            if (request.getAdjustedAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessValidationException("Adjusted amount must be greater than 0");
+            }
             record.setAdjustedAmount(request.getAdjustedAmount().setScale(2, RoundingMode.HALF_UP));
             record.setAdjustedBy(actorId);
             record.setAdjustedAt(OffsetDateTime.now());
@@ -202,6 +207,7 @@ public class StatementService {
 
         Dossier dossier = dossierRepository.findById(dossierId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + dossierId));
+        requireEditableDossier(dossier);
 
         NormalizeStatementRequest effectiveRequest = request != null ? request : new NormalizeStatementRequest();
         OffsetDateTime now = OffsetDateTime.now();
@@ -209,10 +215,12 @@ public class StatementService {
         List<TransactionRecord> workingRecords = new ArrayList<>();
 
         if (effectiveRequest.getTransactions() != null && !effectiveRequest.getTransactions().isEmpty()) {
-            sourceSystem = "DIRECT_INPUT";
+            sourceSystem = (effectiveRequest.getSource() != null && !effectiveRequest.getSource().isBlank())
+                    ? effectiveRequest.getSource().trim().toUpperCase(Locale.ROOT)
+                    : "MANUAL";
             String defaultAccountId = resolveOrCreateAccountId(dossierId, effectiveRequest.getAccountId(), dossier);
             for (RawTransactionInput raw : effectiveRequest.getTransactions()) {
-                workingRecords.add(buildRecordFromRawInput(dossierId, defaultAccountId, raw, now));
+                workingRecords.add(buildRecordFromRawInput(dossierId, defaultAccountId, raw, sourceSystem, now));
             }
         } else if (Boolean.TRUE.equals(effectiveRequest.getFetchFromDataAi())
                 || (effectiveRequest.getExternalCaseId() != null && !effectiveRequest.getExternalCaseId().isBlank())) {
@@ -302,11 +310,20 @@ public class StatementService {
             String dossierId,
             String defaultAccountId,
             RawTransactionInput raw,
+            String sourceSystem,
             OffsetDateTime now) {
         LocalDate txDate = parseFlexibleDate(raw.getTransactionDate());
         LocalDate bookingDate = raw.getBookingDate() != null && !raw.getBookingDate().isBlank()
                 ? parseFlexibleDate(raw.getBookingDate())
                 : txDate;
+        if ("MANUAL".equalsIgnoreCase(sourceSystem)) {
+            if (raw.getAmount() == null || raw.getAmount().compareTo(BigDecimal.ZERO) == 0) {
+                throw new BusinessValidationException("Transaction amount must be non-zero");
+            }
+            if (raw.getDescription() == null || raw.getDescription().isBlank()) {
+                throw new BusinessValidationException("Transaction description is required");
+            }
+        }
         AmountAndDirection amountAndDir = normalizeAmountAndDirection(raw.getAmount(), raw.getDirection());
         String cleanDesc = cleanDescription(raw.getDescription());
         String category = classifyTransaction(cleanDesc, amountAndDir.direction(), raw.getCategory());
@@ -336,6 +353,7 @@ public class StatementService {
                 .sourcePage(raw.getSourcePage())
                 .sourceRow(raw.getSourceRow())
                 .externalTransactionId(raw.getExternalTransactionId())
+                .source(sourceSystem)
                 .normalizedAt(now)
                 .isAccepted(true)
                 .build();
@@ -371,6 +389,7 @@ public class StatementService {
                 .sourcePage(item.getSourcePage())
                 .sourceRow(item.getSourceRow())
                 .externalTransactionId(item.getId())
+                .source("DATA_AI")
                 .normalizedAt(now)
                 .isAccepted(true)
                 .build();
@@ -390,6 +409,13 @@ public class StatementService {
         record.setClassification(mapCategoryToClassification(category));
         record.setIsRecurringSalary("SALARY".equals(category));
         record.setNormalizedAt(now);
+    }
+
+    private void requireEditableDossier(Dossier dossier) {
+        if ("PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())
+                || "APPROVED".equalsIgnoreCase(dossier.getStatus())) {
+            throw new BusinessValidationException("Dossier is locked while status is " + dossier.getStatus());
+        }
     }
 
     private String resolveOrCreateAccountId(String dossierId, String requestedAccountId, Dossier dossier) {
@@ -429,6 +455,9 @@ public class StatementService {
     public AmountAndDirection normalizeAmountAndDirection(BigDecimal rawAmount, String rawDirection) {
         if (rawAmount == null) {
             throw new BusinessValidationException("Transaction amount cannot be null");
+        }
+        if (rawAmount.compareTo(BigDecimal.ZERO) == 0) {
+            throw new BusinessValidationException("Transaction amount must be greater than 0");
         }
         String direction;
         if (rawDirection != null && !rawDirection.isBlank()) {
@@ -683,6 +712,7 @@ public class StatementService {
                 .isAnomaly(t.getIsAnomaly())
                 .anomalyReason(t.getAnomalyReason())
                 .externalTransactionId(t.getExternalTransactionId())
+                .source(t.getSource())
                 .normalizedAt(t.getNormalizedAt())
                 .sourcePage(t.getSourcePage())
                 .sourceRow(t.getSourceRow())
