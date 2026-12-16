@@ -484,3 +484,36 @@ details[open]>summary {
         font-size: 19px
     }
 }
+/* TRANSACTION NORMALIZATION STATUS */
+
+.norm-status {
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.norm-status:empty {
+    display: none;
+}
+
+.norm-pending {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.norm-processing {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.norm-completed {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.norm-failed {
+    background: #fee2e2;
+    color: #dc2626;
+}

@@ -1,5 +1,3 @@
-/* ================= RESET ================= */
-
 * {
     box-sizing: border-box;
 }
@@ -22,35 +20,6 @@ main {
         url("../assets/app-background.webp") center/cover no-repeat;
 }
 
-h1, h2, p {
-    margin: 0;
-}
-
-h1 {
-    font-size: 23px;
-}
-
-h2 {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 18px;
-    margin-bottom: 10px;
-}
-
-h2 svg {
-    color: #159bdb;
-    width: 21px;
-    flex: none;
-}
-
-small {
-    display: block;
-    color: #566176;
-}
-
-/* ================= COMMON LAYOUT ================= */
-
 .topbar,
 .upload-account,
 .case-picker,
@@ -70,11 +39,38 @@ footer {
     justify-content: space-between;
 }
 
-/* ================= HEADER ================= */
-
 .topbar {
     padding: 10px 20px;
     border-bottom: 1px solid #c7d2ef;
+}
+
+h1,
+h2,
+p {
+    margin: 0;
+}
+
+h1 {
+    font-size: 23px;
+}
+
+h2 {
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 10px;
+}
+
+h2 svg {
+    color: #159bdb;
+    width: 21px;
+    flex: none;
+}
+
+small {
+    display: block;
+    color: #566176;
 }
 
 .upload-account {
@@ -96,8 +92,6 @@ footer {
     color: white;
 }
 
-/* ================= CONTENT ================= */
-
 .content {
     display: grid;
     gap: 12px;
@@ -117,8 +111,6 @@ footer {
     flex: 1;
     min-width: 0;
 }
-
-/* ================= STATISTICS ================= */
 
 .stats,
 .columns {
@@ -179,8 +171,6 @@ footer {
     font-weight: 400;
 }
 
-/* ================= TABLE ================= */
-
 .table-wrap {
     overflow-x: auto;
 }
@@ -192,7 +182,8 @@ table {
     font-size: 13px;
 }
 
-th, td {
+th,
+td {
     padding: 8px 6px;
     border-bottom: 1px solid #dce1ea;
 }
@@ -206,9 +197,9 @@ th {
     text-align: right;
 }
 
-/* ================= INPUT & BUTTON ================= */
-
-input, select, button {
+input,
+select,
+button {
     font: inherit;
     color: inherit;
     border: 1px solid #b6bfd0;
@@ -260,8 +251,6 @@ button:hover {
     flex: none;
 }
 
-/* ================= STATUS ================= */
-
 .badge {
     display: inline-block;
     padding: 3px 9px;
@@ -284,8 +273,6 @@ button:hover {
     background: #e5e7eb;
     color: #525866;
 }
-
-/* ================= TOTAL & WARNING ================= */
 
 .total {
     flex-wrap: wrap;
@@ -327,8 +314,6 @@ button:hover {
     border-color: #9274d6;
 }
 
-/* ================= EVIDENCE & ACTION ================= */
-
 .evidence,
 .action-button {
     border: 0;
@@ -346,8 +331,6 @@ button:hover {
     width: 20px;
     vertical-align: middle;
 }
-
-/* ================= ACTION DROPDOWN ================= */
 
 .action-menu {
     position: fixed;
@@ -383,8 +366,6 @@ button:hover {
     color: #dc2626;
 }
 
-/* ================= OBLIGATION SCHEDULE ================= */
-
 .schedule {
     white-space: nowrap;
 }
@@ -399,8 +380,6 @@ button:hover {
     font-weight: 700;
 }
 
-/* ================= FOOTER ================= */
-
 footer {
     justify-content: flex-end;
     flex-wrap: wrap;
@@ -413,8 +392,6 @@ footer {
 #notice:empty {
     display: none;
 }
-
-/* ================= DIALOG ================= */
 
 dialog {
     width: min(480px, 92vw);
@@ -446,15 +423,13 @@ dialog p {
     margin-top: 8px;
 }
 
-/* ================= RESPONSIVE ================= */
-
-@media (max-width: 1100px) {
+@media(max-width:1100px) {
     .columns {
         grid-template-columns: 1fr;
     }
 }
 
-@media (max-width: 700px) {
+@media(max-width:700px) {
     .stats {
         grid-template-columns: 1fr;
     }
@@ -471,4 +446,80 @@ dialog p {
     h1 {
         font-size: 18px;
     }
+}
+
+/* API integration states */
+.data-note {
+    display: block;
+    margin-top: 8px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.empty-cell {
+    padding: 18px;
+    text-align: center;
+    color: #64748b;
+}
+
+#notice {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #334155;
+}
+
+#notice:empty {
+    display: none;
+}
+
+#notice[data-type="success"] {
+    background: #dcfce7;
+    color: #166534;
+}
+
+#notice[data-type="error"] {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+#notice[data-type="info"] {
+    background: #eef2ff;
+    color: #334155;
+}
+
+#obligationDialog {
+    width: min(520px, 92vw);
+    max-height: 90vh;
+    overflow: auto;
+}
+
+#obligationDialog form {
+    display: grid;
+    gap: 9px;
+}
+
+#obligationDialog label {
+    display: grid;
+    gap: 4px;
+}
+
+#obligationDialog .check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#obligationDialog input,
+#obligationDialog select,
+#obligationDialog textarea {
+    width: 100%;
+}
+
+#obligationDialog .check-label input {
+    width: auto;
+}
+
+#obligationDialog footer {
+    margin-top: 10px;
 }

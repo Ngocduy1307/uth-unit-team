@@ -5,6 +5,15 @@ let id = '', dossier = null, summary = null, selected = null, revision = 0, busy
 const locked = () => ['PENDING_APPROVAL', 'APPROVED', 'PENDING_REVIEW', 'COMPLETED'].includes(dossier?.status);
 const ready = () => summary?.dmnGateStatus === 'READY_FOR_AFFORDABILITY' && Number(summary.eligibleMonthlyIncome) > 0;
 const notice = (msg, error = false) => { text('normStatusMsg', msg); $('normStatusMsg').className = 'norm-status' + (error ? ' error' : ''); text('saveNotice', msg) };
+function setNormalizationStatus(status, message) {
+    const el = $('normStatusMsg');
+
+    el.textContent = message;
+    el.className = `norm-status norm-${status}`;
+    el.dataset.status = status;
+
+    text('saveNotice', message);
+}
 function button(label, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = cls; b.onclick = fn; return b }
 function row(body, values) { const r = body.insertRow(); for (const v of values) { const c = r.insertCell(); if (v instanceof Node) c.append(v); else c.textContent = v ?? '—' } return r }
 function empty(body, n, msg) { body.replaceChildren(); const c = body.insertRow().insertCell(); c.colSpan = n; c.textContent = msg }
@@ -28,7 +37,69 @@ function transactions(items) { const body = $('normTransactions'); body.replaceC
 function reconciliation(r) { const p = $('payrollRows'), b = $('bankCreditsRows'); p.replaceChildren(); b.replaceChildren(); for (const v of r?.payrollRecords || []) row(p, [v.payPeriod, v.employerName, money(v.netSalary), v.source]); for (const v of r?.bankCredits || []) row(b, [v.transactionDate, money(v.amount), v.normalizedCategory || v.classification, v.normalizedDescription || v.description]); if (!p.rows.length) empty(p, 4, 'No payroll records.'); if (!b.rows.length) empty(b, 4, 'No bank credits.'); $('reconciliationSummary').hidden = !r; text('reconciliationSummary', r ? `Payroll: ${r.payrollCount ?? 0} · Bank credits: ${r.bankCreditsCount ?? 0} · Matching: ${r.matchingReady ? 'Ready' : 'Waiting data'}` : '') }
 async function load() { const seq = ++revision; id = $('caseSelect').value; dossier = null; summary = null; $('dossierIdInput').value = id; $('externalCaseIdInput').value = ''; $('normSummary').hidden = true; reconciliation(null); transactions([]); render(); if (!id) return; const d = await fetchDossierById(id); if (seq !== revision) return; dossier = d; $('externalCaseIdInput').value = d?.externalCaseId || ''; render(); const results = await Promise.allSettled([fetchIncomeSummary(id), fetchTransactions(id), fetchIncomeReconciliation(id)]); if (seq !== revision) return; if (results[0].status === 'fulfilled') summary = results[0].value; render(); if (results[1].status === 'fulfilled') transactions(results[1].value); if (results[2].status === 'fulfilled') reconciliation(results[2].value); const errors = results.filter(r => r.status === 'rejected'); notice(errors.length ? errors.map(r => r.reason?.message || 'Unable to load data').join(' · ') : 'Case loaded.', !!errors.length) }
 $('caseSelect').onchange = () => action(load); $('loadTxBtn').onclick = () => action(load); $('saveChanges').onclick = () => action(async () => { summary = await fetchIncomeSummary(id); render(); notice('Server data refreshed. Changes are saved when each action succeeds.') }); $('continueBtn').onclick = () => { if (ready() && !busy) location.href = './expenses-liabilities.html?caseId=' + encodeURIComponent(id) };
-$('normalizeBtn').onclick = () => action(async () => { if (locked()) return; const externalCaseId = $('externalCaseIdInput').value.trim(); if (!externalCaseId) throw Error('Enter the actual DATA_AI external case ID.'); if (!confirm('Normalize statements for this case?')) return; const r = await normalizeStatements(id, { fetchFromDataAi: true, externalCaseId }); summary = await matchIncome(id); render(); transactions(r.transactions || []); reconciliation(await fetchIncomeReconciliation(id)); $('normSummary').hidden = false; text('normSummary', `Transactions: ${r.totalTransactions ?? 0} · Duplicates: ${r.duplicateCount ?? 0} · Months: ${r.monthsCovered ?? 0}`); notice('Statements normalized.') });
+$('normalizeBtn').onclick = async () => {
+    if (busy || !id || locked()) return;
+
+    const externalCaseId = $('externalCaseIdInput').value.trim();
+
+    if (!externalCaseId) {
+        setNormalizationStatus(
+            'failed',
+            'Please enter the DATA_AI external case ID.'
+        );
+        return;
+    }
+
+    if (!confirm('Normalize statements for this case?')) return;
+
+    busy = true;
+    controls();
+
+    setNormalizationStatus(
+        'processing',
+        'Processing... Statements are being normalized.'
+    );
+
+    try {
+        const result = await normalizeStatements(id, {
+            fetchFromDataAi: true,
+            externalCaseId
+        });
+
+        setNormalizationStatus(
+            'completed',
+            'Transaction normalization completed successfully.'
+        );
+
+        transactions(result.transactions || []);
+
+        $('normSummary').hidden = false;
+        text(
+            'normSummary',
+            `Transactions: ${result.totalTransactions ?? 0} · ` +
+            `Duplicates: ${result.duplicateCount ?? 0} · ` +
+            `Months: ${result.monthsCovered ?? 0}`
+        );
+
+        try {
+            summary = await matchIncome(id);
+            reconciliation(await fetchIncomeReconciliation(id));
+            render();
+        } catch (error) {
+            console.error('Income matching error:', error);
+        }
+
+    } catch (error) {
+        setNormalizationStatus(
+            'failed',
+            `Normalization failed: ${error.message}`
+        );
+
+    } finally {
+        busy = false;
+        controls();
+    }
+};
 $('addPayrollBtn').onclick = () => { if (!locked() && !busy && id) { $('payrollForm').reset(); $('payrollPeriod').value = ''; $('payrollNetSalary').value = ''; text('payrollError', ''); $('payrollDialog').showModal() } }; $('cancelPayrollBtn').onclick = () => $('payrollDialog').close(); $('payrollForm').onsubmit = e => { e.preventDefault(); action(async () => { if (locked()) return; const gross = $('payrollGrossSalary').value; await createPayrollRecord(id, { employerName: $('payrollEmployer').value.trim(), payPeriod: $('payrollPeriod').value, netSalary: Number($('payrollNetSalary').value), ...(gross ? { grossSalary: Number(gross) } : {}), notes: $('payrollNotes').value.trim() }); $('payrollDialog').close(); reconciliation(await fetchIncomeReconciliation(id)); summary = await matchIncome(id); render(); notice('Payroll saved.') }) };
 async function init() { if (!await requireRole('maker')) return; controls(); try { let list = await fetchAllDossiers().catch(() => []); if (!Array.isArray(list) || !list.length) list = await fetchDossiersByStatus('DRAFT'); const sel = $('caseSelect'); sel.replaceChildren(new Option('Select a case', '')); for (const d of list || []) sel.add(new Option(`${d.applicationId || d.id} – ${d.applicantName || ''}`, d.id)); const requested = new URLSearchParams(location.search).get('caseId'); if (requested) { if (!Array.from(sel.options).some(o => o.value === requested)) { const d = await fetchDossierById(requested); if (d?.id) sel.add(new Option(`${d.applicationId || d.id} – ${d.applicantName || ''}`, d.id)) } sel.value = requested } if (sel.value) { id = sel.value; await action(load) } else render() } catch (e) { notice(e.message, true) } }
 // Selecting the first case must work even before an active ID exists.

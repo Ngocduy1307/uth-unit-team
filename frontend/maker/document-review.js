@@ -1,490 +1,207 @@
+import { apiRequest } from "../services/api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { getTabAuth } from "../auth-config.js?v=20261214c";
 
 const $ = id => document.getElementById(id);
+const encode = encodeURIComponent;
+let items = [];
+let category = "salary";
+let caseVersion = 0;
+let documentVersion = 0;
 
-// ================= MOCK DATA =================
-
-const customers = {
-    "CASE-001": "Nguyen Van A",
-    "CASE-002": "Tran Thi B",
-    "CASE-003": "Le Van C",
-    "CASE-004": "Pham Thi D"
-};
-
-const records = {};
-const zoomLevels = [75, 100, 125, 150];
-
-let type = "salary";
-let zoom = 100;
-
-function createField(label, value, confidence) {
-    return {
-        label,
-        value,
-        sourceValue: value,
-        confidence
-    };
+// API returns unwrapped data through the shared API service.
+function list(data) {
+    if (!Array.isArray(data)) throw new Error("Invalid list response");
+    return data;
 }
 
-for (const [id, name] of Object.entries(customers)) {
-    records[id] = {
-        supplement: null,
+function classify(value) {
+    const type = String(value || "").toUpperCase();
+    if (["PAYSLIP", "SALARY_SLIP", "SALARY"].includes(type)) return "salary";
+    if (["BANK_STATEMENT", "BANK"].includes(type)) return "bank";
+    return "other";
+}
 
-        salary: {
-            file: "Salary_01.pdf",
-            ocrStatus: "Completed",
-            state: "Needs Review",
+function status(value) {
+    const text = String(value || "Not available");
+    $("ocrStatus").textContent = text;
+    $("ocrStatus").className = "badge " + ({ COMPLETED: "completed", FAILED: "failed", PROCESSING: "processing" }[text.toUpperCase()] || "");
+}
 
-            fields: [
-                createField("Employee Name", name, 98),
-                createField("Salary Period", "10/2026", 95),
-                createField("Net Salary (VND)", "30,000,000", 72)
-            ]
-        },
+function row(label, value, confidence = "—") {
+    const tr = $("fields").insertRow();
+    for (const cell of [label, value, confidence]) {
+        tr.insertCell().textContent = cell == null ? "—" : String(cell);
+    }
+}
 
-        bank: {
-            file: "Bank_Statement_01.pdf",
-            ocrStatus: "Completed",
-            state: "Needs Review",
+function clearDocument() {
+    $("filename").textContent = "No document selected";
+    $("original").textContent = "Select a document or evidence.";
+    $("fields").replaceChildren();
+    $("raw").textContent = "";
+    $("rawDetails").hidden = true;
+    $("warning").hidden = true;
+    $("reviewState").textContent = "Verification and supplement APIs are not confirmed.";
+    status();
+}
 
-            fields: [
-                createField("Account Holder", name, 99),
-                createField("Statement Period", "10/2026", 96),
-                createField("Total Credits (VND)", "32,000,000", 76)
-            ]
+// Keep documents and evidence separate: their IDs are not interchangeable.
+async function loadCase() {
+    const version = ++caseVersion;
+    ++documentVersion;
+    items = [];
+    $("documentSelect").replaceChildren();
+    $("continue").disabled = true;
+    clearDocument();
+    const id = $("caseSelect").value;
+    if (!id) return;
+    $("notice").textContent = "Loading documents and evidence…";
+    const base = `/dossiers/${encode(id)}`;
+    const results = await Promise.allSettled([
+        apiRequest(`${base}/documents`).then(list),
+        apiRequest(`${base}/evidences?latestOnly=true`).then(list)
+    ]);
+    if (version !== caseVersion) return;
+    const errors = [];
+    results.forEach((result, index) => {
+        const kind = index === 0 ? "Document" : "Evidence";
+        if (result.status === "rejected") {
+            errors.push(`${kind}: ${result.reason.message || result.reason}`);
+            return;
         }
-    };
-
-    $("caseSelect").add(
-        new Option(`${id} – ${name}`, id)
-    );
+        for (const data of result.value) {
+            items.push({ kind, data, category: classify(index === 0 ? data.documentType : data.fileType) });
+        }
+    });
+    $("notice").textContent = errors.length ? errors.join(" | ") : `${results[0].value.length} uploaded document(s), ${results[1].value.length} evidence record(s). Records are listed separately until their relationship is confirmed.`;
+    $("continue").disabled = false;
+    renderOptions();
 }
 
-const caseId = () => $("caseSelect").value;
-const currentCase = () => records[caseId()];
-const current = () => currentCase()[type];
+function renderOptions() {
+    const select = $("documentSelect");
+    select.replaceChildren(new Option("Select a document / evidence", ""));
+    const filtered = items.map((item, index) => ({ item, index })).filter(({ item }) => category === "all" || item.category === category);
+    for (const { item, index } of filtered) {
+        select.add(new Option(`${item.data.fileName || item.data.id} [${item.kind}]`, String(index)));
+    }
+    select.disabled = !filtered.length;
+    if (filtered.length) select.value = String(filtered[0].index);
+    loadDocument();
+}
 
-function refreshIcons() {
+function metadata(data, kind) {
+    $("filename").textContent = data.fileName || "Unnamed file";
+    const paper = $("original");
+    paper.replaceChildren();
+    for (const [label, value] of [["Record", kind], ["File name", data.fileName], ["Type", data.documentType || data.fileType], ["Uploaded by", data.uploadedBy], ["Date", data.uploadedAt || data.createdAt], ["Size (bytes)", data.fileSize ?? data.fileSizeBytes]]) {
+        const p = document.createElement("p");
+        p.textContent = `${label}: ${value ?? "—"}`;
+        paper.append(p);
+    }
+    const note = document.createElement("p");
+    note.textContent = "Original file preview is unavailable: a file-content endpoint has not been confirmed.";
+    paper.append(note);
+}
+
+function renderOCR(result) {
+    status(result.status);
+    // Swagger exposes a result-level score, not per-field confidence or its scale.
+    row("Overall confidence (API score)", result.confidenceScore);
+    row("Engine", result.engineName);
+    row("OCR version", result.ocrVersion);
+    let summary = result.extractedSummary;
+    if (typeof summary === "string") {
+        try { summary = JSON.parse(summary); } catch { /* Plain text summary. */ }
+    }
+    if (summary && typeof summary === "object" && !Array.isArray(summary)) {
+        for (const [key, value] of Object.entries(summary)) {
+            row(key, typeof value === "object" ? JSON.stringify(value) : value);
+        }
+    } else {
+        row("Extracted summary", typeof summary === "object" && summary !== null ? JSON.stringify(summary) : summary);
+    }
+    if (result.rawPayload) {
+        $("rawDetails").hidden = false;
+        $("raw").textContent = result.rawPayload;
+    }
+    if (result.errorMessage) {
+        $("warning").hidden = false;
+        $("warning").textContent = result.errorMessage;
+    }
+}
+
+async function loadDocument() {
+    const version = ++documentVersion;
+    clearDocument();
+    const value = $("documentSelect").value;
+    if (value === "") return;
+    const item = items[Number(value)];
+    if (!item) return;
+    metadata(item.data, item.kind);
+    if (item.kind !== "Evidence") {
+        row("OCR", "No confirmed evidence link for this uploaded document.");
+        return;
+    }
+    status(item.data.ocrStatus);
+    const base = `/evidences/${encode(item.data.id)}`;
+    const [detail, ocr] = await Promise.allSettled([
+        apiRequest(base), apiRequest(`${base}/ocr-results/latest`)
+    ]);
+    if (version !== documentVersion) return;
+    if (detail.status === "fulfilled" && detail.value) {
+        metadata(detail.value, item.kind);
+        status(detail.value.ocrStatus);
+    }
+    if (ocr.status === "fulfilled" && ocr.value?.id) {
+        renderOCR(ocr.value);
+    } else {
+        row("OCR result", ocr.status === "rejected" ? `Unavailable: ${ocr.reason.message || ocr.reason}` : "No result returned.");
+    }
+    if (detail.status === "rejected") {
+        $("reviewState").textContent += ` Evidence detail unavailable: ${detail.reason.message || detail.reason}`;
+    }
+}
+
+async function init() {
+    if (requireRole("maker") === false) return;
+    $("employee").textContent = getTabAuth()?.employeeId || "Maker";
     window.lucide?.createIcons();
-}
-
-// ================= URL CASE ID =================
-
-const requested = new URLSearchParams(
-    location.search
-).get("caseId");
-
-if (requested && Object.hasOwn(customers, requested)) {
-    $("caseSelect").value = requested;
-}
-
-// ================= ORIGINAL DOCUMENT =================
-
-function renderOriginal() {
-    const name = customers[caseId()];
-
-    const salary = type === "salary";
-
-    $("filename").textContent = current().file;
-
-    $("original").innerHTML = `
-        <h3>
-            ${salary ? "ABC Company Limited" : "ABC Bank"}
-        </h3>
-
-        <div class="paper-line">
-            <strong>
-                ${salary ? "Payroll Slip" : "Bank Statement"}
-            </strong>
-
-            <span>Period: 10/2026</span>
-        </div>
-
-        <hr>
-
-        <div class="paper-line">
-            <span>
-                ${salary ? "Employee Name:" : "Account Holder:"}
-            </span>
-
-            <strong id="originalName"></strong>
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>${salary ? "Earnings" : "Transaction"}</th>
-                    <th>Amount (VND)</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                <tr>
-                    <td>${salary ? "Basic Salary" : "Salary Credit"}</td>
-                    <td>${salary ? "25,000,000" : "30,000,000"}</td>
-                </tr>
-
-                <tr>
-                    <td>${salary ? "Allowance" : "Other Credit"}</td>
-                    <td>${salary ? "5,000,000" : "2,000,000"}</td>
-                </tr>
-
-                <tr>
-                    <th>${salary ? "Net Salary" : "Total Credits"}</th>
-                    <th>${salary ? "30,000,000" : "32,000,000"}</th>
-                </tr>
-            </tbody>
-        </table>
-    `;
-
-    $("originalName").textContent = name;
-
-    applyZoom();
-}
-
-// ================= EXTRACTED FIELDS =================
-
-function renderFields() {
-    const doc = current();
-    const tbody = $("fields");
-
-    tbody.replaceChildren();
-
-    const extracted = doc.ocrStatus === "Completed";
-
-    if (!extracted) {
-        const row = tbody.insertRow();
-        const cell = row.insertCell();
-
-        cell.colSpan = 3;
-        cell.textContent = "OCR results are not available yet.";
-
-        $("warning").hidden = true;
-        return;
-    }
-
-    doc.fields.forEach(field => {
-        const row = tbody.insertRow();
-
-        const low = field.confidence < 80;
-
-        if (low) {
-            row.className = "low";
-        }
-
-        row.insertCell().textContent = field.label;
-
-        const valueCell = row.insertCell();
-
-        const input = document.createElement("input");
-
-        input.value = field.value;
-        input.required = true;
-
-        input.disabled = Boolean(currentCase().supplement);
-
-        input.setAttribute("aria-label", field.label);
-
-        input.addEventListener("input", () => {
-            field.value = input.value;
-
-            doc.state = "Needs Review";
-
-            showState();
-        });
-
-        valueCell.append(input);
-
-        if (low) {
-            const source = document.createElement("small");
-
-            source.className = "source-value";
-
-            source.textContent =
-                "Source Value: " + field.sourceValue;
-
-            valueCell.append(source);
-        }
-
-        const confidence = document.createElement("span");
-
-        confidence.className = "confidence";
-        confidence.textContent = field.confidence + "%";
-
-        row.insertCell().append(confidence);
-    });
-
-    renderWarning();
-}
-
-// ================= LOW CONFIDENCE =================
-
-function renderWarning() {
-    const doc = current();
-
-    const lowFields = doc.fields.filter(
-        field => field.confidence < 80
-    );
-
-    $("warning").hidden =
-        !lowFields.length || doc.state === "Verified";
-
-    $("warningText").textContent = lowFields.map(field =>
-        `Low confidence (${field.confidence}%). ` +
-        `Please verify ${field.label.toLowerCase()} ` +
-        `or request additional documents.`
-    ).join(" ");
-}
-
-// ================= REVIEW STATUS =================
-
-function showState() {
-    const doc = current();
-    const record = currentCase();
-
-    const ocr = $("ocrStatus");
-
-    ocr.textContent = doc.ocrStatus === "Completed"
-        ? "Extracted"
-        : doc.ocrStatus;
-
-    ocr.className =
-        "badge " + doc.ocrStatus.toLowerCase();
-
-    const state = record.supplement
-        ? "Needs Supplement"
-        : doc.state;
-
-    const review = $("reviewStatus");
-
-    review.textContent = state;
-
-    review.className =
-        "badge " + state.toLowerCase().replaceAll(" ", "-");
-
-    const allVerified = ["salary", "bank"].every(key =>
-        record[key].state === "Verified" &&
-        record[key].ocrStatus === "Completed"
-    );
-
-    $("verify").disabled =
-        doc.ocrStatus !== "Completed" ||
-        doc.state === "Verified" ||
-        Boolean(record.supplement);
-
-    $("request").disabled = Boolean(record.supplement);
-
-    $("continue").disabled =
-        !allVerified || Boolean(record.supplement);
-
-    $("reviewState").textContent = record.supplement
-        ? "Supplement requested: " + record.supplement.reason
-        : doc.state === "Verified"
-            ? "Information verified by MAK001."
-            : "";
-
-    renderWarning();
-
-    if (doc.ocrStatus !== "Completed") {
-        $("warning").hidden = true;
-    }
-}
-
-// ================= MAIN RENDER =================
-
-function render() {
+    $("caseSelect").addEventListener("change", loadCase);
+    $("documentSelect").addEventListener("change", loadDocument);
+    $("refresh").addEventListener("click", loadCase);
     document.querySelectorAll("[data-type]").forEach(button => {
-        button.setAttribute(
-            "aria-pressed",
-            String(button.dataset.type === type)
-        );
+        button.addEventListener("click", () => {
+            category = button.dataset.type;
+            document.querySelectorAll("[data-type]").forEach(tab => tab.setAttribute("aria-pressed", String(tab === button)));
+            renderOptions();
+        });
     });
-
-    renderOriginal();
-    renderFields();
-    showState();
-    refreshIcons();
+    $("continue").addEventListener("click", () => {
+        if (!$("caseSelect").value) return;
+        if (confirm("Open Income Analysis? Document verification has not been recorded.")) {
+            location.href = `./income-analysis.html?caseId=${encode($("caseSelect").value)}`;
+        }
+    });
+    try {
+        let cases = list(await apiRequest("/dossiers"));
+        if (!cases.length) cases = list(await apiRequest("/dossiers?status=DRAFT"));
+        $("caseSelect").replaceChildren(new Option("Select a case", ""));
+        for (const dossier of cases) {
+            $("caseSelect").add(new Option(`${dossier.applicationId || dossier.id} – ${dossier.applicantName || ""}`, dossier.id));
+        }
+        const requested = new URLSearchParams(location.search).get("caseId");
+        if (requested && !cases.some(d => d.id === requested)) {
+            const dossier = await apiRequest(`/dossiers/${encode(requested)}`);
+            if (dossier?.id === requested) $("caseSelect").add(new Option(`${dossier.applicationId || dossier.id} – ${dossier.applicantName || ""}`, dossier.id));
+        }
+        $("caseSelect").value = requested || cases[0]?.id || "";
+        await loadCase();
+        if (!$("caseSelect").value) $("notice").textContent = "No case selected or available.";
+    } catch (error) {
+        $("notice").textContent = error.message;
+    }
 }
 
-// ================= SWITCH DOCUMENT =================
-
-$("caseSelect").addEventListener("change", () => {
-    type = "salary";
-    zoom = 100;
-    render();
-});
-
-document.querySelectorAll("[data-type]").forEach(button => {
-    button.addEventListener("click", () => {
-        type = button.dataset.type;
-        zoom = 100;
-        render();
-    });
-});
-
-// ================= VERIFY INFORMATION =================
-
-$("verify").addEventListener("click", () => {
-    if ($("verify").disabled) return;
-
-    const inputs = [
-        ...$("fields").querySelectorAll("input")
-    ];
-
-    const empty = inputs.find(input => !input.value.trim());
-
-    if (empty) {
-        empty.focus();
-
-        $("reviewState").textContent =
-            "Please complete all fields before verifying.";
-
-        return;
-    }
-
-    const confirmed = confirm(
-        "Confirm that you have checked all extracted values " +
-        "against the original document?"
-    );
-
-    if (!confirmed) return;
-
-    current().state = "Verified";
-
-    showState();
-});
-
-// ================= REQUEST SUPPLEMENT =================
-
-$("request").addEventListener("click", () => {
-    $("documentType").value = type;
-    $("reason").value = "";
-
-    $("requestDialog").showModal();
-});
-
-$("cancel").addEventListener("click", () => {
-    $("requestDialog").close();
-});
-
-$("requestForm").addEventListener("submit", event => {
-    event.preventDefault();
-
-    const reason = $("reason").value.trim();
-
-    if (!reason) {
-        $("reason").focus();
-        return;
-    }
-
-    const record = currentCase();
-
-    record.supplement = {
-        category: $("documentType").value,
-        reason
-    };
-
-    record.salary.state = "Needs Review";
-    record.bank.state = "Needs Review";
-
-    $("requestDialog").close();
-
-    render();
-
-    alert(
-        "Supplement request recorded in demo mode. " +
-        "No request has been sent to the server."
-    );
-});
-
-// ================= ZOOM DOCUMENT =================
-
-function applyZoom() {
-    $("original").style.zoom = zoom / 100;
-
-    $("zoomLevel").value = String(zoom);
-
-    $("zoomOut").disabled = zoom === zoomLevels[0];
-
-    $("zoomIn").disabled =
-        zoom === zoomLevels[zoomLevels.length - 1];
-}
-
-$("zoomLevel").addEventListener("change", event => {
-    zoom = Number(event.target.value);
-    applyZoom();
-});
-
-$("zoomIn").addEventListener("click", () => {
-    const index = zoomLevels.indexOf(zoom);
-
-    if (index < zoomLevels.length - 1) {
-        zoom = zoomLevels[index + 1];
-        applyZoom();
-    }
-});
-
-$("zoomOut").addEventListener("click", () => {
-    const index = zoomLevels.indexOf(zoom);
-
-    if (index > 0) {
-        zoom = zoomLevels[index - 1];
-        applyZoom();
-    }
-});
-
-// ================= EXPAND DOCUMENT =================
-
-$("expand").addEventListener("click", () => {
-    $("expandedDocument").innerHTML = $("original").innerHTML;
-
-    const duplicateId =
-        $("expandedDocument").querySelector("#originalName");
-
-    duplicateId?.removeAttribute("id");
-
-    $("previewDialog").showModal();
-});
-
-$("closePreview").addEventListener("click", () => {
-    $("previewDialog").close();
-});
-
-// ================= DOWNLOAD DEMO DOCUMENT =================
-
-$("download").addEventListener("click", () => {
-    const content =
-        "DEMO DOCUMENT\n\n" + $("original").innerText;
-
-    const blob = new Blob(
-        [content],
-        { type: "text/plain;charset=utf-8" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-
-    link.download = current().file.replace(
-        /\.pdf$/i,
-        "_demo.txt"
-    );
-
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
-
-// ================= CONTINUE =================
-
-$("continue").addEventListener("click", () => {
-    if ($("continue").disabled) return;
-
-    location.href =
-        "./income-analysis.html?caseId=" +
-        encodeURIComponent(caseId());
-});
-
-// ================= INITIAL RENDER =================
-
-render();
+init();

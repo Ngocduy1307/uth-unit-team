@@ -156,5 +156,13 @@ export function fetchBankCredits(dossierId, month = "", category = "") {
 export function fetchIncomeReconciliation(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income-sources/reconciliation`);
 }
+export function fetchObligations(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/obligations`);
+}
 
-
+export function createObligation(payload) {
+    return apiRequest("/obligations", {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}

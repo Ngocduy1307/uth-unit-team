@@ -1,5 +1,103 @@
 
-import { apiRequest } from '../services/api.js';
+import { apiRequest } from "../services/api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { getTabAuth } from "../auth-config.js?v=20261214c";
+
+let busy = false;
+let mutation = 0;
+const editable = () => current && ["DRAFT", "REJECTED"].includes(current.status);
+const types = { salary: "PAYSLIP", bank: "BANK_STATEMENT", supporting: "OTHER" };
+
+function controls() {
+    for (const id of ["browse", "files", "category"]) {
+        $(id).disabled = busy || !editable();
+    }
+    $("back").disabled = busy;
+    $("save").disabled = busy;
+    $("submit").disabled = busy || !current?.files?.length;
+}
+
+async function documents(id) {
+    const data = await apiRequest(`${path(id)}/documents`);
+    if (!Array.isArray(data)) throw new Error("Invalid document list");
+    return data;
+}
+
+// Only associate OCR when an exact storage path uniquely matches.
+async function loadFiles(id) {
+    const docs = await documents(id);
+    let evidence = [];
+    try { evidence = await evidences(id); } catch (error) {
+        console.warn("Evidence unavailable", error);
+    }
+    return docs.map(doc => {
+        const matches = evidence.filter(e => doc.storagePath &&
+            e.storagePath === doc.storagePath && e.isLatest !== false);
+        return { ...doc, fileType: doc.documentType,
+            fileSizeBytes: doc.fileSize,
+            ocrStatus: matches.length === 1 ? matches[0].ocrStatus : "Unknown" };
+    });
+}
+
+async function uploadFiles(files) {
+    if (busy || !editable() || !files.length) return;
+    const id = current.id;
+    const type = types[$("category").value];
+    if (!type) return;
+    if (current.files.length + files.length > 10) {
+        notice("Maximum 10 files per case (UI limit).");
+        return;
+    }
+    busy = true;
+    mutation++;
+    controls();
+    renderFiles();
+    const errors = [];
+    let uploaded = 0;
+    try {
+        for (const file of files) {
+            if (!/\.(pdf|jpe?g|png|csv)$/i.test(file.name) ||
+                !file.size || file.size > 20 * 1048576) {
+                errors.push(`${file.name}: invalid type or size`);
+                continue;
+            }
+            const body = new FormData();
+            body.append("file", file);
+            try {
+                await apiRequest(`${path(id)}/documents?documentType=${encodeURIComponent(type)}`, {
+                    method: "POST", body
+                });
+                uploaded++;
+            } catch (error) { errors.push(`${file.name}: ${error.message}`); }
+        }
+        current.files = await loadFiles(id);
+        notice(`${uploaded} file(s) uploaded. ${errors.join("; ")}`);
+    } catch (error) {
+        notice(`${uploaded} upload(s) accepted; refresh failed: ${error.message}`);
+    } finally {
+        busy = false;
+        $("files").value = "";
+        renderFiles();
+        controls();
+    }
+}
+
+async function removeDocument(file) {
+    if (busy || !editable() || !confirm(`Delete ${file.fileName}?`)) return;
+    busy = true;
+    mutation++;
+    controls();
+    renderFiles();
+    try {
+        await apiRequest(`${path(current.id)}/documents/${encodeURIComponent(file.id)}`, {
+            method: "DELETE"
+        });
+        current.files = current.files.filter(f => f.id !== file.id);
+        notice("Document deleted.");
+        current.files = await loadFiles(current.id);
+    } catch (error) { notice(error.message); }
+    finally { busy = false; renderFiles(); controls(); }
+}
 
 // ================= DOM & STATE =================
 
@@ -47,9 +145,10 @@ function categoryOf(type) {
     // Confirm remaining fileType values with Backend
     const categories = {
         SALARY_CONFIRMATION: "salary",
-        SALARY_SLIP: "salary",
+        PAYSLIP: "salary",
         BANK_STATEMENT: "bank",
-        LABOR_CONTRACT: "supporting"
+        LABOR_CONTRACT: "supporting",
+        OTHER: "supporting"
     };
 
     return categories[type] || "";
@@ -63,9 +162,9 @@ function state(item) {
         return "Unknown";
     }
 
-    return item.files.length
-        ? "Incomplete"
-        : "Not Uploaded";
+    if (item.status === "REJECTED") return "Needs Supplement";
+    if (!["DRAFT", "REJECTED"].includes(item.status)) return "Submitted";
+    return item.files.length ? "Incomplete" : "Not Uploaded";
 }
 
 // ================= EVIDENCE API =================
@@ -150,7 +249,7 @@ async function loadQueue() {
 
     const token = ++generation;
 
-    notice("Loading draft cases...");
+    notice("Loading editable cases...");
 
     $("empty-queue").hidden = true;
 
@@ -158,9 +257,9 @@ async function loadQueue() {
 
         // Temporary workaround:
         // GET /dossiers without status returns [].
-        const data = await apiRequest(
-            "/dossiers?status=DRAFT"
-        );
+        const lists = await Promise.all(["DRAFT", "REJECTED"].map(status =>
+            apiRequest(`/dossiers?status=${status}`)));
+        const data = [...new Map(lists.flat().map(c => [c.id, c])).values()];
 
         if (!Array.isArray(data)) {
             throw new Error("Invalid dossier list");
@@ -173,7 +272,7 @@ async function loadQueue() {
 
                     return {
                         ...c,
-                        files: await evidences(c.id)
+                        files: await documents(c.id)
                     };
 
                 } catch (error) {
@@ -196,7 +295,7 @@ async function loadQueue() {
         notice(
             cases.some(c => c.error)
                 ? "Some document lists could not be loaded. Open a case to retry."
-                : "Showing draft cases only. Upload is awaiting backend support."
+                : "Showing draft and rejected cases."
         );
 
     } catch (error) {
@@ -285,6 +384,15 @@ function renderFiles() {
         info.append(ocr);
 
         row.append(icon, info);
+        if (editable()) {
+            const actions = node("div", "", "file-actions");
+            const remove = node("button", "Delete", "remove-file");
+            remove.type = "button";
+            remove.disabled = busy;
+            remove.onclick = () => removeDocument(f);
+            actions.append(remove);
+            row.append(actions);
+        }
 
         $("file-list").append(row);
     }
@@ -338,7 +446,7 @@ function updateChecklist() {
     }
 
     // TODO: Confirm document submission workflow with BE.
-    $("submit").disabled = true;
+    controls();
 }
 
 // ================= OCR SUMMARY =================
@@ -408,7 +516,7 @@ async function openCase(id) {
 
         const [dossier, files] = await Promise.all([
             apiRequest(path(id)),
-            evidences(id)
+            loadFiles(id)
         ]);
 
         if (token !== generation) return;
@@ -433,14 +541,15 @@ async function openCase(id) {
         $("detail").hidden = false;
 
         // TODO: Integrate Checker Feedback API.
-        $("checker-feedback").hidden = true;
+        $("checker-feedback").hidden = !dossier.checkerComment;
+        $("feedback-message").textContent = dossier.checkerComment || "";
 
         $("supplement-confirmation").hidden = true;
 
         renderFiles();
 
         notice(
-            "Document viewing is available. File upload and submission are awaiting backend support."
+            "Files are saved on upload. OCR is unknown unless matching evidence is available."
         );
 
         scheduleRefresh(token, id);
@@ -466,13 +575,11 @@ function scheduleRefresh(token, id) {
 
         try {
 
-            const files = await evidences(id);
+            const revision = mutation;
+            const files = await loadFiles(id);
 
             if (token !== generation) return;
-
-            current.files = files;
-
-            renderFiles();
+            if (!busy && revision === mutation) { current.files = files; renderFiles(); }
 
         } catch (error) {
 
@@ -531,67 +638,34 @@ $("back").onclick = backToQueue;
 
 $("save").onclick = backToQueue;
 
-// ================= PENDING BACKEND APIs =================
-
-// TODO: Integrate actual file storage API.
-// Then POST evidence metadata with a real storagePath.
-
-$("browse").disabled = true;
-
-$("files").disabled = true;
-
-$("category").disabled = true;
-
+// ================= UPLOAD EVENTS =================
+$("browse").onclick = () => $("files").click();
+$("files").onchange = () => uploadFiles(Array.from($("files").files));
 $("drop-zone").ondragover = event => {
     event.preventDefault();
+    if (!busy && editable()) $("drop-zone").classList.add("dragging");
 };
-
+$("drop-zone").ondragleave = () => $("drop-zone").classList.remove("dragging");
 $("drop-zone").ondrop = event => {
-
     event.preventDefault();
-
-    notice(
-        "File upload is not available yet."
-    );
+    $("drop-zone").classList.remove("dragging");
+    uploadFiles(Array.from(event.dataTransfer.files));
+};
+// This is navigation only, not dossier submission.
+$("submit").textContent = "Continue to Document Review";
+$("submit").onclick = () => {
+    if (current && !busy) location.href = `./document-review.html?caseId=${encodeURIComponent(current.id)}`;
 };
 
-// TODO: Integrate document submission API.
-// TODO: Integrate Delete Evidence API.
-// TODO: Integrate Retry OCR API.
-// TODO: Integrate Checker Feedback API.
-
-$("submit").disabled = true;
-
-// Disable unsupported status filters temporarily.
-
-for (const option of $("filter").options) {
-
-    if ([
-        "Needs Supplement",
-        "Submitted"
-    ].includes(option.value)) {
-
-        option.disabled = true;
-    }
+async function init() {
+    if (!await requireRole("maker")) return;
+    const account = document.querySelector(".upload-account strong");
+    if (account) account.textContent = getTabAuth()?.employeeId || "Maker";
+    controls();
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dossierId") || params.get("caseId");
+    if (id) await openCase(id);
+    else await loadQueue();
+    icons();
 }
-
-// ================= INITIAL RENDER =================
-
-const params = new URLSearchParams(
-    window.location.search
-);
-
-const requestedCaseId =
-    params.get("dossierId") ||
-    params.get("caseId");
-
-if (requestedCaseId) {
-
-    openCase(requestedCaseId);
-
-} else {
-
-    loadQueue();
-}
-
-icons();
+init();
