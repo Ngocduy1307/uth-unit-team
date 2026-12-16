@@ -36,7 +36,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     try {
         const user = await getCurrentUser();
         document.querySelector(".user-info strong").textContent =
-            user?.fullName || user?.employeeId || "Checker";
+            user?.employeeId || user?.fullName || "Checker";
     } catch (error) {
         console.error("User API error:", error);
     }

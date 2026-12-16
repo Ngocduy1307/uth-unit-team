@@ -108,8 +108,8 @@ async function loadCurrentUser() {
         const user = await getCurrentUser();
 
         checkerName.textContent =
-            user?.fullName ||
             user?.employeeId ||
+            user?.fullName ||
             "Checker";
 
     } catch (error) {

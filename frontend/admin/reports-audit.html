@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,7 +16,9 @@
 
     <script src="./admin-sidebar.js" defer></script>
 
-    <script type="module" src="./reports-audit.js?v=1"></script>
+    <script type="module" src="./reports-audit.js?v=20261216-api"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <style>.ra-content { background: transparent !important; } .ra-content[hidden] { display: none !important; }</style>
 </head>
 
 <body>
@@ -75,11 +76,11 @@
                 <div class="ra-heading">
 
                     <p>
-                        Monitor system activities and audit records.
+                        Reports from recorded dossier milestones. System audit logs are not available.
                     </p>
 
-                    <span class="ra-demo-label">
-                        Demo data
+                    <span class="ra-demo-label" id="dataSource">
+                        Dossier API
                     </span>
 
                 </div>
@@ -96,7 +97,7 @@
 
                         <strong id="totalActivities">--</strong>
 
-                        <span>Total Activities</span>
+                        <span>Recorded Milestones</span>
 
                     </article>
 
@@ -108,7 +109,7 @@
 
                         <strong id="successfulActivities">--</strong>
 
-                        <span>Successful</span>
+                        <span>Submissions Recorded</span>
 
                     </article>
 
@@ -120,7 +121,7 @@
 
                         <strong id="failedActivities">--</strong>
 
-                        <span>Failed</span>
+                        <span>Reviews Recorded</span>
 
                     </article>
 
@@ -134,10 +135,10 @@
 
                         <div>
 
-                            <h2>Audit Logs</h2>
+                            <h2>Case Activity Report</h2>
 
                             <p>
-                                View system activity and accountability records.
+                                Based on stored creation, submission and review timestamps; not a full audit trail.
                             </p>
 
                         </div>
@@ -148,7 +149,7 @@
 
                             <i data-lucide="download"></i>
 
-                            Export CSV
+                            Export Summary CSV
 
                         </button>
 
@@ -170,12 +171,12 @@
                         </div>
 
                         <select id="roleFilter"
-                                aria-label="Filter by role">
+                                aria-label="Filter by associated role">
 
-                            <option value="All">All Roles</option>
+                            <option value="All">All Associated Roles</option>
                             <option value="Maker">Maker</option>
                             <option value="Checker">Checker</option>
-                            <option value="Admin">Admin</option>
+                            <option value="Unknown">Unknown</option>
 
                         </select>
 
@@ -183,21 +184,15 @@
                                 aria-label="Filter by category">
 
                             <option value="All">All Categories</option>
-                            <option value="Authentication">Authentication</option>
                             <option value="Case Management">Case Management</option>
                             <option value="Review">Review</option>
-                            <option value="User Management">User Management</option>
-                            <option value="Workflow">Workflow</option>
-                            <option value="Export">Export</option>
 
                         </select>
 
                         <select id="statusFilter"
-                                aria-label="Filter by status">
+                                aria-label="Filter by current case status">
 
                             <option value="All">All Statuses</option>
-                            <option value="Success">Success</option>
-                            <option value="Failed">Failed</option>
 
                         </select>
 
@@ -235,6 +230,7 @@
 
                     </div>
 
+                    <button type="button" id="refreshReport" class="ra-secondary-btn"><i data-lucide="refresh-cw"></i> Refresh</button>
                     <p id="filterMessage"
                        class="ra-error"
                        role="status"
@@ -251,13 +247,13 @@
 
                                 <tr>
 
-                                    <th>Log ID</th>
+                                    <th>Case ID</th>
                                     <th>Timestamp</th>
-                                    <th>User</th>
-                                    <th>Role</th>
+                                    <th>Assigned Staff</th>
+                                    <th>Associated Role</th>
                                     <th>Activity</th>
                                     <th>Category</th>
-                                    <th>Status</th>
+                                    <th>Current Case Status</th>
                                     <th>Action</th>
 
                                 </tr>
@@ -275,7 +271,7 @@
                     <div class="ra-footer">
 
                         <span id="resultCount">
-                            Showing 0 activities
+                            Showing 0 milestones
                         </span>
 
                         <div class="ra-pagination">
@@ -312,11 +308,10 @@
 
                     <div>
 
-                        <strong>Audit Record Protection</strong>
+                        <strong>Audit API Availability</strong>
 
                         <p>
-                            Audit records are read-only in this interface.
-                            Editing and deletion are not available.
+                            Authentication logs, failed actions, and historical actor identities require a dedicated backend audit API. This report is read-only.
                         </p>
 
                     </div>
@@ -339,7 +334,7 @@
 
             <div>
 
-                <h2 id="dialogTitle">Audit Details</h2>
+                <h2 id="dialogTitle">Milestone Details</h2>
 
                 <p id="dialogLogId"></p>
 
@@ -372,7 +367,7 @@
         </section>
 
         <p class="ra-note">
-            Demo audit record. Read-only access.
+            Source: stored dossier fields. Assigned staff is not evidence of who performed an action.
         </p>
 
         <div class="ra-dialog-footer">

@@ -19,7 +19,7 @@ main {
     min-height: 100vh;
     background:
         linear-gradient(135deg, #eff2ffb8, #e4eafa99),
-        url("../assets/finance-background.webp") center/cover no-repeat;
+        url("../assets/app-background.webp") center/cover no-repeat;
 }
 
 h1, h2, p {

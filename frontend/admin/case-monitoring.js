@@ -1,1069 +1,249 @@
+// Admin Case Monitoring — read-only backend dossier list and detail.
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { apiRequest } from "../services/api.js?v=20261214c";
 
-// ================= IMPORT =================
-
-import {
-    requireRole
-} from "../services/auth-guard.js";
-
-import {
-    apiRequest
-} from "../services/api.js";
-
-// ================= DEMO CASE DATA =================
-
-const cases = [
-    {
-        id: "CASE-027",
-        customer: "Nguyen Van A",
-        maker: "MK001",
-        checker: "CK001",
-        version: "V2",
-        branch: "Head Office",
-        product: "Personal Loan",
-        amount: 80000000,
-        tenor: 24,
-        createdAt: "2026-12-09",
-        updatedAt: "2026-12-11",
-        status: "Pending Review"
-    },
-    {
-        id: "CASE-026",
-        customer: "Tran Thi B",
-        maker: "MK003",
-        checker: "CK002",
-        version: "V1",
-        branch: "HCMC Branch",
-        product: "Personal Loan",
-        amount: 120000000,
-        tenor: 36,
-        createdAt: "2026-12-08",
-        updatedAt: "2026-12-10",
-        status: "In Review"
-    },
-    {
-        id: "CASE-025",
-        customer: "Le Van C",
-        maker: "MK001",
-        checker: "CK001",
-        version: "V1",
-        branch: "Head Office",
-        product: "Personal Loan",
-        amount: 60000000,
-        tenor: 12,
-        createdAt: "2026-12-07",
-        updatedAt: "2026-12-10",
-        status: "Reviewed Complete"
-    },
-    {
-        id: "CASE-024",
-        customer: "Pham Thi D",
-        maker: "MK003",
-        checker: "CK002",
-        version: "V2",
-        branch: "HCMC Branch",
-        product: "Personal Loan",
-        amount: 90000000,
-        tenor: 24,
-        createdAt: "2026-12-06",
-        updatedAt: "2026-12-09",
-        status: "Changes Requested"
-    },
-    {
-        id: "CASE-023",
-        customer: "Hoang Van E",
-        maker: "MK004",
-        checker: null,
-        version: "V1",
-        branch: "Head Office",
-        product: "Personal Loan",
-        amount: 50000000,
-        tenor: 12,
-        createdAt: "2026-12-06",
-        updatedAt: "2026-12-08",
-        status: "In Progress"
-    },
-    {
-        id: "CASE-022",
-        customer: "Vo Thi F",
-        maker: "MK005",
-        checker: "CK002",
-        version: "V1",
-        branch: "HCMC Branch",
-        product: "Personal Loan",
-        amount: 100000000,
-        tenor: 24,
-        createdAt: "2026-12-05",
-        updatedAt: "2026-12-07",
-        status: "Pending Review"
-    },
-    {
-        id: "CASE-021",
-        customer: "Bui Van G",
-        maker: "MK004",
-        checker: "CK001",
-        version: "V2",
-        branch: "Head Office",
-        product: "Personal Loan",
-        amount: 150000000,
-        tenor: 36,
-        createdAt: "2026-12-04",
-        updatedAt: "2026-12-06",
-        status: "Reviewed Complete"
-    },
-    {
-        id: "CASE-020",
-        customer: "Do Thi H",
-        maker: "MK005",
-        checker: null,
-        version: null,
-        branch: "HCMC Branch",
-        product: "Personal Loan",
-        amount: 40000000,
-        tenor: 12,
-        createdAt: "2026-12-04",
-        updatedAt: "2026-12-05",
-        status: "Draft"
-    }
-];
-
-// ================= STATUS CONFIGURATION =================
-
-const STATUS_CLASSES = {
-    "Draft": "cm-status-draft",
-    "In Progress": "cm-status-progress",
-    "Pending Review": "cm-status-pending",
-    "In Review": "cm-status-review",
-    "Changes Requested": "cm-status-returned",
-    "Reviewed Complete": "cm-status-completed"
-};
-
-// In Progress is an aggregate monitoring category.
-
-const IN_PROGRESS_STATUSES = [
-    "In Progress",
-    "In Review",
-    "Changes Requested"
-];
-
-// ================= STATE =================
-
-let currentPage = 1;
-
+const $ = id => document.getElementById(id);
 const pageSize = 5;
+const UNKNOWN = "—";
+let cases = [], currentPage = 1, loading = false, loaded = false, detailRequest = 0;
+let refreshButton;
 
-// ================= DOM ELEMENTS =================
+const STATUS = {
+    DRAFT: ["Draft", "cm-status-draft"],
+    IN_PROGRESS: ["In Progress", "cm-status-progress"],
+    PENDING_APPROVAL: ["Pending Approval", "cm-status-pending"],
+    PENDING_REVIEW: ["Pending Review", "cm-status-pending"],
+    SUBMITTED: ["Submitted", "cm-status-pending"],
+    IN_REVIEW: ["In Review", "cm-status-review"],
+    CHANGES_REQUESTED: ["Changes Requested", "cm-status-returned"],
+    RETURNED: ["Returned", "cm-status-returned"],
+    APPROVED: ["Approved", "cm-status-completed"],
+    REJECTED: ["Rejected", "cm-status-returned"],
+    REVIEWED_COMPLETE: ["Reviewed Complete", "cm-status-completed"],
+    COMPLETED: ["Completed", "cm-status-completed"]
+};
+const PENDING = new Set(["PENDING_APPROVAL","PENDING_REVIEW","SUBMITTED"]);
+const PROGRESS = new Set(["IN_PROGRESS","IN_REVIEW","CHANGES_REQUESTED","RETURNED"]);
+const COMPLETE = new Set(["APPROVED","REJECTED","REVIEWED_COMPLETE","COMPLETED"]);
 
-const searchInput =
-    document.getElementById("searchInput");
-
-const statusFilter =
-    document.getElementById("statusFilter");
-
-const makerFilter =
-    document.getElementById("makerFilter");
-
-const checkerFilter =
-    document.getElementById("checkerFilter");
-
-const tableBody =
-    document.getElementById("caseTableBody");
-
-const prevPage =
-    document.getElementById("prevPage");
-
-const nextPage =
-    document.getElementById("nextPage");
-
-const caseDialog =
-    document.getElementById("caseDialog");
-
-// ================= CURRENT ADMIN =================
-
-async function loadCurrentUser() {
-
-    try {
-
-        const user = await apiRequest("/auth/me");
-
-        document.getElementById("adminName").textContent =
-            user?.fullName ||
-            user?.employeeId ||
-            "Admin";
-
-    } catch (error) {
-
-        console.error(
-            "Cannot load admin profile:",
-            error
-        );
+function setText(id,v) {
+    const el=$(id); if(el)el.textContent=v==null||v===""?UNKNOWN:String(v);
+}
+function state(d){return String(d?.status||"").trim().toUpperCase();}
+function statusLabel(d){return STATUS[state(d)]?.[0] || (d.status ? String(d.status) : "Unknown");}
+function caseId(d){return d.externalCaseId || d.id || UNKNOWN;}
+function version(d){return d.version==null?UNKNOWN:"V"+d.version;}
+function formatDate(v){
+    if(!v||Number.isNaN(Date.parse(v)))return UNKNOWN;
+    return new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date(v));
+}
+function formatMoney(v){
+    if(v==null||v===""||!Number.isFinite(Number(v)))return UNKNOWN;
+    return new Intl.NumberFormat("en-US").format(Number(v))+" VND";
+}
+function normalize(v){
+    return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().trim();
+}
+function emptyRow(text){
+    const body=$("caseTableBody");body.replaceChildren();
+    const td=body.insertRow().insertCell();td.colSpan=8;td.className="cm-empty";td.textContent=text;
+}
+function renderStatistics(){
+    for(const [id,count] of Object.entries({
+        totalCases:cases.length,
+        progressCases:cases.filter(d=>PROGRESS.has(state(d))).length,
+        pendingCases:cases.filter(d=>PENDING.has(state(d))).length,
+        completedCases:cases.filter(d=>COMPLETE.has(state(d))).length
+    }))setText(id,loaded?String(count).padStart(2,"0"):UNKNOWN);
+    $("progressCases").parentElement.title="Includes In Progress, In Review and returned cases. Draft and pending cases are counted separately.";
+    $("completedCases").parentElement.title="Includes approved, rejected and other explicitly completed statuses. Not a count of approvals only.";
+}
+function replaceOptions(el,options){
+    const previous=el.value;
+    const first=el.options[0];
+    const label=first?.textContent || "All";
+    el.replaceChildren(new Option(label,"All"));
+    for(const [value,text] of options)el.add(new Option(text,value));
+    if([...el.options].some(o=>o.value===previous))el.value=previous;
+}
+function renderFilterOptions(){
+    // Do not retain static/demo options. Include actual backend status labels.
+    const statuses=[...new Set(cases.map(state))].sort().map(s=>[s||"__UNKNOWN__",STATUS[s]?.[0]||s||"Unknown"]);
+    const makers=[...new Set(cases.map(d=>d.makerId).filter(Boolean))].sort().map(id=>[id,id]);
+    const checkers=[...new Set(cases.map(d=>d.checkerId).filter(Boolean))].sort().map(id=>[id,id]);
+    if(cases.some(d=>!d.checkerId))checkers.push(["__UNASSIGNED__","Unassigned"]);
+    replaceOptions($("statusFilter"),statuses);
+    replaceOptions($("makerFilter"),makers);
+    replaceOptions($("checkerFilter"),checkers);
+}
+function getFilteredCases(){
+    const q=normalize($("searchInput").value);
+    const status=$("statusFilter").value,maker=$("makerFilter").value,checker=$("checkerFilter").value;
+    return cases.filter(d=>{
+        const text=normalize([d.id,caseId(d),d.applicantName,d.makerId,d.checkerId,d.bankCode].join(" "));
+        return text.includes(q)&&
+            (!status||status==="All"||(state(d)||"__UNKNOWN__")===status)&&
+            (!maker||maker==="All"||d.makerId===maker)&&
+            (!checker||checker==="All"||(checker==="__UNASSIGNED__"?!d.checkerId:d.checkerId===checker));
+    }).sort((a,b)=>(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0));
+}
+function createStatusBadge(d){
+    const el=document.createElement("span");
+    el.className="cm-badge "+(STATUS[state(d)]?.[1]||"cm-status-draft");
+    el.textContent=statusLabel(d);
+    return el;
+}
+function createVersionBadge(d){
+    const el=document.createElement("span");el.className="cm-version";el.textContent=version(d);return el;
+}
+function renderCases(){
+    if(!loaded)return;
+    const list=getFilteredCases();
+    const totalPages=Math.max(1,Math.ceil(list.length/pageSize));
+    currentPage=Math.max(1,Math.min(currentPage,totalPages));
+    const start=(currentPage-1)*pageSize;
+    const body=$("caseTableBody");body.replaceChildren();
+    if(!list.length)emptyRow(cases.length?"No cases match your search.":"No cases available.");
+    else for(const d of list.slice(start,start+pageSize)){
+        const row=body.insertRow();
+        const id=row.insertCell();id.className="cm-case-id";id.textContent=caseId(d);
+        row.insertCell().textContent=d.applicantName||UNKNOWN;
+        row.insertCell().textContent=d.makerId||"Unassigned";
+        row.insertCell().textContent=d.checkerId||"Unassigned";
+        row.insertCell().append(createVersionBadge(d));
+        row.insertCell().textContent=formatDate(d.updatedAt);
+        row.insertCell().append(createStatusBadge(d));
+        const button=document.createElement("button");
+        button.type="button";button.className="cm-view-btn";
+        button.setAttribute("aria-label","View details for "+caseId(d));
+        const icon=document.createElement("i");icon.dataset.lucide="eye";
+        button.append(icon,"View");button.addEventListener("click",()=>showCaseDetails(d));
+        row.insertCell().append(button);
     }
-}
-
-// ================= STATISTICS =================
-
-function renderStatistics() {
-
-    const statistics = {
-
-        totalCases: cases.length,
-
-        progressCases: cases.filter(item =>
-            IN_PROGRESS_STATUSES.includes(item.status)
-        ).length,
-
-        pendingCases: cases.filter(item =>
-            item.status === "Pending Review"
-        ).length,
-
-        completedCases: cases.filter(item =>
-            item.status === "Reviewed Complete"
-        ).length
-    };
-
-    Object.entries(statistics).forEach(([id, value]) => {
-
-        document.getElementById(id).textContent =
-            String(value).padStart(2, "0");
-    });
-
-    document.getElementById("progressCases")
-        .parentElement.title =
-        "Includes In Progress, In Review and Changes Requested. Draft cases are excluded.";
-}
-
-// ================= FORMAT DATE =================
-
-function formatDate(value) {
-
-    if (!value) {
-
-        return "Unavailable";
-    }
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-
-        return "Unavailable";
-    }
-
-    return new Intl.DateTimeFormat("en-GB", {
-
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        timeZone: "Asia/Ho_Chi_Minh"
-
-    }).format(date);
-}
-
-// ================= FORMAT MONEY =================
-
-function formatMoney(value) {
-
-    if (value === null ||
-        value === undefined ||
-        !Number.isFinite(Number(value))) {
-
-        return "Unavailable";
-    }
-
-    return new Intl.NumberFormat("vi-VN", {
-
-        style: "currency",
-        currency: "VND",
-        maximumFractionDigits: 0
-
-    }).format(Number(value));
-}
-
-// ================= NORMALIZE TEXT =================
-
-function normalizeText(value) {
-
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/gi, "d")
-        .toLowerCase()
-        .trim();
-}
-
-// ================= FILTER OPTIONS =================
-
-function renderFilterOptions() {
-
-    const makers = [...new Set(
-
-        cases
-            .map(item => item.maker)
-            .filter(Boolean)
-
-    )].sort();
-
-    const checkers = [...new Set(
-
-        cases
-            .map(item => item.checker)
-            .filter(Boolean)
-
-    )].sort();
-
-    function appendOptions(select, values) {
-
-        values.forEach(value => {
-
-            const option =
-                document.createElement("option");
-
-            option.value = value;
-
-            option.textContent = value;
-
-            select.append(option);
-        });
-    }
-
-    appendOptions(makerFilter, makers);
-
-    appendOptions(checkerFilter, checkers);
-
-    const unassigned =
-        document.createElement("option");
-
-    unassigned.value = "Unassigned";
-
-    unassigned.textContent = "Unassigned";
-
-    checkerFilter.append(unassigned);
-}
-
-// ================= SEARCH & FILTER =================
-
-function getFilteredCases() {
-
-    const keyword =
-        normalizeText(searchInput.value);
-
-    const selectedStatus =
-        statusFilter.value;
-
-    const selectedMaker =
-        makerFilter.value;
-
-    const selectedChecker =
-        checkerFilter.value;
-
-    return cases.filter(item => {
-
-        const searchableText = normalizeText(
-
-            `${item.id}
-             ${item.customer}
-             ${item.maker ?? ""}
-             ${item.checker ?? ""}
-             ${item.branch}`
-
-        );
-
-        const matchesSearch =
-            searchableText.includes(keyword);
-
-        const matchesStatus =
-            selectedStatus === "All" ||
-            item.status === selectedStatus;
-
-        const matchesMaker =
-            selectedMaker === "All" ||
-            item.maker === selectedMaker;
-
-        const matchesChecker =
-            selectedChecker === "All" ||
-            (
-                selectedChecker === "Unassigned"
-                    ? !item.checker
-                    : item.checker === selectedChecker
-            );
-
-        return matchesSearch &&
-               matchesStatus &&
-               matchesMaker &&
-               matchesChecker;
-
-    }).sort((a, b) =>
-
-        new Date(b.updatedAt) -
-        new Date(a.updatedAt)
-
-    );
-}
-
-// ================= STATUS BADGE =================
-
-function createStatusBadge(status) {
-
-    const badge =
-        document.createElement("span");
-
-    badge.className =
-        `cm-badge ${STATUS_CLASSES[status] || "cm-status-draft"}`;
-
-    badge.textContent =
-        status || "Unknown";
-
-    return badge;
-}
-
-// ================= VERSION BADGE =================
-
-function createVersionBadge(version) {
-
-    const badge =
-        document.createElement("span");
-
-    badge.className =
-        "cm-version";
-
-    badge.textContent =
-        version || "Unavailable";
-
-    return badge;
-}
-
-// ================= RENDER CASE TABLE =================
-
-function renderCases() {
-
-    const filteredCases =
-        getFilteredCases();
-
-    const totalPages = Math.max(
-
-        1,
-
-        Math.ceil(
-            filteredCases.length / pageSize
-        )
-
-    );
-
-    currentPage = Math.min(
-        currentPage,
-        totalPages
-    );
-
-    const start =
-        (currentPage - 1) * pageSize;
-
-    const visibleCases = filteredCases.slice(
-        start,
-        start + pageSize
-    );
-
-    tableBody.replaceChildren();
-
-    // ================= EMPTY STATE =================
-
-    if (visibleCases.length === 0) {
-
-        const row =
-            tableBody.insertRow();
-
-        const cell =
-            row.insertCell();
-
-        cell.colSpan = 8;
-
-        cell.className =
-            "cm-empty";
-
-        cell.textContent =
-            "No cases match your search.";
-
-    } else {
-
-        visibleCases.forEach(item => {
-
-            const row =
-                tableBody.insertRow();
-
-            // Case ID
-
-            const idCell =
-                row.insertCell();
-
-            idCell.className =
-                "cm-case-id";
-
-            idCell.textContent =
-                item.id;
-
-            // Customer
-
-            row.insertCell().textContent =
-                item.customer;
-
-            // Maker
-
-            row.insertCell().textContent =
-                item.maker || "Unassigned";
-
-            // Checker
-
-            row.insertCell().textContent =
-                item.checker || "Unassigned";
-
-            // Version
-
-            row.insertCell().append(
-
-                createVersionBadge(item.version)
-
-            );
-
-            // Last Updated
-
-            row.insertCell().textContent =
-                formatDate(item.updatedAt);
-
-            // Status
-
-            row.insertCell().append(
-
-                createStatusBadge(item.status)
-
-            );
-
-            // Action
-
-            const actionCell =
-                row.insertCell();
-
-            const button =
-                document.createElement("button");
-
-            button.type = "button";
-
-            button.className =
-                "cm-view-btn";
-
-            button.setAttribute(
-                "aria-label",
-                `View details for ${item.id}`
-            );
-
-            const icon =
-                document.createElement("i");
-
-            icon.dataset.lucide =
-                "eye";
-
-            button.append(
-                icon,
-                "View"
-            );
-
-            button.addEventListener(
-                "click",
-                () => showCaseDetails(item)
-            );
-
-            actionCell.append(button);
-        });
-    }
-
-    // ================= RESULT COUNT =================
-
-    const first =
-        filteredCases.length === 0
-            ? 0
-            : start + 1;
-
-    const last = Math.min(
-        start + pageSize,
-        filteredCases.length
-    );
-
-    document.getElementById("resultCount").textContent =
-        `Showing ${first}-${last} of ${filteredCases.length} cases`;
-
-    // ================= PAGINATION =================
-
-    document.getElementById("pageNumber").textContent =
-        `${currentPage} / ${totalPages}`;
-
-    prevPage.disabled =
-        currentPage === 1;
-
-    nextPage.disabled =
-        currentPage >= totalPages;
-
+    setText("resultCount",list.length?"Showing "+(start+1)+"-"+Math.min(start+pageSize,list.length)+" of "+list.length+" cases":"Showing 0 of 0 cases");
+    setText("pageNumber",currentPage+" / "+totalPages);
+    $("prevPage").disabled=currentPage===1;
+    $("nextPage").disabled=currentPage>=totalPages;
     window.lucide?.createIcons();
 }
-
-// ================= DETAIL GRID =================
-
-function renderDetailGrid(containerId, details) {
-
-    const container =
-        document.getElementById(containerId);
-
-    container.replaceChildren();
-
-    details.forEach(([label, value]) => {
-
-        const item =
-            document.createElement("div");
-
-        item.className =
-            "cm-detail-item";
-
-        const labelElement =
-            document.createElement("span");
-
-        labelElement.textContent =
-            label;
-
-        const valueElement =
-            document.createElement("strong");
-
-        valueElement.textContent =
-            value ?? "Unavailable";
-
-        item.append(
-            labelElement,
-            valueElement
-        );
-
-        container.append(item);
-    });
+function renderDetailGrid(containerId, details){
+    const container=$(containerId);container.replaceChildren();
+    for(const [label,value] of details){
+        const item=document.createElement("div");item.className="cm-detail-item";
+        const title=document.createElement("span");title.textContent=label;
+        const data=document.createElement("strong");data.textContent=value==null||value===""?UNKNOWN:String(value);
+        item.append(title,data);container.append(item);
+    }
 }
-
-// ================= REVIEW PROGRESS =================
-
-// This is an illustrative progress summary.
-// It is not a real Camunda event history.
-
-function getReviewSteps(status) {
-
-    const steps = [
-
-        {
-            name: "Case Created",
-            state: "complete",
-            description: "Case record created"
-        },
-        {
-            name: "Maker Preparation",
-            state: "waiting",
-            description: "Waiting for preparation"
-        },
-        {
-            name: "Checker Review",
-            state: "waiting",
-            description: "Waiting for submission"
-        },
-        {
-            name: "Reviewed Complete",
-            state: "waiting",
-            description: "Review not completed"
-        }
+function renderReviewProgress(d){
+    const container=$("reviewProgress");container.replaceChildren();
+    // Only actual recorded timestamps; not a Camunda trail or invented stages.
+    const events=[
+        ["Case Created",d.createdAt],
+        ["Submitted for Review",d.submittedAt],
+        ["Review Recorded",d.reviewedAt]
     ];
-
-    switch (status) {
-
-        case "Draft":
-
-            steps[1].state = "current";
-
-            steps[1].description =
-                "Draft preparation";
-
-            break;
-
-        case "In Progress":
-
-            steps[1].state = "current";
-
-            steps[1].description =
-                "Maker is preparing the case";
-
-            break;
-
-        case "Pending Review":
-
-            steps[1].state = "complete";
-
-            steps[1].description =
-                "Submitted for review";
-
-            steps[2].state = "current";
-
-            steps[2].description =
-                "Waiting for Checker";
-
-            break;
-
-        case "In Review":
-
-            steps[1].state = "complete";
-
-            steps[1].description =
-                "Submitted for review";
-
-            steps[2].state = "current";
-
-            steps[2].description =
-                "Checker review in progress";
-
-            break;
-
-        case "Changes Requested":
-
-            steps[1].state = "current";
-
-            steps[1].description =
-                "Maker correction required";
-
-            steps[2].state = "returned";
-
-            steps[2].description =
-                "Checker requested changes";
-
-            break;
-
-        case "Reviewed Complete":
-
-            steps[1].state = "complete";
-
-            steps[1].description =
-                "Maker preparation completed";
-
-            steps[2].state = "complete";
-
-            steps[2].description =
-                "Checker review completed";
-
-            steps[3].state = "complete";
-
-            steps[3].description =
-                "Analysis review completed";
-
-            break;
+    for(const [name,time] of events){
+        const present=Boolean(time&&!Number.isNaN(Date.parse(time)));
+        const row=document.createElement("div");row.className="cm-review-step";
+        const iconBox=document.createElement("div");iconBox.className="cm-step-icon cm-step-"+(present?"complete":"waiting");
+        const icon=document.createElement("i");icon.dataset.lucide=present?"check":"circle";iconBox.append(icon);
+        const info=document.createElement("div");info.className="cm-step-info";
+        const title=document.createElement("strong");title.textContent=name;
+        const desc=document.createElement("span");desc.textContent=present?formatDate(time):"No timestamp available";
+        info.append(title,desc);row.append(iconBox,info);container.append(row);
     }
-
-    return steps;
+    const note=document.createElement("p");note.textContent="Milestones based on recorded dossier timestamps. Full workflow history is not available from this API.";container.append(note);
 }
-
-// ================= RENDER REVIEW PROGRESS =================
-
-function renderReviewProgress(status) {
-
-    const container =
-        document.getElementById("reviewProgress");
-
-    container.replaceChildren();
-
-    const steps =
-        getReviewSteps(status);
-
-    const icons = {
-
-        complete: "check",
-
-        current: "clock",
-
-        waiting: "circle",
-
-        returned: "rotate-ccw"
-    };
-
-    steps.forEach(step => {
-
-        const row =
-            document.createElement("div");
-
-        row.className =
-            "cm-review-step";
-
-        // Step icon
-
-        const iconBox =
-            document.createElement("div");
-
-        iconBox.className =
-            `cm-step-icon cm-step-${step.state}`;
-
-        const icon =
-            document.createElement("i");
-
-        icon.dataset.lucide =
-            icons[step.state];
-
-        iconBox.append(icon);
-
-        // Step information
-
-        const information =
-            document.createElement("div");
-
-        information.className =
-            "cm-step-info";
-
-        const title =
-            document.createElement("strong");
-
-        title.textContent =
-            step.name;
-
-        const description =
-            document.createElement("span");
-
-        description.textContent =
-            step.description;
-
-        information.append(
-            title,
-            description
-        );
-
-        row.append(
-            iconBox,
-            information
-        );
-
-        container.append(row);
-    });
-}
-
-// ================= SHOW CASE DETAILS =================
-
-function showCaseDetails(item) {
-
-    document.getElementById("dialogCaseId").textContent =
-        item.id;
-
-    // Current status
-
-    const statusContainer =
-        document.getElementById("detailStatus");
-
-    statusContainer.replaceChildren(
-
-        document.createTextNode("Current Status:"),
-
-        createStatusBadge(item.status)
-
-    );
-
-    // General Information
-
-    renderDetailGrid(
-
-        "caseInformation",
-
-        [
-            ["Case ID", item.id],
-            ["Customer Name", item.customer],
-            ["Branch", item.branch],
-            ["Loan Product", item.product],
-            ["Requested Amount", formatMoney(item.amount)],
-            ["Requested Tenor", `${item.tenor} months`],
-            ["Version", item.version],
-            ["Created Date", formatDate(item.createdAt)],
-            ["Last Updated", formatDate(item.updatedAt)]
-        ]
-    );
-
-    // Assigned Staff
-
-    renderDetailGrid(
-
-        "assignedStaff",
-
-        [
-            ["Assigned Maker", item.maker || "Unassigned"],
-            ["Assigned Checker", item.checker || "Unassigned"]
-        ]
-    );
-
-    // Review Progress
-
-    renderReviewProgress(item.status);
-
-    // Open dialog
-
-    caseDialog.showModal();
-
+function renderDetails(d){
+    setText("dialogCaseId",caseId(d));
+    $("detailStatus").replaceChildren(document.createTextNode("Current Status: "),createStatusBadge(d));
+    renderDetailGrid("caseInformation",[
+        ["Case ID",caseId(d)],["Customer Name",d.applicantName],["Bank Code",d.bankCode],
+        ["Loan Product",d.loanProduct],["Requested Amount",formatMoney(d.requestedAmount)],
+        ["Requested Tenor",d.requestedTenorMonths==null?UNKNOWN:d.requestedTenorMonths+" months"],
+        ["Version",version(d)],["Created Date",formatDate(d.createdAt)],["Last Updated",formatDate(d.updatedAt)]
+    ]);
+    renderDetailGrid("assignedStaff",[
+        ["Assigned Maker",d.makerId||"Unassigned"],["Assigned Checker",d.checkerId||"Unassigned"]
+    ]);
+    renderReviewProgress(d);
     window.lucide?.createIcons();
 }
-
-// ================= RESET FILTERS =================
-
-function resetFilters() {
-
-    searchInput.value = "";
-
-    statusFilter.value = "All";
-
-    makerFilter.value = "All";
-
-    checkerFilter.value = "All";
-
-    currentPage = 1;
-
-    renderCases();
-}
-
-// ================= EVENTS =================
-
-function bindEvents() {
-
-    // Search
-
-    searchInput.addEventListener(
-
-        "input",
-
-        () => {
-
-            currentPage = 1;
-
-            renderCases();
-        }
-    );
-
-    // Filters
-
-    [
-        statusFilter,
-        makerFilter,
-        checkerFilter
-
-    ].forEach(filter => {
-
-        filter.addEventListener(
-
-            "change",
-
-            () => {
-
-                currentPage = 1;
-
-                renderCases();
-            }
-        );
-    });
-
-    // Reset
-
-    document.getElementById("resetFilter")
-        .addEventListener(
-            "click",
-            resetFilters
-        );
-
-    // Previous page
-
-    prevPage.addEventListener(
-
-        "click",
-
-        () => {
-
-            if (currentPage > 1) {
-
-                currentPage--;
-
-                renderCases();
-            }
-        }
-    );
-
-    // Next page
-
-    nextPage.addEventListener(
-
-        "click",
-
-        () => {
-
-            const totalPages = Math.ceil(
-
-                getFilteredCases().length / pageSize
-
-            );
-
-            if (currentPage < totalPages) {
-
-                currentPage++;
-
-                renderCases();
-            }
-        }
-    );
-
-    // Close details
-
-    document.getElementById("closeDialog")
-        .addEventListener("click", () => {
-
-            caseDialog.close();
-        });
-
-    document.getElementById("doneDialog")
-        .addEventListener("click", () => {
-
-            caseDialog.close();
-        });
-}
-
-// ================= INITIALIZE =================
-
-async function initializePage() {
-
-    // Only Admin can access this page.
-
-    const authorized =
-        await requireRole("admin");
-
-    if (!authorized) {
-
-        return;
+async function showCaseDetails(item){
+    const ticket=++detailRequest;
+    const dialog=$("caseDialog");
+    setText("dialogCaseId",caseId(item));
+    $("detailStatus").textContent="Loading current details...";
+    $("caseInformation").replaceChildren();$("assignedStaff").replaceChildren();$("reviewProgress").replaceChildren();
+    if(!dialog.open)dialog.showModal();
+    try{
+        const d=await apiRequest("/dossiers/"+encodeURIComponent(item.id));
+        if(ticket!==detailRequest||!dialog.open)return;
+        if(!d||d.id!==item.id)throw new Error("Unexpected dossier response");
+        renderDetails(d);
+    }catch(error){
+        if(ticket!==detailRequest||!dialog.open)return;
+        $("detailStatus").textContent="Unable to load details: "+error.message;
     }
-
-    // Show workspace
-
-    document.getElementById("caseWorkspace").hidden =
-        false;
-
-    // Render data
-
-    renderStatistics();
-
-    renderFilterOptions();
-
-    renderCases();
-
-    // Bind events
-
-    bindEvents();
-
-    window.lucide?.createIcons();
-
-    // Load logged-in Admin
-
-    await loadCurrentUser();
-
-    console.log(
-        "Admin Case Monitoring loaded successfully (Demo mode)"
-    );
 }
-
-document.addEventListener(
-
-    "DOMContentLoaded",
-
-    initializePage
-
-);
+function resetFilters(){
+    $("searchInput").value="";
+    for(const id of ["statusFilter","makerFilter","checkerFilter"])$(id).value="All";
+    currentPage=1;renderCases();
+}
+function controls(disabled){
+    for(const id of ["searchInput","statusFilter","makerFilter","checkerFilter","resetFilter"])$(id).disabled=disabled;
+    if(refreshButton)refreshButton.disabled=loading;
+}
+async function loadCases(){
+    if(loading)return;
+    loading=true;loaded=false;cases=[];currentPage=1;controls(true);
+    renderStatistics();emptyRow("Loading cases...");setText("resultCount","Loading cases...");setText("pageNumber",UNKNOWN);
+    $("prevPage").disabled=true;$("nextPage").disabled=true;
+    try{
+        const data=await apiRequest("/dossiers");
+        if(!Array.isArray(data)||data.some(d=>!d||typeof d.id!=="string"||!d.id))throw new Error("Unexpected dossier list response");
+        cases=data;loaded=true;renderFilterOptions();renderStatistics();renderCases();
+    }catch(error){
+        console.error("Cannot load case list:",error);
+        emptyRow("Unable to load cases: "+error.message);
+        setText("resultCount","Case data unavailable. Use Refresh to retry.");
+    }finally{loading=false;controls(!loaded);}
+}
+async function loadCurrentUser(){
+    try{
+        const user=await apiRequest("/auth/me");
+        setText("adminName",user?.employeeId||"Admin");
+    }catch(error){console.warn("Cannot load Admin profile",error);}
+}
+function bind(){
+    $("searchInput").addEventListener("input",()=>{currentPage=1;renderCases();});
+    for(const id of ["statusFilter","makerFilter","checkerFilter"])$(id).addEventListener("change",()=>{currentPage=1;renderCases();});
+    $("resetFilter").addEventListener("click",resetFilters);
+    $("prevPage").addEventListener("click",()=>{if(currentPage>1)currentPage--;renderCases();});
+    $("nextPage").addEventListener("click",()=>{if(currentPage<Math.ceil(getFilteredCases().length/pageSize))currentPage++;renderCases();});
+    for(const id of ["closeDialog","doneDialog"])$(id).addEventListener("click",()=>$("caseDialog").close());
+    $("caseDialog").addEventListener("close",()=>{detailRequest++;});
+    refreshButton=$("refreshBtn")||$("refreshButton")||$("refreshCases");
+    if(!refreshButton){
+        refreshButton=document.createElement("button");refreshButton.id="refreshCases";refreshButton.type="button";refreshButton.className="cm-view-btn";
+        refreshButton.textContent="Refresh";$("resetFilter").after(refreshButton);
+    }
+    refreshButton.addEventListener("click",loadCases);
+    $("resultCount").setAttribute("aria-live","polite");
+    // Replace legacy demo label without changing the existing layout or CSS.
+    for(const el of $("caseWorkspace").querySelectorAll("span,p,small")){
+        if(!el.children.length&&/^(demo data|demo mode|sample data)$/i.test(el.textContent.trim()))el.textContent="Backend data";
+    }
+}
+async function initializePage(){
+    try{
+        if(!await requireRole("admin"))return;
+    }catch(error){console.error("Cannot verify admin session",error);return;}
+    $("caseWorkspace").hidden=false;
+    bind();
+    await Promise.all([loadCurrentUser(),loadCases()]);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initializePage,{once:true});
+else initializePage();

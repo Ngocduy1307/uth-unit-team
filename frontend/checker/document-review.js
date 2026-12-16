@@ -1,3 +1,19 @@
+import { getCurrentUser } from "../services/checker-api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+
+let currentCheckerEmployeeId = null;
+
+async function loadCheckerProfile() {
+    try {
+        const user = await getCurrentUser();
+        currentCheckerEmployeeId = user?.employeeId || null;
+        document.getElementById("checkerName").textContent =
+            currentCheckerEmployeeId || user?.fullName || "Checker";
+    } catch (error) {
+        console.error("Cannot load checker profile:", error);
+    }
+}
+
 
 // ================= DEMO CASES =================
 
@@ -857,6 +873,11 @@ function selectDocument(documentId) {
 
 function saveDocumentReview() {
 
+    if (!currentCheckerEmployeeId) {
+        showMessage("Unable to identify the current checker. Please sign in again.", "error");
+        return;
+    }
+
     if (isReadOnly()) {
         return;
     }
@@ -932,7 +953,7 @@ function saveDocumentReview() {
         version: currentCase.version,
         decision,
         notes,
-        reviewed_by: "Checker01",
+        reviewed_by: currentCheckerEmployeeId,
         reviewed_at: new Date().toISOString()
     };
 
@@ -1060,7 +1081,10 @@ function confirmDocumentReview() {
 
 // ================= INITIALIZATION =================
 
-function initializePage() {
+async function initializePage() {
+
+    if (!(await requireRole("checker"))) return;
+    await loadCheckerProfile();
 
     if (!currentCase) {
 

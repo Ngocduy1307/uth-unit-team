@@ -17,7 +17,7 @@ body {
 main {
     flex: 1;
     min-width: 0;
-    background: #e8edff url("../assets/finance-background.webp")
+    background: #e8edff url("../assets/app-background.webp")
         center / cover no-repeat;
 }
 

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,10 +9,11 @@
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
     <link rel="stylesheet" href="./dashboard.css">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./admin-sidebar.js?v=20261214c" defer></script>
-    <script type="module" src="./dashboard.js?v=20261214c"></script>
+    <script type="module" src="./dashboard.js?v=20261216-api"></script>
 </head>
 
 <body>
@@ -61,18 +61,20 @@
                 <section class="admin-welcome">
 
                     <div>
-                        <h2>Welcome back, Admin</h2>
+                        <h2>Welcome back, <span id="welcomeName">Admin</span></h2>
 
                         <p>
                             Monitor and manage system operations.
                         </p>
                     </div>
 
-                    <span class="admin-demo-label">
-                        Demo data
-                    </span>
+                    <button id="refreshDashboard" class="admin-view-link" type="button" disabled>
+                        <i data-lucide="refresh-cw"></i> Refresh
+                    </button>
 
                 </section>
+
+                <p id="dashboardMessage" role="status" aria-live="polite" class="admin-demo-label">Loading dashboard...</p>
 
                 <!-- STATISTICS -->
                 <section class="admin-statistics">
@@ -83,8 +85,9 @@
                             <i data-lucide="users"></i>
                         </div>
 
-                        <strong id="totalUsers">--</strong>
+                        <strong id="totalUsers">—</strong>
                         <span>Total Users</span>
+                        <small>API unavailable</small>
 
                     </article>
 
@@ -94,7 +97,7 @@
                             <i data-lucide="files"></i>
                         </div>
 
-                        <strong id="totalCases">--</strong>
+                        <strong id="totalCases">—</strong>
                         <span>Total Cases</span>
 
                     </article>
@@ -105,8 +108,9 @@
                             <i data-lucide="workflow"></i>
                         </div>
 
-                        <strong id="activeWorkflows">--</strong>
+                        <strong id="activeWorkflows">—</strong>
                         <span>Active Workflows</span>
+                        <small>API unavailable</small>
 
                     </article>
 
@@ -116,8 +120,9 @@
                             <i data-lucide="circle-alert"></i>
                         </div>
 
-                        <strong id="workflowIncidents">--</strong>
+                        <strong id="workflowIncidents">—</strong>
                         <span>Workflow Incidents</span>
+                        <small>API unavailable</small>
 
                     </article>
 
@@ -141,7 +146,7 @@
 
                                 <div class="donut-center">
 
-                                    <strong id="chartTotal">--</strong>
+                                    <strong id="chartTotal">—</strong>
 
                                     <span>Total Cases</span>
 
@@ -151,6 +156,7 @@
 
                             <div class="case-legend"
                                  id="caseLegend">
+                                <p>Loading cases...</p>
                             </div>
 
                         </div>
@@ -170,6 +176,7 @@
 
                         <div class="user-distribution"
                              id="userDistribution">
+                            <p>Staff directory API not available yet.</p>
                         </div>
 
                     </article>
@@ -181,7 +188,7 @@
 
                     <div class="admin-panel-header">
 
-                        <h3>Recent Activities</h3>
+                        <h3>Recent Case Activities</h3>
 
                         <a href="./reports-audit.html"
                            class="admin-view-link">
@@ -206,11 +213,13 @@
                             </thead>
 
                             <tbody id="activityTableBody">
+                                <tr><td colspan="5">Loading...</td></tr>
                             </tbody>
 
                         </table>
 
                     </div>
+                    <p>Shows the latest submission and review timestamps recorded on dossiers. Full audit events require a separate API.</p>
 
                 </section>
 
@@ -235,10 +244,10 @@
 
                             <div>
                                 <strong>Backend API</strong>
-                                <span>Spring Boot</span>
+                                <span>Dossier endpoint</span>
                             </div>
 
-                            <span class="health-status">
+                            <span id="backendHealth" class="health-status">
                                 Not checked
                             </span>
 

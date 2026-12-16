@@ -299,8 +299,8 @@ async function loadCurrentUser() {
 
         setText(
             "checkerName",
-            user?.fullName ||
             user?.employeeId ||
+            user?.fullName ||
             "Checker"
         );
 

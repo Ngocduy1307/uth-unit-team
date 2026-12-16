@@ -8,11 +8,12 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./case-details.css">
+    <link rel="stylesheet" href="./case-details.css?v=20261216-api">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js" defer></script>
-    <script src="./case-details.js" defer></script>
+    <script type="module" src="./case-details.js?v=20261216-api"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
 
 <body>
@@ -28,11 +29,6 @@
 
                 <div class="header-actions">
 
-                    <button class="notification" type="button"
-                            aria-label="Notifications">
-                        <i data-lucide="bell"></i>
-                    </button>
-
                     <div class="user-profile">
 
                         <div class="avatar">
@@ -40,11 +36,11 @@
                         </div>
 
                         <div class="user-info">
-                            <strong>Checker01</strong>
+                            <strong id="checkerName">Checker</strong>
                             <span>Checker</span>
                         </div>
 
-                        <i data-lucide="chevron-down"></i>
+
                     </div>
                 </div>
             </header>
@@ -52,23 +48,17 @@
             <div class="details-content">
 
                 <!-- NO CASE SELECTED -->
-                <section id="emptyState" class="empty-panel" hidden>
+                <section class="detail-panel case-selector">
+                    <div><label for="caseSelect">Select case</label><select id="caseSelect" disabled><option value="">Select a case</option></select></div>
+                    <button class="secondary-btn" id="refreshBtn" type="button" disabled><i data-lucide="refresh-cw"></i> Refresh</button>
+                </section>
+                <section id="emptyState" class="page-message" role="status" aria-live="polite">
 
-                    <i data-lucide="folder-search"></i>
-
-                    <h2>No Case Selected</h2>
-
-                    <p id="emptyMessage">
-                        Please select a case from the Review Queue.
-                    </p>
-
-                    <a href="./customer-cases.html" class="primary-btn">
-                        Go to Review Queue
-                    </a>
-
+                    <i data-lucide="info"></i>
+                    <p id="emptyMessage">Loading cases...</p>
                 </section>
 
-                <div id="caseContent" hidden>
+                <div id="caseContent">
 
                     <!-- CASE HEADER -->
                     <section class="case-banner">
@@ -80,8 +70,8 @@
                             </div>
 
                             <div>
-                                <h2 id="caseId">--</h2>
-                                <p id="caseCustomer">--</p>
+                                <h2 id="caseId">—</h2>
+                                <p id="caseCustomer">—</p>
                             </div>
 
                         </div>
@@ -89,12 +79,12 @@
                         <div class="case-badges">
 
                             <span class="frozen-badge">
-                                <i data-lucide="lock-keyhole"></i>
-                                <span id="caseVersion">--</span>
+                                <i data-lucide="layers"></i>
+                                <span id="caseVersion">—</span>
                             </span>
 
                             <span id="caseStatus" class="status-badge">
-                                --
+                                —
                             </span>
 
                         </div>
@@ -107,16 +97,14 @@
                         <i data-lucide="shield-check"></i>
 
                         <div>
-                            <strong>Frozen Case Version</strong>
+                            <strong>Read-only Case Information</strong>
 
                             <p>
-                                This case is read-only.
-                                Review the submitted information without
-                                modifying the original data.
+                                Review the case information returned by the backend. Changes are not available on this page.
                             </p>
                         </div>
 
-                        <span class="demo-label">Demo data</span>
+                        
 
                     </div>
 
@@ -135,22 +123,22 @@
 
                                 <div class="info-item">
                                     <span>Customer Name</span>
-                                    <strong id="customerName">--</strong>
+                                    <strong id="customerName">—</strong>
                                 </div>
 
                                 <div class="info-item">
                                     <span>Customer ID</span>
-                                    <strong id="customerId">--</strong>
+                                    <strong id="customerId">—</strong>
                                 </div>
 
                                 <div class="info-item">
-                                    <span>Employment Status</span>
-                                    <strong id="employment">--</strong>
+                                    <span>Application ID</span>
+                                    <strong id="applicationId">—</strong>
                                 </div>
 
                                 <div class="info-item">
-                                    <span>Income Type</span>
-                                    <strong id="incomeType">--</strong>
+                                    <span>Bank Code</span>
+                                    <strong id="bankCode">—</strong>
                                 </div>
 
                             </div>
@@ -169,22 +157,22 @@
 
                                 <div class="info-item">
                                     <span>Proposed Loan Amount</span>
-                                    <strong id="loanAmount">--</strong>
+                                    <strong id="loanAmount">—</strong>
                                 </div>
 
                                 <div class="info-item">
                                     <span>Loan Term</span>
-                                    <strong id="loanTerm">--</strong>
+                                    <strong id="loanTerm">—</strong>
                                 </div>
 
                                 <div class="info-item">
-                                    <span>Loan Purpose</span>
-                                    <strong id="loanPurpose">--</strong>
+                                    <span>Loan Product</span>
+                                    <strong id="loanProduct">—</strong>
                                 </div>
 
                                 <div class="info-item">
-                                    <span>Currency</span>
-                                    <strong>VND</strong>
+                                    <span>Declared Monthly Income</span>
+                                    <strong id="declaredIncome">—</strong>
                                 </div>
 
                             </div>
@@ -204,23 +192,23 @@
                         <div class="submission-grid">
 
                             <div class="info-item">
-                                <span>Submitted by</span>
-                                <strong id="submittedBy">--</strong>
+                                <span>Maker</span>
+                                <strong id="submittedBy">—</strong>
                             </div>
 
                             <div class="info-item">
                                 <span>Submitted Date</span>
-                                <strong id="submittedDate">--</strong>
+                                <strong id="submittedDate">—</strong>
                             </div>
 
                             <div class="info-item">
-                                <span>Current Checker</span>
-                                <strong>Checker01</strong>
+                                <span>Assigned Checker</span>
+                                <strong id="assignedChecker">—</strong>
                             </div>
 
                             <div class="info-item">
                                 <span>Case Version</span>
-                                <strong id="submissionVersion">--</strong>
+                                <strong id="submissionVersion">—</strong>
                             </div>
 
                         </div>
@@ -239,25 +227,26 @@
 
                             <div class="evidence-card">
                                 <span>Total Documents</span>
-                                <strong id="totalDocuments">--</strong>
+                                <strong id="totalDocuments">—</strong>
                             </div>
 
                             <div class="evidence-card accepted">
                                 <span>Accepted</span>
-                                <strong id="acceptedDocuments">--</strong>
+                                <strong id="acceptedDocuments">—</strong>
                             </div>
 
                             <div class="evidence-card pending">
-                                <span>Received</span>
-                                <strong id="pendingDocuments">--</strong>
+                                <span>Pending Review</span>
+                                <strong id="pendingDocuments">—</strong>
                             </div>
 
                             <div class="evidence-card flagged">
-                                <span>Quarantined</span>
-                                <strong id="flaggedDocuments">--</strong>
+                                <span>Flagged</span>
+                                <strong id="flaggedDocuments">—</strong>
                             </div>
 
                         </div>
+                        <p id="documentMessage" class="detail-note">Select a case to load documents.</p>
 
                     </section>
 
@@ -271,12 +260,12 @@
 
                         <div class="review-steps">
 
-                            <div class="review-step completed">
+                            <div id="detailsStep" class="review-step">
                                 <div class="step-icon">
                                     <i data-lucide="check"></i>
                                 </div>
                                 <strong>Case Details</strong>
-                                <span>Opened</span>
+                                <span id="detailsStepStatus">Not selected</span>
                             </div>
 
                             <div class="review-step">
@@ -318,10 +307,10 @@
 
                         </a>
 
-                        <a id="startReview" class="primary-btn">
+                        <a id="startReview" class="primary-btn" aria-disabled="true" tabindex="-1">
 
                             <span id="reviewButtonLabel">
-                                Start Review
+                                Document Review
                             </span>
 
                             <i data-lucide="arrow-right"></i>
