@@ -44,6 +44,30 @@ window.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("approveDossierBtn")?.addEventListener("click", handleApprove);
     document.getElementById("rejectDossierBtn")?.addEventListener("click", handleReject);
 
+    const menuItems = Array.from(document.querySelectorAll(".sidebar-menu .menu-item"));
+    for (const item of menuItems) {
+        item.addEventListener("click", () => {
+            menuItems.forEach(m => m.classList.remove("active"));
+            item.classList.add("active");
+            const label = item.textContent.trim();
+            if (label === "Customer Cases" || label === "Report & Audit") {
+                showAllStatuses = true;
+                const toggleBtn = document.getElementById("toggleFilterBtn");
+                if (toggleBtn) toggleBtn.textContent = "Pending Only";
+                renderQueue();
+            } else if (label === "Review & Approval" || label === "Dashboard") {
+                showAllStatuses = false;
+                const toggleBtn = document.getElementById("toggleFilterBtn");
+                if (toggleBtn) toggleBtn.textContent = "View All";
+                renderQueue();
+            }
+            const target = label === "Report & Audit"
+                ? document.querySelector(".overview-panel")
+                : document.querySelector(".review-panel");
+            target?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
+
     await loadDossiers();
 });
 

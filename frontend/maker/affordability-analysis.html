@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Affordability Analysis | FinSight AI</title>
+        <link rel="stylesheet" href="./maker-sidebar.css?v=20261216">
+        <link rel="stylesheet" href="./income-analysis.css?v=20261216">
+        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+        <script defer src="./maker-sidebar.js?v=20261216"></script>
+        <script type="module" src="./affordability-analysis.js?v=20261216"></script>
+    </head>
+    <body>
+        <aside id="maker-sidebar" class="sidebar"></aside>
+        <main>
+            <header class="topbar">
+                <h1>Affordability Analysis</h1>
+                <div class="topbar-right">
+                    <a class="btn-submit-approval" id="goReviewSubmitLink" href="./review-submit.html">Review &amp; Submit →</a>
+                    <div class="upload-account">
+                        <i data-lucide="bell" aria-hidden="true"></i>
+                        <span class="upload-account-avatar" aria-hidden="true">
+                            <i data-lucide="user-round"></i>
+                        </span>
+                        <div>
+                            <strong>MAK001</strong>
+                            <small>Maker</small>
+                        </div>
+                        <i data-lucide="chevron-down" aria-hidden="true"></i>
+                    </div>
+                </div>
+            </header>
+            <div class="content">
+                <section class="panel case-picker">
+                    <label for="dossierSelect">Hồ sơ (Dossier)</label>
+                    <select id="dossierSelect"></select>
+                    <button class="btn-secondary" type="button" id="refreshBtn">Làm mới</button>
+                </section>
+                <div id="affStatusMsg" class="norm-status" role="status"></div>
+                <div class="metrics">
+                    <section class="metric blue">
+                        <i data-lucide="wallet"></i>
+                        <div>
+                            <strong>Eligible Income (I)</strong>
+                            <b id="affIncome">0đ</b>
+                            <small id="affMonths">0/6 months verified</small>
+                        </div>
+                    </section>
+                    <section class="metric purple">
+                        <i data-lucide="calculator"></i>
+                        <div>
+                            <strong>Estimated Residual (R)</strong>
+                            <b id="affResidual">0đ</b>
+                            <small id="affDti">DTI: -</small>
+                        </div>
+                    </section>
+                </div>
+                <section class="panel">
+                    <h2><i data-lucide="scale"></i> Chi tiết khả năng trả nợ</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Chỉ tiêu</th>
+                                    <th>Giá trị (VND / %)</th>
+                                    <th>Ghi chú</th>
+                                </tr>
+                            </thead>
+                            <tbody id="affBreakdownRows">
+                                <tr><td colspan="3">Đang tải dữ liệu...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </body>
+</html>

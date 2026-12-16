@@ -146,4 +146,8 @@ export function fetchIncomeReconciliation(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income-sources/reconciliation`);
 }
 
+export function fetchDossierDocuments(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/documents`);
+}
+
 

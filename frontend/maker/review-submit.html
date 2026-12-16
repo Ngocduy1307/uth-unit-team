@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Review &amp; Submit | FinSight AI</title>
+        <link rel="stylesheet" href="./maker-sidebar.css?v=20261216">
+        <link rel="stylesheet" href="./income-analysis.css?v=20261216">
+        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+        <script defer src="./maker-sidebar.js?v=20261216"></script>
+        <script type="module" src="./review-submit.js?v=20261216"></script>
+    </head>
+    <body>
+        <aside id="maker-sidebar" class="sidebar"></aside>
+        <main>
+            <header class="topbar">
+                <h1>Review &amp; Submit</h1>
+                <div class="topbar-right">
+                    <span id="dossierStatusBadge" class="badge dossier-status-badge" hidden>DRAFT</span>
+                    <button class="btn-submit-approval" type="button" id="submitForApprovalBtn" disabled>Gửi duyệt (Submit for Review)</button>
+                    <div class="upload-account">
+                        <i data-lucide="bell" aria-hidden="true"></i>
+                        <span class="upload-account-avatar" aria-hidden="true">
+                            <i data-lucide="user-round"></i>
+                        </span>
+                        <div>
+                            <strong>MAK001</strong>
+                            <small>Maker</small>
+                        </div>
+                        <i data-lucide="chevron-down" aria-hidden="true"></i>
+                    </div>
+                </div>
+            </header>
+            <div class="content">
+                <section class="panel case-picker">
+                    <label for="dossierSelect">Hồ sơ (Dossier)</label>
+                    <select id="dossierSelect"></select>
+                    <button class="btn-secondary" type="button" id="refreshDossiersBtn">Làm mới</button>
+                    <span id="checkerFeedbackMsg" class="checker-feedback" hidden></span>
+                </section>
+                <div id="submitStatusMsg" class="norm-status" role="status"></div>
+                <div class="metrics">
+                    <section class="metric blue">
+                        <i data-lucide="wallet"></i>
+                        <div>
+                            <strong>Eligible Monthly Income</strong>
+                            <b id="eligibleIncome">0đ</b>
+                            <small id="dmnGateText">Chưa có dữ liệu</small>
+                        </div>
+                    </section>
+                    <section class="metric purple">
+                        <i data-lucide="calendar"></i>
+                        <div>
+                            <strong>Months Verified &amp; Loan Request</strong>
+                            <b id="verifiedMonths">0/6</b>
+                            <small id="loanSummary">-</small>
+                        </div>
+                    </section>
+                </div>
+                <section class="panel">
+                    <div class="section-head">
+                        <h2><i data-lucide="layers"></i> Tổng hợp nguồn thu nhập (KAN-239)</h2>
+                        <a class="text-button" id="editIncomeLink" href="./income-analysis.html">Chỉnh sửa tại Income Analysis →</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nguồn thu</th>
+                                    <th>Thu nhập / tháng</th>
+                                    <th>Chứng từ</th>
+                                    <th>Trạng thái</th>
+                                    <th>Ghi chú</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reviewSourcesRows">
+                                <tr><td colspan="5">Đang tải dữ liệu...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="panel">
+                    <h2><i data-lucide="file-spreadsheet"></i> Đối chiếu Payroll &amp; Bank Credits (KAN-240)</h2>
+                    <div id="reconciliationSummary" class="norm-summary" hidden></div>
+                    <div class="reconciliation-grid">
+                        <div class="reconciliation-card">
+                            <h3>Payroll (Bảng lương)</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Kỳ lương</th>
+                                            <th>Đơn vị</th>
+                                            <th>Thực nhận (VND)</th>
+                                            <th>Nguồn</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="payrollRows">
+                                        <tr><td colspan="4">Chưa có dữ liệu Payroll.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="reconciliation-card">
+                            <h3>Bank Credits (Báo có Sao kê)</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ngày</th>
+                                            <th>Số tiền (VND)</th>
+                                            <th>Phân loại</th>
+                                            <th>Nội dung</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bankCreditsRows">
+                                        <tr><td colspan="4">Chưa có giao dịch Bank Credits.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel">
+                    <div class="section-head">
+                        <h2><i data-lucide="paperclip"></i> Tài liệu đính kèm hồ sơ</h2>
+                        <a class="text-button" href="./document-upload.html">Quản lý tài liệu tại Document Upload →</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Loại tài liệu</th>
+                                    <th>Tên file</th>
+                                    <th>Dung lượng</th>
+                                    <th>Người tải lên</th>
+                                    <th>Thời gian</th>
+                                </tr>
+                            </thead>
+                            <tbody id="documentsRows">
+                                <tr><td colspan="5">Chưa có tài liệu đính kèm.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+        <dialog id="submitConfirmDialog">
+            <h2>Xác nhận gửi duyệt hồ sơ</h2>
+            <p id="submitConfirmMessage">Sau khi gửi duyệt sang Checker, hồ sơ sẽ bị khóa chỉnh sửa cho đến khi Checker phản hồi.</p>
+            <div id="submitConfirmError" class="norm-status error"></div>
+            <div class="actions">
+                <button type="button" id="cancelSubmitConfirmBtn">Hủy</button>
+                <button class="btn-submit-approval" type="button" id="confirmSubmitBtn">Xác nhận gửi duyệt</button>
+            </div>
+        </dialog>
+    </body>
+</html>
