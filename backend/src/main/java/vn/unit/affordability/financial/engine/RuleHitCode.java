@@ -1,0 +1,12 @@
+package vn.unit.affordability.financial.engine;
+
+public enum RuleHitCode {
+    BELOW_RESIDUAL_BUFFER,
+    EXCEEDS_MAX_DTI,
+    UNDEFINED_RATIO_NON_POSITIVE_INCOME,
+    MISSING_MATERIAL_INPUT,
+    INVALID_INPUT_VALUE,
+    OUT_OF_SCOPE_TERM,
+    OUT_OF_SCOPE_CURRENCY,
+    INVALID_POLICY_CONFIG
+}
