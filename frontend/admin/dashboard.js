@@ -126,12 +126,60 @@ function resetCases(message) {
     $("caseLegend").textContent=message;
     emptyActivity(message);
 }
+// Health endpoints are independent of the dossier list.
+async function loadSystemHealth() {
+    const camundaItem = [...document.querySelectorAll(".system-health-item")]
+        .find(item => item.querySelector("strong")?.textContent.trim() === "Workflow Engine");
+
+    const camunda = $("camundaHealth") || camundaItem?.querySelector(".health-status");
+
+    function update(element, text, detail = "") {
+        if (!element) return;
+        element.textContent = text;
+        element.title = detail;
+    }
+
+    update($("backendHealth"), "Checking...");
+    update(camunda, "Checking...");
+
+    const [backend, workflow] = await Promise.allSettled([
+        apiRequest("/health"),
+        apiRequest("/health/camunda")
+    ]);
+
+    if (backend.status === "fulfilled") {
+        const state = String(backend.value?.status || "").toUpperCase();
+        update($("backendHealth"), state === "UP" ? "UP" : state === "DOWN" ? "DOWN" : "Unknown");
+    } else {
+        console.error("Backend health request:", backend.reason);
+        update($("backendHealth"), "Unavailable");
+    }
+
+    if (workflow.status === "fulfilled") {
+        const data = workflow.value;
+        const state = data?.connected === true && data?.status === "UP"
+            ? "UP" : data?.connected === false && data?.status === "DOWN"
+                ? "DOWN" : "Unknown";
+        update(camunda, state, data?.connected === true
+            ? [
+                data.gatewayVersion != null ? "Gateway: " + data.gatewayVersion : "",
+                data.clusterSize != null ? "Cluster size: " + data.clusterSize : "",
+                data.partitions != null ? "Partitions: " + data.partitions : "",
+                data.replicationFactor != null ? "Replication: " + data.replicationFactor : ""
+            ].filter(Boolean).join(" | ")
+            : "Camunda connection status reported by backend.");
+    } else {
+        console.error("Camunda health request:", workflow.reason);
+        update(camunda, "Unavailable");
+    }
+}
+
 async function loadDashboard() {
     if (loading) return;
     loading = true;
     $("refreshDashboard").disabled = true;
     setMessage("Loading dashboard...");
-    setText("backendHealth","Checking...");
+    const healthPromise = loadSystemHealth();
     resetCases("Loading...");
     try {
         const cases = await apiRequest("/dossiers");
@@ -141,14 +189,13 @@ async function loadDashboard() {
         if (valid.length !== cases.length) throw new Error("Invalid entries in dossier response");
         renderCaseOverview(valid);
         renderRecentActivities(valid);
-        setText("backendHealth","Reachable");
         setMessage("Loaded "+valid.length+" cases from backend. Staff and workflow statistics unavailable.");
     } catch (error) {
         console.error("Cannot load dashboard:",error);
         resetCases("Case data unavailable.");
-        setText("backendHealth","Request failed");
         setMessage("Unable to load case data: "+error.message);
     } finally {
+        await healthPromise;
         loading = false;
         $("refreshDashboard").disabled = false;
         window.lucide?.createIcons();
