@@ -331,7 +331,7 @@ function renderMonthlyState(hasSnapshot) {
     setText(
         "monthlyMessage",
         hasSnapshot
-            ? "Monthly breakdown is not provided by the current API."
+            ? "Monthly residual, DTI and repayment schedule are not provided by the current API."
             : "No monthly analysis available."
     );
 
@@ -371,7 +371,15 @@ function renderPolicy(snapshot) {
 
     const notes = [
         snapshot.policyNotes,
-        "Backend assessment only. Not a credit approval."
+        "Backend assessment only. Not a credit approval.",
+        "Declared living expenses: " + money(snapshot.declaredLivingExpenses) + ".",
+        "Living expense floor: " + money(snapshot.floorLivingExpenses) + ".",
+        "Proposed loan amount: " + money(snapshot.proposedLoanAmount) + ".",
+        "Proposed loan tenor: " + (
+            snapshot.proposedLoanTenorMonths == null
+                ? "Unavailable"
+                : snapshot.proposedLoanTenorMonths + " months"
+        ) + "."
     ].filter(Boolean);
 
     const income = number(snapshot.eligibleNetIncome);
@@ -429,7 +437,7 @@ async function loadAnalysis(id) {
         showMessage(
             cases.length
                 ? "Select a case to view affordability results."
-                : "No cases available."
+                : "No submitted cases available."
         );
 
         return;
@@ -452,7 +460,7 @@ async function loadAnalysis(id) {
         }
 
         const validSnapshots = snapshots.filter(
-            item => item.dossierId === id
+            item => item?.dossierId === id && number(item.snapshotVersion) !== null
         );
 
         if (!validSnapshots.length) {
@@ -468,7 +476,8 @@ async function loadAnalysis(id) {
         renderSnapshot(latest);
 
         showMessage(
-            "Latest stored assessment loaded. Read-only Checker view."
+            "Latest stored assessment loaded. Read-only Checker view. " +
+            "The API does not identify the associated dossier submission version."
         );
 
     } catch (error) {
@@ -504,7 +513,9 @@ async function loadCases() {
 
         const data = await getCases();
 
-        cases = data.filter(item => item?.id);
+        cases = data.filter(
+            item => item?.id && String(item.status || "").toUpperCase() !== "DRAFT"
+        );
 
         renderCaseOptions();
 

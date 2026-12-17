@@ -3,7 +3,8 @@ import {
     apiRequest,
     fetchDossierById,
     fetchIncomeSummary,
-    fetchIncomeReconciliation
+    fetchIncomeReconciliation,
+    fetchObligations
 } from "../services/api.js?v=20261214c";
 
 import {
@@ -244,6 +245,8 @@ function resetWorkspace() {
         "No income sources available."
     );
 
+    renderMonthlyIncome(null);
+
     emptyTable(
         "reconciliationBody",
         4,
@@ -453,9 +456,63 @@ function renderCase(dossier) {
     select.value = dossier.id;
 }
 
+// ================= MONTHLY INCOME LEDGER =================
+
+function renderMonthlyIncome(items) {
+    const tab = el("income");
+    if (!tab) return;
+
+    // Reuse the existing table styling without changing HTML or CSS.
+    if (!el("monthlyIncomeBody")) {
+        const section = document.createElement("section");
+        section.style.marginTop = "24px";
+
+        const title = document.createElement("h3");
+        title.textContent = "Monthly Income Ledger";
+
+        const reference = el("incomeBody")?.closest("table");
+        const wrapper = document.createElement("div");
+        if (reference?.parentElement && reference.parentElement !== tab) {
+            wrapper.className = reference.parentElement.className;
+        }
+        wrapper.style.overflowX = "auto";
+
+        const table = document.createElement("table");
+        table.className = reference?.className || "";
+        table.style.width = "100%";
+
+        const header = table.createTHead().insertRow();
+        for (const name of ["Month", "Eligible Income (VND)", "Total Credits (VND)"]) {
+            const th = document.createElement("th");
+            th.scope = "col";
+            th.textContent = name;
+            header.append(th);
+        }
+
+        const body = table.createTBody();
+        body.id = "monthlyIncomeBody";
+
+        wrapper.append(table);
+        section.append(title, wrapper);
+        tab.append(section);
+    }
+
+    const sorted = Array.isArray(items)
+        ? [...items].sort((a, b) => String(a?.month || "").localeCompare(String(b?.month || "")))
+        : null;
+
+    renderRows("monthlyIncomeBody", sorted, 3, item => [
+        item.month,
+        currency(item.eligibleAmount),
+        currency(item.totalCreditAmount)
+    ]);
+}
+
 // ================= INCOME =================
 
 function renderIncome(summary) {
+    renderMonthlyIncome(summary?.monthlyBreakdown);
+
     setText(
         "eligibleIncome",
         money(summary?.eligibleMonthlyIncome)
@@ -599,13 +656,15 @@ function renderReconciliation(data) {
 
     } else if (data.matchingReady === true) {
         status.textContent =
-            "Data is ready for matching.";
+            "Data is ready for matching. Individual matching results are not available.";
 
         status.className = "fr-message";
 
     } else {
         status.textContent =
-            "Matching readiness is not confirmed.";
+            data.matchingReady === false
+                ? "Data is not ready for matching."
+                : "Matching readiness is not confirmed.";
 
         status.className = "fr-message warning";
     }
@@ -677,7 +736,7 @@ function renderReconciliation(data) {
     emptyTable(
         "matchingBody",
         3,
-        "Individual matching results are not provided by the current API."
+        "Candidate matches and Matched/Unmatched results are not provided by the current API."
     );
 }
 
@@ -778,9 +837,7 @@ async function loadFinancialData() {
 
             fetchIncomeReconciliation(caseId),
 
-            apiRequest(
-                `/dossiers/${encodeURIComponent(caseId)}/obligations`
-            )
+            fetchObligations(caseId)
         ]);
 
         // Detect changes to the dossier during loading.
