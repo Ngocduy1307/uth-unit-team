@@ -9,6 +9,7 @@ import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.dto.UpdateDossierStatusRequest;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
@@ -112,6 +113,8 @@ public class DossierService {
                 .toList();
     }
 
+    private static final List<String> REVIEW_HISTORY_ACTIONS = List.of("SUBMIT", "REJECT", "APPROVE");
+
     public DossierReviewDetailResponse getReviewDetail(String id) {
         DossierResponse dossier = getDossierById(id);
         IncomeSummaryResponse incomeSummary = incomeAggregationService.getIncomeSummary(id);
@@ -119,7 +122,28 @@ public class DossierService {
                 .dossier(dossier)
                 .incomeSummary(incomeSummary)
                 .transactions(statementService.getTransactionsByDossierId(id))
+                .reviewHistory(findReviewHistory(id))
                 .build();
+    }
+
+    public List<ReviewHistoryItemResponse> getReviewHistory(String id) {
+        if (!dossierRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Dossier not found: " + id);
+        }
+        return findReviewHistory(id);
+    }
+
+    private List<ReviewHistoryItemResponse> findReviewHistory(String dossierId) {
+        return auditLogRepository.findByDossierIdAndActionInOrderByCreatedAtDesc(dossierId, REVIEW_HISTORY_ACTIONS)
+                .stream()
+                .map(log -> ReviewHistoryItemResponse.builder()
+                        .action(log.getAction())
+                        .actorId(log.getActorId())
+                        .actorRole(log.getActorRole())
+                        .note(log.getReason())
+                        .timestamp(log.getCreatedAt())
+                        .build())
+                .toList();
     }
 
     @Transactional

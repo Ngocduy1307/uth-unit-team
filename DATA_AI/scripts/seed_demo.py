@@ -48,6 +48,31 @@ def main():
             role = db.query(models.AccessRole).filter_by(role_code="DATA_AI_STAFF").first()
             if role:
                 db.add(models.StaffUserRole(staff_user_id=STAFF_ID, role_id=role.id))
+        if db.query(models.Transaction).filter_by(case_id=CASE_ID).count() == 0:
+            demo_transactions = [
+                (1, "2026-06-05", Decimal("25000000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 06/2026"),
+                (2, "2026-07-05", Decimal("25000000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 07/2026"),
+                (3, "2026-08-05", Decimal("25500000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 08/2026"),
+                (4, "2026-09-05", Decimal("25500000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 09/2026"),
+                (5, "2026-10-05", Decimal("26000000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 10/2026"),
+                (6, "2026-11-05", Decimal("26000000.00"), "CREDIT", "salary", 0.98, True, "VERIFIED", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 11/2026"),
+                (7, "2026-11-05", Decimal("26000000.00"), "CREDIT", "salary", 0.98, True, "NEEDS_REVIEW", "CTY TNHH ABC CHUYEN KHOAN LUONG THANG 11/2026"),
+                (8, "2026-11-15", Decimal("4500000.00"), "DEBIT", "debt_repayment", 0.95, False, "VERIFIED", "THANH TOAN TRA NO VAY TIEU DUNG FE CREDIT"),
+                (9, "2026-11-20", Decimal("180000000.00"), "CREDIT", "other_income", 0.85, True, "NEEDS_REVIEW", "NHAN CHUYEN KHOAN DOANH THU BAN HANG DOT XUAT"),
+            ]
+            for row_num, tx_date, amount, direction, category, conf, eligible, review_status, desc in demo_transactions:
+                db.add(models.Transaction(
+                    case_id=CASE_ID,
+                    source_row=row_num,
+                    transaction_date=tx_date,
+                    amount_vnd=amount,
+                    direction=direction,
+                    category=category,
+                    classification_confidence=conf,
+                    is_income_eligible=eligible,
+                    review_status=review_status,
+                    description=desc,
+                ))
         db.commit()
         print("Synthetic demo data inserted. No real personal data was used.")
         print(f"Bank ID: {BANK_ID}\nCustomer ID: {CUSTOMER_ID}\nCase ID: {CASE_ID}")

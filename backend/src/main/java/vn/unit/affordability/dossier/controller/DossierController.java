@@ -23,6 +23,7 @@ import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.dto.UpdateDossierStatusRequest;
 import vn.unit.affordability.dossier.service.DossierService;
 import vn.unit.affordability.shared.dto.ApiResponse;
@@ -85,6 +86,13 @@ public class DossierController {
     @Operation(summary = "Xem chi tiết hồ sơ, thu nhập tổng hợp và giao dịch sao kê cho Checker/Maker")
     public ResponseEntity<ApiResponse<DossierReviewDetailResponse>> getReviewDetail(@PathVariable String id) {
         return ResponseEntity.ok(ApiResponse.success(dossierService.getReviewDetail(id)));
+    }
+
+    @GetMapping("/{id}/review-history")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
+    @Operation(summary = "Xem lịch sử gửi duyệt, phê duyệt và từ chối của hồ sơ")
+    public ResponseEntity<ApiResponse<List<ReviewHistoryItemResponse>>> getReviewHistory(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.success(dossierService.getReviewHistory(id)));
     }
 
     @PostMapping("/{id}/submit")

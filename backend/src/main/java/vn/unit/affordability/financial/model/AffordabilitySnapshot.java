@@ -43,6 +43,9 @@ public class AffordabilitySnapshot {
     @Builder.Default
     private Integer snapshotVersion = 1;
 
+    @Column(name = "dossier_version")
+    private Long dossierVersion;
+
     @Column(name = "formula_version", length = 32, nullable = false)
     @Builder.Default
     private String formulaVersion = "V1";

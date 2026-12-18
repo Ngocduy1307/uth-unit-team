@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.BankCreditsResponse;
+import vn.unit.affordability.financial.dto.CandidateMatchingResponse;
 import vn.unit.affordability.financial.dto.CreatePayrollRequest;
 import vn.unit.affordability.financial.dto.IncomeReconciliationResponse;
 import vn.unit.affordability.financial.dto.PayrollRecordResponse;
@@ -185,5 +186,61 @@ class PayrollAndBankCreditsServiceTest {
         when(dossierRepository.findById("missing")).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> service.getPayrollRecords("missing"));
         assertThrows(ResourceNotFoundException.class, () -> service.getBankCredits("missing", null, null));
+    }
+
+    @Test
+    @DisplayName("Matches payroll records and salary bank credits into matched and unmatched lists")
+    void shouldMatchPayrollAndBankCredits() {
+        Dossier dossier = Dossier.builder().id("dos-match").status("DRAFT").build();
+        when(dossierRepository.findById("dos-match")).thenReturn(Optional.of(dossier));
+
+        when(payrollRecordRepository.findByDossierIdOrderByPayPeriodAscCreatedAtAsc("dos-match")).thenReturn(List.of(
+                PayrollRecord.builder()
+                        .id("pay-1")
+                        .dossierId("dos-match")
+                        .employerName("CTY ABC")
+                        .payPeriod("2026-10")
+                        .netSalary(new BigDecimal("25000000.00"))
+                        .build(),
+                PayrollRecord.builder()
+                        .id("pay-2")
+                        .dossierId("dos-match")
+                        .employerName("CTY ABC")
+                        .payPeriod("2026-11")
+                        .netSalary(new BigDecimal("25000000.00"))
+                        .build()
+        ));
+
+        when(transactionRepository.findByDossierIdOrderByTransactionDateAsc("dos-match")).thenReturn(List.of(
+                TransactionRecord.builder()
+                        .id("tx-1")
+                        .dossierId("dos-match")
+                        .transactionDate(LocalDate.of(2026, 10, 5))
+                        .direction("CREDIT")
+                        .normalizedCategory("SALARY")
+                        .amount(new BigDecimal("25000000.00"))
+                        .isAccepted(true)
+                        .build(),
+                TransactionRecord.builder()
+                        .id("tx-2")
+                        .dossierId("dos-match")
+                        .transactionDate(LocalDate.of(2026, 9, 5))
+                        .direction("CREDIT")
+                        .normalizedCategory("SALARY")
+                        .amount(new BigDecimal("24000000.00"))
+                        .isAccepted(true)
+                        .build()
+        ));
+
+        CandidateMatchingResponse response = service.getCandidateMatching("dos-match");
+        assertTrue(response.isMatchingReady());
+        assertEquals(1, response.getMatched().size());
+        assertEquals("pay-1", response.getMatched().get(0).getPayrollRecordId());
+        assertEquals("tx-1", response.getMatched().get(0).getBankCreditId());
+        assertEquals("EXACT_MATCH", response.getMatched().get(0).getMatchStatus());
+        assertEquals(1, response.getUnmatchedPayroll().size());
+        assertEquals("pay-2", response.getUnmatchedPayroll().get(0).getId());
+        assertEquals(1, response.getUnmatchedBankCredits().size());
+        assertEquals("tx-2", response.getUnmatchedBankCredits().get(0).getId());
     }
 }

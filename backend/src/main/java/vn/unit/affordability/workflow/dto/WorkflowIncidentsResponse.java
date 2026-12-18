@@ -1,0 +1,24 @@
+package vn.unit.affordability.workflow.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.util.List;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class WorkflowIncidentsResponse {
+
+    private String source;
+    private boolean camundaConnected;
+    private int totalIncidents;
+    private List<WorkflowIncidentItemResponse> incidents;
+}

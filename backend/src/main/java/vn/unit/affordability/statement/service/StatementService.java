@@ -228,11 +228,17 @@ public class StatementService {
             String caseId = effectiveRequest.getExternalCaseId() != null && !effectiveRequest.getExternalCaseId().isBlank()
                     ? effectiveRequest.getExternalCaseId()
                     : dossier.getApplicationId();
+            String dataAiBankId = "b2000000-0000-4000-8000-000000000001".equals(caseId)
+                    || dossier.getBankCode() == null
+                    || dossier.getBankCode().isBlank()
+                    || "MANUAL".equalsIgnoreCase(dossier.getBankCode())
+                    ? "DEMO-BANK"
+                    : dossier.getBankCode();
             List<DataAiTransactionItem> aiItems = dataAiClient.fetchCaseTransactions(
                     caseId,
                     actorId,
                     actorRoles,
-                    dossier.getBankCode()
+                    dataAiBankId
             );
             String defaultAccountId = resolveOrCreateAccountId(dossierId, effectiveRequest.getAccountId(), dossier);
             for (DataAiTransactionItem item : aiItems) {

@@ -60,6 +60,9 @@ class DossierDocumentControllerTest {
                 .contentType("application/pdf")
                 .fileSize(9L)
                 .uploadedBy("maker01")
+                .evidenceId("ev-1")
+                .verificationStatus("RECEIVED")
+                .ocrStatus("PENDING")
                 .build();
 
         when(dossierDocumentService.uploadDocument(eq("dos-1"), any(), eq("PAYSLIP"), eq("maker01")))
@@ -73,7 +76,10 @@ class DossierDocumentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value("doc-1"))
-                .andExpect(jsonPath("$.data.documentType").value("PAYSLIP"));
+                .andExpect(jsonPath("$.data.documentType").value("PAYSLIP"))
+                .andExpect(jsonPath("$.data.evidenceId").value("ev-1"))
+                .andExpect(jsonPath("$.data.verificationStatus").value("RECEIVED"))
+                .andExpect(jsonPath("$.data.ocrStatus").value("PENDING"));
 
         mockMvc.perform(multipart("/api/v1/dossiers/dos-1/documents")
                         .file(file)

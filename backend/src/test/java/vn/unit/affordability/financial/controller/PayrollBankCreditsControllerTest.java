@@ -11,8 +11,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.unit.affordability.financial.dto.BankCreditsResponse;
+import vn.unit.affordability.financial.dto.CandidateMatchingResponse;
 import vn.unit.affordability.financial.dto.CreatePayrollRequest;
 import vn.unit.affordability.financial.dto.IncomeReconciliationResponse;
+import vn.unit.affordability.financial.dto.MatchedIncomePairResponse;
 import vn.unit.affordability.financial.dto.PayrollRecordResponse;
 import vn.unit.affordability.financial.service.PayrollAndBankCreditsService;
 import vn.unit.affordability.shared.exception.GlobalExceptionHandler;
@@ -155,5 +157,34 @@ class PayrollBankCreditsControllerTest {
                         .header("X-Actor-Roles", "MAKER"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("GET /income-sources/matching returns matched and unmatched candidate pairs")
+    void shouldReturnCandidateMatching() throws Exception {
+        CandidateMatchingResponse response = CandidateMatchingResponse.builder()
+                .dossierId("dos-1")
+                .matched(List.of(MatchedIncomePairResponse.builder()
+                        .payrollRecordId("pay-1")
+                        .bankCreditId("tx-1")
+                        .payPeriod("2026-11")
+                        .payrollAmount(new BigDecimal("25000000.00"))
+                        .bankCreditAmount(new BigDecimal("25000000.00"))
+                        .difference(BigDecimal.ZERO.setScale(2))
+                        .matchStatus("EXACT_MATCH")
+                        .build()))
+                .unmatchedPayroll(List.of())
+                .unmatchedBankCredits(List.of())
+                .matchingReady(true)
+                .build();
+
+        when(service.getCandidateMatching("dos-1")).thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/dossiers/dos-1/income-sources/matching")
+                        .header("X-Actor-Roles", "CHECKER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.matchingReady").value(true))
+                .andExpect(jsonPath("$.data.matched[0].matchStatus").value("EXACT_MATCH"));
     }
 }

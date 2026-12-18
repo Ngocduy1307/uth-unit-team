@@ -22,4 +22,5 @@ public class DossierReviewDetailResponse {
     private DossierResponse dossier;
     private IncomeSummaryResponse incomeSummary;
     private List<TransactionRecordResponse> transactions;
+    private List<ReviewHistoryItemResponse> reviewHistory;
 }

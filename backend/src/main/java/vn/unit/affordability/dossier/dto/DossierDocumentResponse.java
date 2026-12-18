@@ -26,4 +26,7 @@ public class DossierDocumentResponse {
     private String storagePath;
     private String uploadedBy;
     private OffsetDateTime uploadedAt;
+    private String evidenceId;
+    private String verificationStatus;
+    private String ocrStatus;
 }

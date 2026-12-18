@@ -6,8 +6,10 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.BankCreditsResponse;
+import vn.unit.affordability.financial.dto.CandidateMatchingResponse;
 import vn.unit.affordability.financial.dto.CreatePayrollRequest;
 import vn.unit.affordability.financial.dto.IncomeReconciliationResponse;
+import vn.unit.affordability.financial.dto.MatchedIncomePairResponse;
 import vn.unit.affordability.financial.dto.PayrollRecordResponse;
 import vn.unit.affordability.financial.model.PayrollRecord;
 import vn.unit.affordability.financial.repository.PayrollRecordRepository;
@@ -166,6 +168,85 @@ public class PayrollAndBankCreditsService {
                 .payrollRecords(payrollResponses)
                 .bankCredits(bankCreditsResponse.getCredits())
                 .build();
+    }
+
+    public CandidateMatchingResponse getCandidateMatching(String dossierId) {
+        requireDossier(dossierId);
+        List<PayrollRecordResponse> payrollRecords = getPayrollRecords(dossierId);
+        List<TransactionRecordResponse> salaryCredits = getBankCredits(dossierId, null, "SALARY").getCredits();
+
+        List<MatchedIncomePairResponse> matched = new ArrayList<>();
+        List<PayrollRecordResponse> unmatchedPayroll = new ArrayList<>();
+        Set<String> matchedCreditIds = new HashSet<>();
+
+        for (PayrollRecordResponse payroll : payrollRecords) {
+            YearMonth payPeriod = parseOptionalMonth(payroll.getPayPeriod());
+            TransactionRecordResponse bestCandidate = findBestMatchingCredit(payroll, payPeriod, salaryCredits, matchedCreditIds);
+            if (bestCandidate != null) {
+                matchedCreditIds.add(bestCandidate.getId());
+                BigDecimal creditAmount = resolveCreditAmount(bestCandidate);
+                BigDecimal payrollAmount = payroll.getNetSalary() != null ? payroll.getNetSalary() : BigDecimal.ZERO;
+                BigDecimal diff = creditAmount.subtract(payrollAmount).setScale(2, RoundingMode.HALF_UP);
+                String status = diff.compareTo(BigDecimal.ZERO) == 0 ? "EXACT_MATCH" : "WITHIN_TOLERANCE";
+                matched.add(MatchedIncomePairResponse.builder()
+                        .payrollRecordId(payroll.getId())
+                        .bankCreditId(bestCandidate.getId())
+                        .payPeriod(payroll.getPayPeriod())
+                        .payrollAmount(payrollAmount.setScale(2, RoundingMode.HALF_UP))
+                        .bankCreditAmount(creditAmount.setScale(2, RoundingMode.HALF_UP))
+                        .difference(diff)
+                        .matchStatus(status)
+                        .build());
+            } else {
+                unmatchedPayroll.add(payroll);
+            }
+        }
+
+        List<TransactionRecordResponse> unmatchedBankCredits = salaryCredits.stream()
+                .filter(credit -> !matchedCreditIds.contains(credit.getId()))
+                .toList();
+
+        boolean matchingReady = !payrollRecords.isEmpty() && !salaryCredits.isEmpty();
+
+        return CandidateMatchingResponse.builder()
+                .dossierId(dossierId)
+                .matched(matched)
+                .unmatchedPayroll(unmatchedPayroll)
+                .unmatchedBankCredits(unmatchedBankCredits)
+                .matchingReady(matchingReady)
+                .build();
+    }
+
+    private TransactionRecordResponse findBestMatchingCredit(
+            PayrollRecordResponse payroll,
+            YearMonth payPeriod,
+            List<TransactionRecordResponse> salaryCredits,
+            Set<String> matchedCreditIds) {
+        if (payPeriod == null || payroll.getNetSalary() == null || payroll.getNetSalary().compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+        BigDecimal tolerance = payroll.getNetSalary().multiply(new BigDecimal("0.15"));
+        TransactionRecordResponse best = null;
+        BigDecimal bestDiff = null;
+        for (TransactionRecordResponse credit : salaryCredits) {
+            if (matchedCreditIds.contains(credit.getId()) || credit.getTransactionDate() == null) {
+                continue;
+            }
+            if (!YearMonth.from(credit.getTransactionDate()).equals(payPeriod)) {
+                continue;
+            }
+            BigDecimal creditAmount = resolveCreditAmount(credit);
+            BigDecimal absDiff = creditAmount.subtract(payroll.getNetSalary()).abs();
+            if (absDiff.compareTo(tolerance) <= 0 && (bestDiff == null || absDiff.compareTo(bestDiff) < 0)) {
+                best = credit;
+                bestDiff = absDiff;
+            }
+        }
+        return best;
+    }
+
+    private BigDecimal resolveCreditAmount(TransactionRecordResponse credit) {
+        return credit.getAmount() != null ? credit.getAmount() : BigDecimal.ZERO;
     }
 
     private List<TransactionRecord> filterAndDeduplicateCredits(

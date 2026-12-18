@@ -9,6 +9,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -21,6 +22,7 @@ public class AffordabilitySnapshotResponse {
     private String id;
     private String dossierId;
     private Integer snapshotVersion;
+    private Long dossierVersion;
     private String formulaVersion;
     private BigDecimal eligibleNetIncome;
     private BigDecimal declaredLivingExpenses;
@@ -43,4 +45,7 @@ public class AffordabilitySnapshotResponse {
     private String policyNotes;
     private String calculatedBy;
     private OffsetDateTime createdAt;
+    private List<MonthlyAffordabilityBreakdownDto> monthlyBreakdown;
+    private MonthlyAffordabilityBreakdownDto worstMonth;
+    private List<RepaymentScheduleResponse> repaymentSchedules;
 }
