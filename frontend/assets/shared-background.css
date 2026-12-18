@@ -1,0 +1,30 @@
+/* ================= SHARED BACKGROUND ================= */
+
+/* Maker, Checker, Admin */
+
+.app-layout > main,
+.app > main,
+body > main,
+.main-content {
+    min-width: 0;
+    min-height: 100dvh;
+
+    background-color: #f7f6fc !important;
+    background-image: url("./app-background.webp") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: fixed !important;
+}
+
+/* ================= CONTENT ================= */
+
+main .details-content,
+main .dashboard-content,
+main .financial-content,
+main .affordability-content,
+main .aff-workspace,
+main .page-content,
+main .content {
+    background: transparent !important;
+}

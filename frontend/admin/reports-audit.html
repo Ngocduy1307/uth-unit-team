@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Reports & Audit | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
+    <link rel="stylesheet" href="./reports-audit.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+
+    <script src="./admin-sidebar.js" defer></script>
+
+    <script type="module" src="./reports-audit.js?v=20261216-api"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <style>.ra-content { background: transparent !important; } .ra-content[hidden] { display: none !important; }</style>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside id="admin-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+
+            <header class="header">
+
+                <h1>Reports & Audit</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification"
+                            type="button"
+                            aria-label="Notifications">
+
+                        <i data-lucide="bell"></i>
+
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+
+                            <strong id="adminName">Admin</strong>
+
+                            <span>Administrator</span>
+
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <!-- MAIN CONTENT -->
+
+            <div class="ra-content"
+                 id="auditWorkspace"
+                 hidden>
+
+                <div class="ra-heading">
+
+                    <p>
+                        Reports from recorded dossier milestones. System audit logs are not available.
+                    </p>
+
+                    <span class="ra-demo-label" id="dataSource">
+                        Dossier API
+                    </span>
+
+                </div>
+
+                <!-- STATISTICS -->
+
+                <section class="ra-statistics">
+
+                    <article class="ra-stat-card ra-total">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="clipboard-list"></i>
+                        </div>
+
+                        <strong id="totalActivities">--</strong>
+
+                        <span>Recorded Milestones</span>
+
+                    </article>
+
+                    <article class="ra-stat-card ra-success">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="circle-check"></i>
+                        </div>
+
+                        <strong id="successfulActivities">--</strong>
+
+                        <span>Submissions Recorded</span>
+
+                    </article>
+
+                    <article class="ra-stat-card ra-failed">
+
+                        <div class="ra-stat-icon">
+                            <i data-lucide="clipboard-check"></i>
+                        </div>
+
+                        <strong id="failedActivities">--</strong>
+
+                        <span>Reviews Recorded</span>
+
+                    </article>
+
+                </section>
+
+                <!-- AUDIT PANEL -->
+
+                <section class="ra-panel">
+
+                    <div class="ra-panel-heading">
+
+                        <div>
+
+                            <h2>Case Activity Report</h2>
+
+                            <p>
+                                Based on stored creation, submission and review timestamps; not a full audit trail.
+                            </p>
+
+                        </div>
+
+                        <button id="exportCsv"
+                                class="ra-primary-btn"
+                                type="button">
+
+                            <i data-lucide="download"></i>
+
+                            Export Summary CSV
+
+                        </button>
+
+                    </div>
+
+                    <!-- SEARCH & FILTER -->
+
+                    <div class="ra-filter-bar">
+
+                        <div class="ra-search">
+
+                            <i data-lucide="search"></i>
+
+                            <input type="search"
+                                   id="searchInput"
+                                   placeholder="Search activities..."
+                                   aria-label="Search activities">
+
+                        </div>
+
+                        <select id="roleFilter"
+                                aria-label="Filter by associated role">
+
+                            <option value="All">All Associated Roles</option>
+                            <option value="Maker">Maker</option>
+                            <option value="Checker">Checker</option>
+                            <option value="Unknown">Unknown</option>
+
+                        </select>
+
+                        <select id="categoryFilter"
+                                aria-label="Filter by category">
+
+                            <option value="All">All Categories</option>
+                            <option value="Case Management">Case Management</option>
+                            <option value="Review">Review</option>
+
+                        </select>
+
+                        <select id="statusFilter"
+                                aria-label="Filter by current case status">
+
+                            <option value="All">All Statuses</option>
+
+                        </select>
+
+                    </div>
+
+                    <!-- DATE FILTER -->
+
+                    <div class="ra-date-filter">
+
+                        <label>
+
+                            <span>From</span>
+
+                            <input type="date" id="fromDate">
+
+                        </label>
+
+                        <label>
+
+                            <span>To</span>
+
+                            <input type="date" id="toDate">
+
+                        </label>
+
+                        <button id="resetFilter"
+                                class="ra-secondary-btn"
+                                type="button">
+
+                            <i data-lucide="rotate-ccw"></i>
+
+                            Reset
+
+                        </button>
+
+                    </div>
+
+                    <button type="button" id="refreshReport" class="ra-secondary-btn"><i data-lucide="refresh-cw"></i> Refresh</button>
+                    <p id="filterMessage"
+                       class="ra-error"
+                       role="status"
+                       hidden>
+                    </p>
+
+                    <!-- AUDIT TABLE -->
+
+                    <div class="ra-table-wrapper">
+
+                        <table class="ra-table">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>Case ID</th>
+                                    <th>Timestamp</th>
+                                    <th>Assigned Staff</th>
+                                    <th>Associated Role</th>
+                                    <th>Activity</th>
+                                    <th>Category</th>
+                                    <th>Current Case Status</th>
+                                    <th>Action</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="auditTableBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- FOOTER -->
+
+                    <div class="ra-footer">
+
+                        <span id="resultCount">
+                            Showing 0 milestones
+                        </span>
+
+                        <div class="ra-pagination">
+
+                            <button id="prevPage"
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled>
+
+                                <i data-lucide="chevron-left"></i>
+
+                            </button>
+
+                            <span id="pageNumber">1 / 1</span>
+
+                            <button id="nextPage"
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled>
+
+                                <i data-lucide="chevron-right"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <div class="ra-info">
+
+                    <i data-lucide="shield-check"></i>
+
+                    <div>
+
+                        <strong>Audit API Availability</strong>
+
+                        <p>
+                            Authentication logs, failed actions, and historical actor identities require a dedicated backend audit API. This report is read-only.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- AUDIT DETAILS DIALOG -->
+
+    <dialog id="auditDialog"
+            class="ra-dialog"
+            aria-labelledby="dialogTitle">
+
+        <div class="ra-dialog-header">
+
+            <div>
+
+                <h2 id="dialogTitle">Milestone Details</h2>
+
+                <p id="dialogLogId"></p>
+
+            </div>
+
+            <button id="closeDialog"
+                    type="button"
+                    aria-label="Close details">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <div id="dialogStatus"
+             class="ra-detail-status">
+        </div>
+
+        <div id="dialogDetails"
+             class="ra-detail-grid">
+        </div>
+
+        <section class="ra-description">
+
+            <h3>Description</h3>
+
+            <p id="dialogDescription"></p>
+
+        </section>
+
+        <p class="ra-note">
+            Source: stored dossier fields. Assigned staff is not evidence of who performed an action.
+        </p>
+
+        <div class="ra-dialog-footer">
+
+            <button id="doneDialog"
+                    class="ra-primary-btn"
+                    type="button">
+
+                Close
+
+            </button>
+
+        </div>
+
+    </dialog>
+
+</body>
+</html>

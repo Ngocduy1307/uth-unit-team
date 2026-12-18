@@ -1,61 +1,26 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Admin Dashboard | FinSight AI</title>
 
     <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
     <link rel="stylesheet" href="./dashboard.css">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script type="module" src="./dashboard.js?v=20261214c"></script>
+    <script src="./admin-sidebar.js?v=20261214c" defer></script>
+    <script type="module" src="./dashboard.js?v=20261216-api"></script>
 </head>
 
 <body>
     <div class="app-layout">
 
-        <!-- SIDEBAR -->
-        <aside class="sidebar">
+        <aside id="admin-sidebar"></aside>
 
-            <div class="brand">
-                <img src="../assets/logo.svg" alt="FinSight AI">
-                <h2>FinSight AI</h2>
-            </div>
-
-            <nav class="sidebar-menu">
-
-                <button class="menu-item active" type="button">
-                    <i data-lucide="house"></i>
-                    <span>Dashboard</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="users"></i>
-                    <span>User Management</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="folder-plus"></i>
-                    <span>Customer Cases</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="workflow"></i>
-                    <span>Workflow Monitoring</span>
-                </button>
-
-                <button class="menu-item" type="button">
-                    <i data-lucide="clipboard-check"></i>
-                    <span>Report &amp; Audit</span>
-                </button>
-
-            </nav>
-
-        </aside>
-
-        <!-- MAIN CONTENT -->
         <main class="main-content">
 
             <!-- HEADER -->
@@ -65,7 +30,8 @@
 
                 <div class="header-actions">
 
-                    <button class="notification" type="button"
+                    <button class="notification"
+                            type="button"
                             aria-label="Notifications">
                         <i data-lucide="bell"></i>
                     </button>
@@ -77,7 +43,7 @@
                         </div>
 
                         <div class="user-info">
-                            <strong id="adminName">Admin01</strong>
+                            <strong id="adminName">Admin</strong>
                             <span>Administrator</span>
                         </div>
 
@@ -89,135 +55,247 @@
 
             </header>
 
-            <div class="dashboard-content">
+            <div class="admin-content" id="adminWorkspace" hidden>
 
-                <!-- WELCOME BANNER -->
-                <section class="welcome-banner">
-                    <h2>Welcome back, Admin!</h2>
-                    <p>Here's what's happening across your system.</p>
+                <!-- WELCOME -->
+                <section class="admin-welcome">
+
+                    <div>
+                        <h2>Welcome back, <span id="welcomeName">Admin</span></h2>
+
+                        <p>
+                            Monitor and manage system operations.
+                        </p>
+                    </div>
+
+                    <button id="refreshDashboard" class="admin-view-link" type="button" disabled>
+                        <i data-lucide="refresh-cw"></i> Refresh
+                    </button>
+
                 </section>
+
+                <p id="dashboardMessage" role="status" aria-live="polite" class="admin-demo-label">Loading dashboard...</p>
 
                 <!-- STATISTICS -->
-                <section class="statistics" aria-label="System statistics">
+                <section class="admin-statistics">
 
-                    <div class="stat-card progress">
-                        <i data-lucide="users"></i>
-                        <div>
-                            <h3>Total Users</h3>
-                            <p id="totalUsers">18</p>
-                        </div>
-                    </div>
+                    <article class="admin-stat-card users-card">
 
-                    <div class="stat-card total">
-                        <i data-lucide="folder-open"></i>
-                        <div>
-                            <h3>Total Cases</h3>
-                            <p id="totalCases">156</p>
+                        <div class="admin-stat-icon">
+                            <i data-lucide="users"></i>
                         </div>
-                    </div>
 
-                    <div class="stat-card pending">
-                        <i data-lucide="clock"></i>
-                        <div>
-                            <h3>Pending Review</h3>
-                            <p id="pendingReview">28</p>
-                        </div>
-                    </div>
+                        <strong id="totalUsers">—</strong>
+                        <span>Total Users</span>
+                        <small>API unavailable</small>
 
-                    <div class="stat-card completed">
-                        <i data-lucide="circle-check"></i>
-                        <div>
-                            <h3>Completed Cases</h3>
-                            <p id="completedCases">128</p>
+                    </article>
+
+                    <article class="admin-stat-card cases-card">
+
+                        <div class="admin-stat-icon">
+                            <i data-lucide="files"></i>
                         </div>
-                    </div>
+
+                        <strong id="totalCases">—</strong>
+                        <span>Total Cases</span>
+
+                    </article>
+
+                    <article class="admin-stat-card workflows-card">
+
+                        <div class="admin-stat-icon">
+                            <i data-lucide="workflow"></i>
+                        </div>
+
+                        <strong id="activeWorkflows">—</strong>
+                        <span>Active Workflows</span>
+                        <small>API unavailable</small>
+
+                    </article>
+
+                    <article class="admin-stat-card incidents-card">
+
+                        <div class="admin-stat-icon">
+                            <i data-lucide="circle-alert"></i>
+                        </div>
+
+                        <strong id="workflowIncidents">—</strong>
+                        <span>Workflow Incidents</span>
+                        <small>API unavailable</small>
+
+                    </article>
 
                 </section>
 
-                <!-- DASHBOARD PANELS -->
-                <div class="dashboard-panels">
+                <!-- CHARTS -->
+                <section class="admin-chart-grid">
 
-                    <!-- CASE STATUS OVERVIEW -->
-                    <section class="panel overview-panel">
+                    <!-- CASE OVERVIEW -->
+                    <article class="admin-panel">
 
-                        <div class="panel-header">
-                            <h2>Case Status Overview</h2>
+                        <div class="admin-panel-header">
+                            <h3>Case Overview</h3>
+
+                            <i data-lucide="chart-pie"></i>
                         </div>
 
-                        <div class="chart-container">
+                        <div class="case-chart-layout">
 
-                            <div class="donut-chart" id="caseChart">
+                            <div class="admin-donut" id="caseDonut">
 
                                 <div class="donut-center">
-                                    <strong id="chartTotal">156</strong>
+
+                                    <strong id="chartTotal">—</strong>
+
                                     <span>Total Cases</span>
+
                                 </div>
 
                             </div>
 
-                        </div>
-
-                        <div class="chart-legend">
-
-                            <div class="legend-row">
-                                <span class="legend-dot green"></span>
-                                <span>Completed</span>
-                                <strong id="legendCompleted">128</strong>
-                            </div>
-
-                            <div class="legend-row">
-                                <span class="legend-dot orange"></span>
-                                <span>Pending Review</span>
-                                <strong id="legendPending">28</strong>
+                            <div class="case-legend"
+                                 id="caseLegend">
+                                <p>Loading cases...</p>
                             </div>
 
                         </div>
 
-                    </section>
+                    </article>
 
-                    <!-- RECENT ACTIVITIES -->
-                    <section class="panel activities-panel">
+                    <!-- USER DISTRIBUTION -->
+                    <article class="admin-panel">
 
-                        <div class="panel-header">
-                            <h2>Recent Activities</h2>
+                        <div class="admin-panel-header">
 
-                            <button class="view-all" type="button">
-                                View All
-                            </button>
-                        </div>
+                            <h3>User Distribution</h3>
 
-                        <div class="activity-list" id="activityList">
-
-                            <div class="activity-row">
-                                <h3>CASE-002 review completed</h3>
-                                <p>Checker01 · 10 min ago</p>
-                            </div>
-
-                            <div class="activity-row">
-                                <h3>CASE-003 returned for revision</h3>
-                                <p>Checker01 · 30 min ago</p>
-                            </div>
-
-                            <div class="activity-row">
-                                <h3>New case created</h3>
-                                <p>Maker02 · 1 hour ago</p>
-                            </div>
-
-                            <div class="activity-row">
-                                <h3>New user added: Maker03</h3>
-                                <p>Admin · 2 hours ago</p>
-                            </div>
+                            <i data-lucide="users-round"></i>
 
                         </div>
 
-                    </section>
+                        <div class="user-distribution"
+                             id="userDistribution">
+                            <p>Staff directory API not available yet.</p>
+                        </div>
 
-                </div>
+                    </article>
+
+                </section>
+
+                <!-- RECENT ACTIVITIES -->
+                <section class="admin-panel">
+
+                    <div class="admin-panel-header">
+
+                        <h3>Recent Case Activities</h3>
+
+                        <a href="./reports-audit.html"
+                           class="admin-view-link">
+                            View all
+                            <i data-lucide="arrow-right"></i>
+                        </a>
+
+                    </div>
+
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Activity</th>
+                                    <th>Time</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="activityTableBody">
+                                <tr><td colspan="5">Loading...</td></tr>
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                    <p>Shows the latest submission and review timestamps recorded on dossiers. Full audit events require a separate API.</p>
+
+                </section>
+
+                <!-- SYSTEM HEALTH -->
+                <section class="admin-panel">
+
+                    <div class="admin-panel-header">
+
+                        <h3>System Health</h3>
+
+                        <i data-lucide="activity"></i>
+
+                    </div>
+
+                    <div class="system-health-grid">
+
+                        <div class="system-health-item">
+
+                            <div class="health-icon">
+                                <i data-lucide="server"></i>
+                            </div>
+
+                            <div>
+                                <strong>Backend API</strong>
+                                <span>Dossier endpoint</span>
+                            </div>
+
+                            <span id="backendHealth" class="health-status">
+                                Not checked
+                            </span>
+
+                        </div>
+
+                        <div class="system-health-item">
+
+                            <div class="health-icon">
+                                <i data-lucide="database"></i>
+                            </div>
+
+                            <div>
+                                <strong>Database</strong>
+                                <span>PostgreSQL</span>
+                            </div>
+
+                            <span class="health-status">
+                                Not checked
+                            </span>
+
+                        </div>
+
+                        <div class="system-health-item">
+
+                            <div class="health-icon">
+                                <i data-lucide="workflow"></i>
+                            </div>
+
+                            <div>
+                                <strong>Workflow Engine</strong>
+                                <span>Camunda</span>
+                            </div>
+
+                            <span class="health-status">
+                                Not checked
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </section>
 
             </div>
 
         </main>
 
     </div>
+
 </body>
 </html>

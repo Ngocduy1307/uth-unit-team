@@ -1,134 +1,232 @@
-import { requireRole } from '../services/auth-guard.js?v=20261216';
-import {
-  fetchAllDossiers,
-  fetchDossierReviewDetail,
-} from '../services/api.js?v=20261216';
+import { requireRole } from '../services/auth-guard.js';
+import { apiRequest } from '../services/api.js';
+import { getTabAuth } from '../auth-config.js';
 
 const $ = id => document.getElementById(id);
-const money = val => Math.round(Number(val || 0)).toLocaleString('vi-VN') + 'đ';
+const amount = value => value == null ? '—' : `${Math.round(Number(value)).toLocaleString('vi-VN')} ₫`;
+const numeric = value => Number(value || 0);
+let activeDossierId = null;
+let dossierDetail = null;
 
-function setText(id, val) {
-  const el = $(id);
-  if (el) {
-    el.textContent = val ?? '';
-  }
+function notify(message, error = false) {
+    $('statusMessage').textContent = message || '';
+    $('statusMessage').classList.toggle('error', error);
 }
-
-function estimateMonthlyInstallment(principal, tenorMonths, annualRatePercent) {
-  const p = Number(principal || 0);
-  const n = Number(tenorMonths || 0);
-  if (p <= 0 || n <= 0) {
-    return 0;
-  }
-  const r = Number(annualRatePercent || 0) / 100 / 12;
-  if (r <= 0) {
-    return p / n;
-  }
-  const factor = Math.pow(1 + r, n);
-  return (p * r * factor) / (factor - 1);
+function listOf(value) {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.content)) return value.content;
+    if (Array.isArray(value?.items)) return value.items;
+    return [];
 }
-
-async function loadAffordability(dossierId) {
-  if (!dossierId) {
-    return;
-  }
-  const link = $('goReviewSubmitLink');
-  if (link) {
-    link.href = `./review-submit.html?dossierId=${encodeURIComponent(dossierId)}`;
-  }
-
-  try {
-    setText('affStatusMsg', 'Đang tính toán chỉ số khả năng trả nợ...');
-    const detail = await fetchDossierReviewDetail(dossierId);
-    const d = detail?.dossier || {};
-    const summary = detail?.incomeSummary || {};
-    const txs = detail?.transactions || [];
-
-    const income = Number(summary.eligibleMonthlyIncome || 0);
-    const livingExpense = Number(d.monthlyDeclaredLivingExpense || 0);
-
-    let debtRepaymentTotal = 0;
-    const distinctMonths = new Set();
-    for (const tx of txs) {
-      if (tx.transactionDate) {
-        distinctMonths.add(String(tx.transactionDate).slice(0, 7));
-      }
-      if ((tx.normalizedCategory || '').toUpperCase() === 'DEBT_REPAYMENT') {
-        debtRepaymentTotal += Number(tx.amount || 0);
-      }
+function addCells(tbody, values) {
+    const row = tbody.insertRow();
+    values.forEach(value => row.insertCell().textContent = value ?? '—');
+}
+function percent(value) {
+    return value == null ? '—' : `${(numeric(value) * 100).toFixed(1)}%`;
+}
+function showSnapshot(snapshot) {
+    const body = $('snapshotRows');
+    body.replaceChildren();
+    if (!snapshot) {
+        addCells(body, ['No assessment snapshot', '—', 'Run the calculation after the required information is available.']);
+        $('eligibleIncome').textContent = amount(dossierDetail?.incomeSummary?.eligibleMonthlyIncome);
+        $('baselineResidual').textContent = '—';
+        $('baselineDti').textContent = 'DTI: —';
+        $('policyStatus').textContent = 'Not assessed';
+        $('policyStatus').className = 'badge';
+        return;
     }
-    const monthlyDebt = distinctMonths.size > 0 ? debtRepaymentTotal / distinctMonths.size : 0;
-    const proposedInstallment = estimateMonthlyInstallment(
-      d.requestedAmount,
-      d.requestedTenorMonths,
-      d.proposedInterestRate
-    );
-    const residual = income - livingExpense - monthlyDebt - proposedInstallment;
-    const dti = income > 0 ? (((monthlyDebt + proposedInstallment) / income) * 100).toFixed(1) + '%' : 'N/A';
+    [
+        ['Eligible net income', amount(snapshot.eligibleNetIncome), 'Verified income used in the calculation'],
+        ['Declared living expenses', amount(snapshot.declaredLivingExpenses), 'Declared by the applicant'],
+        ['Minimum living expenses', amount(snapshot.floorLivingExpenses), 'Floor value supplied for evaluation'],
+        ['Effective living expenses', amount(snapshot.effectiveLivingExpenses), 'Applied living expense amount'],
+        ['Existing debt service', amount(snapshot.existingDebtService), 'Obligations included in DTI'],
+        ['Proposed loan amount', amount(snapshot.proposedLoanAmount), `${snapshot.proposedLoanTenorMonths ?? '—'} months`],
+        ['Proposed monthly payment', amount(snapshot.proposedLoanPayment), 'Calculated installment'],
+        ['Baseline residual', amount(snapshot.baselineResidual), 'Residual after expenses and debt payments'],
+        ['Baseline DTI', percent(snapshot.baselineDti), 'Backend policy limit'],
+        ['Stress 1 residual', amount(snapshot.stress1Residual), 'Income reduced by 20%'],
+        ['Stress 1 DTI', percent(snapshot.stress1Dti), 'Income reduced by 20%'],
+        ['Stress 2 residual', amount(snapshot.stress2Residual), 'Income -20%, expenses +10%'],
+        ['Stress 2 DTI', percent(snapshot.stress2Dti), 'Income -20%, expenses +10%'],
+        ['Maximum DTI limit', percent(snapshot.maxDtiLimit), 'Policy threshold'],
+        ['Minimum residual limit', amount(snapshot.minResidualLimit), 'Policy threshold']
+    ].forEach(row => addCells(body, row));
 
-    setText('affIncome', money(income));
-    setText('affMonths', `${summary.verifiedMonths ?? 0}/${summary.requiredMonths || 6} months (${summary.dmnGateStatus || '-'})`);
-    setText('affResidual', money(residual));
-    setText('affDti', `DTI (G): ${dti}`);
-
-    const tbody = $('affBreakdownRows');
-    if (tbody) {
-      tbody.replaceChildren();
-      const rows = [
-        ['Thu nhập hợp lệ hàng tháng (I)', money(income), summary.dmnGateMessage || 'Từ nguồn đã xác minh'],
-        ['Chi phí sinh hoạt khai báo (E)', money(livingExpense), 'Chi phí sinh hoạt hàng tháng'],
-        ['Nghĩa vụ trả nợ hiện hữu (O)', money(monthlyDebt), 'Trung bình giao dịch DEBT_REPAYMENT trên sao kê'],
-        ['Khoản trả nợ đề xuất (P)', money(proposedInstallment), `Vay ${money(d.requestedAmount)} / ${d.requestedTenorMonths || '-'} tháng (${d.proposedInterestRate || 8.5}%/năm)`],
-        ['Thu nhập còn lại (Residual R = I - E - O - P)', money(residual), residual >= 0 ? 'Dương (đủ khả năng trả nợ)' : 'Âm (vượt khả năng chi trả)'],
-        ['Tỷ lệ nợ trên thu nhập (DTI = (O + P) / I)', dti, 'Chỉ số DTI ước tính'],
-      ];
-      for (const [label, value, note] of rows) {
-        const r = tbody.insertRow();
-        r.insertCell().textContent = label;
-        r.insertCell().textContent = value;
-        r.insertCell().textContent = note;
-      }
-    }
-    setText('affStatusMsg', `Đã cập nhật phân tích cho hồ sơ ${d.applicationId || dossierId}.`);
-  } catch (err) {
-    setText('affStatusMsg', `Lỗi tải dữ liệu: ${err.message}`);
-  }
+    $('eligibleIncome').textContent = amount(snapshot.eligibleNetIncome);
+    $('baselineResidual').textContent = amount(snapshot.baselineResidual);
+    $('baselineDti').textContent = `DTI: ${percent(snapshot.baselineDti)}`;
+    $('policyStatus').textContent = snapshot.policyStatus || 'Unknown';
+    $('policyStatus').className = `badge ${String(snapshot.policyStatus).toUpperCase() === 'PASS' ? 'pass' : String(snapshot.policyStatus).toUpperCase() === 'FAIL' ? 'fail' : 'review'}`;
 }
-
-async function init() {
-  const ok = await requireRole('maker');
-  if (!ok) {
-    return;
-  }
-
-  const select = $('dossierSelect');
-  const loadList = async () => {
-    const list = await fetchAllDossiers();
-    if (!select) return;
+function showObligations(items) {
+    const body = $('obligationRows');
+    body.replaceChildren();
+    if (!items.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 6;
+        cell.textContent = 'No existing obligations recorded for this case.';
+        return;
+    }
+    items.forEach(item => addCells(body, [
+        item.institutionName, item.obligationType, amount(item.monthlyPayment),
+        amount(item.totalBalance), item.source, item.isIncludedInDti ? 'Yes' : 'No'
+    ]));
+}
+function showHistory(items) {
+    const body = $('historyRows');
+    body.replaceChildren();
+    if (!items.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 5;
+        cell.textContent = 'No assessment history.';
+        return;
+    }
+    items.sort((a, b) => numeric(b.snapshotVersion) - numeric(a.snapshotVersion))
+        .forEach(item => addCells(body, [
+            `V${item.snapshotVersion ?? '—'}`,
+            item.createdAt ? new Date(item.createdAt).toLocaleString() : '—',
+            amount(item.baselineResidual), percent(item.baselineDti), item.policyStatus
+        ]));
+}
+async function loadCase(id) {
+    if (!id) return;
+    activeDossierId = id;
+    $('reviewSubmitLink').href = `./review-submit.html?dossierId=${encodeURIComponent(id)}`;
+    $('evaluateBtn').disabled = true;
+    notify('Loading case details, obligations and assessment snapshots...');
+    try {
+        const [detail, obligations, snapshots] = await Promise.all([
+            apiRequest(`/dossiers/${encodeURIComponent(id)}/review-detail`),
+            apiRequest(`/dossiers/${encodeURIComponent(id)}/obligations`),
+            apiRequest(`/dossiers/${encodeURIComponent(id)}/snapshots`)
+        ]);
+        dossierDetail = detail || {};
+        const obligationList = listOf(obligations);
+        const snapshotList = listOf(snapshots);
+        showObligations(obligationList);
+        showHistory(snapshotList);
+        $('incomeMeta').textContent = `${dossierDetail.incomeSummary?.verifiedMonths ?? 0}/${dossierDetail.incomeSummary?.requiredMonths ?? 6} verified months`;
+        const latest = snapshotList.reduce((best, item) =>
+            !best || numeric(item.snapshotVersion) > numeric(best.snapshotVersion) ? item : best, null);
+        showSnapshot(latest);
+        $('evaluateBtn').disabled = !dossierDetail.dossier;
+        notify(`Loaded case ${dossierDetail.dossier?.applicationId || id}.`);
+    } catch (error) {
+        notify(`Unable to load case: ${error.message}`, true);
+        $('snapshotRows').replaceChildren();
+        addCells($('snapshotRows'), ['Unable to load', '—', error.message]);
+    }
+    window.lucide?.createIcons();
+}
+async function loadCases() {
+    notify('Loading dossiers...');
+    const response = await apiRequest('/dossiers');
+    const dossiers = listOf(response);
+    const select = $('dossierSelect');
     select.replaceChildren();
-    if (!list.length) {
-      select.add(new Option('Chưa có hồ sơ nào', ''));
-      return;
+    if (!dossiers.length) {
+        select.add(new Option('No dossiers available', ''));
+        notify('Backend returned no dossiers.');
+        return;
     }
-    for (const d of list) {
-      select.add(new Option(`${d.applicationId || d.id} · ${d.applicantName || 'N/A'} (${d.status})`, d.id));
-    }
-    const reqId = new URLSearchParams(location.search).get('dossierId');
-    if (reqId && list.some(d => d.id === reqId)) {
-      select.value = reqId;
-    }
-    await loadAffordability(select.value);
-  };
-
-  select?.addEventListener('change', e => loadAffordability(e.target.value));
-  $('refreshBtn')?.addEventListener('click', loadList);
-
-  await loadList();
-  window.lucide?.createIcons();
+    dossiers.forEach(dossier => select.add(new Option(
+        `${dossier.applicationId || dossier.id} · ${dossier.applicantName || 'Applicant'} · ${dossier.status || ''}`,
+        dossier.id
+    )));
+    const queryId = new URLSearchParams(location.search).get('dossierId');
+    select.value = dossiers.some(d => d.id === queryId) ? queryId : dossiers[0].id;
+    await loadCase(select.value);
 }
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
+async function submitObligation(event) {
+    event.preventDefault();
+    if (!activeDossierId) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const payload = {
+        dossierId: activeDossierId,
+        institutionName: String(data.get('institutionName')).trim(),
+        obligationType: String(data.get('obligationType')).trim().toUpperCase(),
+        monthlyPayment: Number(data.get('monthlyPayment')),
+        totalBalance: Number(data.get('totalBalance')),
+        remainingTenorMonths: data.get('remainingTenorMonths') ? Number(data.get('remainingTenorMonths')) : null,
+        interestRate: data.get('interestRate') ? Number(data.get('interestRate')) : null,
+        source: data.get('source'),
+        isDuplicated: false,
+        isIncludedInDti: form.elements.isIncludedInDti.checked,
+        notes: String(data.get('notes') || '').trim()
+    };
+    $('saveObligation').disabled = true;
+    try {
+        await apiRequest('/obligations', { method: 'POST', body: JSON.stringify(payload) });
+        $('obligationDialog').close();
+        form.reset();
+        form.elements.isIncludedInDti.checked = true;
+        notify('Obligation added successfully.');
+        await loadCase(activeDossierId);
+    } catch (error) {
+        notify(`Unable to add obligation: ${error.message}`, true);
+    } finally {
+        $('saveObligation').disabled = false;
+    }
 }
+async function submitEvaluation(event) {
+    event.preventDefault();
+    if (!activeDossierId || !dossierDetail?.dossier) return;
+    const floor = Number(new FormData(event.currentTarget).get('floorLivingExpenses'));
+    if (!Number.isFinite(floor) || floor < 0) {
+        notify('Enter a valid minimum living-expense floor.', true);
+        return;
+    }
+    const dossier = dossierDetail.dossier;
+    const income = dossierDetail.incomeSummary || {};
+    const auth = getTabAuth() || {};
+    const payload = {
+        dossierId: activeDossierId,
+        eligibleNetIncome: numeric(income.eligibleMonthlyIncome),
+        declaredLivingExpenses: numeric(dossier.monthlyDeclaredLivingExpense),
+        floorLivingExpenses: floor,
+        proposedLoanAmount: numeric(dossier.requestedAmount),
+        proposedLoanTenorMonths: numeric(dossier.requestedTenorMonths),
+        proposedInterestRate: numeric(dossier.proposedInterestRate),
+        calculatedBy: auth.employeeId || 'MAK001'
+    };
+    if (!payload.proposedLoanAmount || !payload.proposedLoanTenorMonths || !payload.proposedInterestRate) {
+        notify('Loan amount, tenor or interest rate is missing from the dossier. Please check the case data before evaluating.', true);
+        return;
+    }
+    $('confirmEvaluate').disabled = true;
+    try {
+        await apiRequest('/financial/evaluate', { method: 'POST', body: JSON.stringify(payload) });
+        $('evaluateDialog').close();
+        event.currentTarget.reset();
+        notify('Assessment calculated and saved. Reloading the latest snapshot...');
+        await loadCase(activeDossierId);
+    } catch (error) {
+        notify(`Unable to calculate affordability: ${error.message}`, true);
+    } finally {
+        $('confirmEvaluate').disabled = false;
+    }
+}
+async function init() {
+    if (!await requireRole('maker')) return;
+    const auth = getTabAuth();
+    if (auth?.employeeId) $('makerId').textContent = auth.employeeId;
+    $('dossierSelect').addEventListener('change', e => loadCase(e.target.value));
+    $('refreshBtn').addEventListener('click', () => loadCases().catch(e => notify(e.message, true)));
+    $('addObligationBtn').addEventListener('click', () => $('obligationDialog').showModal());
+    $('cancelObligation').addEventListener('click', () => $('obligationDialog').close());
+    $('obligationForm').addEventListener('submit', submitObligation);
+    $('evaluateBtn').addEventListener('click', () => $('evaluateDialog').showModal());
+    $('cancelEvaluate').addEventListener('click', () => $('evaluateDialog').close());
+    $('evaluateForm').addEventListener('submit', submitEvaluation);
+    $('historyBtn').addEventListener('click', () => $('historyPanel').hidden = !$('historyPanel').hidden);
+    try { await loadCases(); } catch (error) { notify(`Unable to load dossiers: ${error.message}`, true); }
+    window.lucide?.createIcons();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

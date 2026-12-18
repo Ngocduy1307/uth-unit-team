@@ -1,148 +1,286 @@
-(() => {
-  const $ = id => document.getElementById(id);
+import {
+    fetchAllDossiers,
+    fetchDossierById,
+    fetchObligations,
+    createObligation
+} from "../services/api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
-  const key = 'finsight-expenses-v1';
+const $ = (id) => document.getElementById(id);
+const money = (value) => `${Number(value || 0).toLocaleString("en-US")} VND`;
+const number = (value) => Number(value || 0).toLocaleString("en-US");
 
-  const cases = [
-    ['CASE-003','Le Van C'],
-    ['CASE-005','Nguyen Van A'],
-    ['CASE-004','Tran Thi B'],
-    ['CASE-002','Pham Minh D']];
+let dossiers = [];
+let selectedDossier = null;
+let obligations = [];
+let busy = false;
 
-  const categories = ['Housing','Food','Transport','Utilities','Others'];
+function getDossierId(dossier) {
+    return dossier?.id || dossier?.dossierId || dossier?.applicationId || "";
+}
 
-  const money = n => n.toLocaleString('en-US') + ' VND';
+function getCaseLabel(dossier) {
+    const id = dossier.applicationId || dossier.id;
+    const name = dossier.applicantName || dossier.applicantId || "Applicant";
+    return `${id} – ${name}`;
+}
 
-  const defaults = () => ({expenses: categories.map((name,i)=>(
-    {name,amount:[3000000,2000000,1000000,1000000,1000000][i]})), 
-    debts:[{name:'Personal Loan',amount:2000000,status:'Verified'},
-    {name:'Credit Card',amount:1000000,status:'Needs Review'}]});
+function showNotice(message, type = "info") {
+    const notice = $("notice");
+    notice.textContent = message;
+    notice.dataset.type = type;
+}
 
-  const records = Object.fromEntries(cases.map(([id])=>[id,defaults()]));
-    try { 
-      const stored = JSON.parse(
-        localStorage.getItem(key)||'{}'
-      ); 
-      for(
-        const [id] of cases
-      )
-      {const r=stored[id];
-        if(r && Array.isArray(r.expenses)
-          &&Array.isArray(r.debts)
-          &&r.expenses.length===5
-          &&r.debts.length===2
-          &&[...r.expenses,...r.debts].every(x=>typeof x.name==='string'&&Number.isSafeInteger(x.amount)
-          &&x.amount>=0)
-          &&r.debts.every(x=>['Verified','Needs Review'].includes(x.status)))
-          records[id]=r;
-        } 
-      } 
-      catch(e) { 
-        $('notice').textContent='Saved draft could not be loaded.'; 
-      }
-    for(
-      const [id,name] of cases) $('caseSelect').add(new Option(`${id} · ${name}`,id)
-    );
+function setBusy(value) {
+    busy = value;
+    $("caseSelect").disabled = value;
+    $("add").disabled = value || !selectedDossier || !["DRAFT", "REJECTED"].includes(String(selectedDossier.status || "").toUpperCase());
+    $("continue").disabled = value || !selectedDossier;
+}
 
-  const requested = new URLSearchParams(location.search).get('caseId');
-  
-  if(cases.some(([id])=>id===requested)) 
-    $('caseSelect').value=requested;
+function badgeFor(obligation) {
+    if (obligation.isDuplicated) {
+        return { label: "Possible Duplicate", className: "needs-review" };
+    }
+    if (obligation.isIncludedInDti) {
+        return { label: "Included in DTI", className: "verified" };
+    }
+    return { label: "Excluded from DTI", className: "excluded" };
+}
 
-  const current=()=>records[$('caseSelect').value];
+function renderExpenses() {
+    const body = $("expenses");
+    body.replaceChildren();
 
-  let editing=null;
+    const amount = Number(selectedDossier?.monthlyDeclaredLivingExpense || 0);
+    const row = body.insertRow();
+    row.insertCell().textContent = "Declared monthly living expenses";
+    row.insertCell().textContent = amount > 0 ? money(amount) : "Not provided";
 
-  function totals(){
-    const r=current();
-    const expenses=r.expenses.reduce((a,x)=>a+x.amount,0);
-    const debts=r.debts.reduce((a,x)=>a+x.amount,0);
-    $('expenseCard').textContent=$('expenseTotal').textContent=money(expenses);
-    $('debtCard').textContent=$('debtTotal').textContent=money(debts);
-    $('outflowCard').textContent=money(expenses+debts);
-    $('warning').textContent=r.debts.some(x=>x.status==='Needs Review')?'⚠ Verify unreviewed debt payments and check for duplicate debts.':'';
-  }
+    $("expenseCard").textContent = amount > 0 ? money(amount) : "Not provided";
+    $("expenseTotal").textContent = amount > 0 ? money(amount) : "Not provided";
+    $("expenseSource").textContent = amount > 0
+        ? "Source: dossier declaration (read-only). Detailed category breakdown is not available from the current API."
+        : "The dossier does not contain a declared monthly living expense.";
+}
 
-  function amountInput(item,changed){
-    const input=document.createElement('input');
-    input.type='text';
-    input.inputMode='numeric';
-    input.setAttribute('aria-label',item.name+' monthly amount in VND');
-    input.value=item.amount.toLocaleString('en-US');
-    input.addEventListener(
-      'input',()=>{const digits=input.value.replace(/[^0-9]/g,'').slice(0,12);
-        const amount=Number(digits)||0;
-        if(amount!==item.amount)
-          {item.amount=amount;
-            changed?.();
-            $('notice').textContent='';
-          }
-          input.value=amount.toLocaleString('en-US');
-          totals();
+function renderObligations() {
+    const body = $("debts");
+    body.replaceChildren();
+
+    let total = 0;
+    let hasDuplicate = false;
+
+    if (!obligations.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 5;
+        cell.className = "empty-cell";
+        cell.textContent = "No existing obligations recorded for this case.";
+    }
+
+    for (const item of obligations) {
+        const included = item.isIncludedInDti === true;
+        const duplicate = item.isDuplicated === true;
+        const status = badgeFor(item);
+        const row = body.insertRow();
+
+        row.insertCell().textContent = `${item.obligationType || "Obligation"} · ${item.institutionName || "Institution not specified"}`;
+        row.insertCell().textContent = money(item.monthlyPayment);
+        row.insertCell().textContent = item.remainingTenorMonths != null
+            ? `${item.remainingTenorMonths} months`
+            : "Not provided";
+        row.insertCell().textContent = item.source || "Not specified";
+
+        const statusCell = row.insertCell();
+        const badge = document.createElement("span");
+        badge.className = `badge ${status.className}`;
+        badge.textContent = status.label;
+        statusCell.append(badge);
+
+        if (included) total += Number(item.monthlyPayment || 0);
+        if (duplicate) hasDuplicate = true;
+    }
+
+    $("debtCard").textContent = money(total);
+    $("debtTotal").textContent = money(total);
+
+    const living = Number(selectedDossier?.monthlyDeclaredLivingExpense || 0);
+    $("outflowCard").textContent = money(living + total);
+    $("warning").hidden = !hasDuplicate;
+    $("warningText").textContent = hasDuplicate
+        ? "The backend has flagged one or more obligations as possible duplicates. Review the records with the Checker/Backend team; this page does not change duplicate decisions."
+        : "";
+
+    $("debtCount").textContent = `${obligations.length} record${obligations.length === 1 ? "" : "s"}`;
+}
+
+function renderScheduleUnavailable() {
+    $("scheduleHead").replaceChildren();
+    $("schedule").replaceChildren();
+    const row = $("schedule").insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 2;
+    cell.className = "empty-cell";
+    cell.textContent = "A month-by-month repayment schedule is not provided by the current backend API.";
+}
+
+async function loadDossier(dossierId) {
+    if (!dossierId) return;
+    setBusy(true);
+    showNotice("Loading dossier and liabilities…");
+
+    try {
+        const [dossierResult, obligationsResult] = await Promise.all([
+            fetchDossierById(dossierId),
+            fetchObligations(dossierId)
+        ]);
+
+        selectedDossier = dossierResult || dossiers.find((item) => getDossierId(item) === dossierId) || null;
+        obligations = Array.isArray(obligationsResult) ? obligationsResult : [];
+
+        if (!selectedDossier) throw new Error("Dossier details were not returned by the backend.");
+
+        renderExpenses();
+        renderObligations();
+        renderScheduleUnavailable();
+        showNotice(`Loaded live data for ${selectedDossier.applicationId || selectedDossier.id}.`, "success");
+    } catch (error) {
+        selectedDossier = dossiers.find((item) => getDossierId(item) === dossierId) || null;
+        obligations = [];
+        renderExpenses();
+        renderObligations();
+        renderScheduleUnavailable();
+        showNotice(error.message || "Unable to load this case.", "error");
+    } finally {
+        setBusy(false);
+    }
+}
+
+async function loadDossiers() {
+    setBusy(true);
+    showNotice("Loading cases from backend…");
+
+    try {
+        const result = await fetchAllDossiers();
+        dossiers = Array.isArray(result) ? result : [];
+
+        const select = $("caseSelect");
+        select.replaceChildren();
+
+        const makerCases = dossiers.filter((item) =>
+            ["DRAFT", "REJECTED", "NEEDS_SUPPLEMENT", "IN_PROGRESS", "PENDING_REVIEW"].includes(
+                String(item.status || "").toUpperCase()
+            )
+        );
+        const available = makerCases.length ? makerCases : dossiers;
+
+        if (!available.length) {
+            select.add(new Option("No cases available", ""));
+            selectedDossier = null;
+            obligations = [];
+            renderExpenses();
+            renderObligations();
+            renderScheduleUnavailable();
+            showNotice("No dossiers were returned by the backend.");
+            return;
         }
-      );
-      return input;
-  }
 
-  function render(){
-    const r=current();
-    $('expenses').replaceChildren();
-    $('debts').replaceChildren();
-    for(const item of r.expenses){
-      const row=$('expenses').insertRow();
-      row.insertCell().textContent=item.name;
-      row.insertCell().append(amountInput(item));
-    }
-    for(const item of r.debts){
-      const row=$('debts').insertRow();
-      row.insertCell().textContent=item.name;
-      const badge=document.createElement('button');
-      badge.type='button';
-      const update=()=>{
-        badge.textContent=item.status;
-        badge.className='badge '+item.status.toLowerCase().replaceAll(' ','-');
-      };
-      row.insertCell().append(amountInput(item,()=>{item.status='Needs Review';
-        update();}));
-        update();
-        badge.addEventListener('click',()=>{editing=item;
-          $('reviewName').textContent=item.name+' · '+money(item.amount);
-          $('reviewStatus').value=item.status;
-          $('review').showModal();
-        });
-        row.insertCell().append(badge);
-      }
-      totals();
-  }
+        for (const dossier of available) {
+            select.add(new Option(getCaseLabel(dossier), getDossierId(dossier)));
+        }
 
-  function save(){
-    try{
-      localStorage.setItem(key,JSON.stringify(records));
-      $('notice').textContent='Draft saved on this browser.';
-      return true;
+        const requestedId = new URLSearchParams(location.search).get("caseId");
+        const selectedId = available.some((item) => getDossierId(item) === requestedId)
+            ? requestedId
+            : getDossierId(available[0]);
+        select.value = selectedId;
+        await loadDossier(selectedId);
+    } catch (error) {
+        showNotice(error.message || "Unable to load cases from backend.", "error");
+        $("caseSelect").replaceChildren(new Option("Unable to load cases", ""));
+        selectedDossier = null;
+        obligations = [];
+        renderExpenses();
+        renderObligations();
+    } finally {
+        setBusy(false);
     }
-    catch(e){
-      $('notice').textContent='Unable to save draft. Check browser storage settings.';
-      return false;
-    }
-  }
+}
 
-  $('caseSelect').addEventListener('change',()=>{$('notice').textContent='';
-    render();
-  });
-  $('save').addEventListener('click',save);
-  $('cancel').addEventListener('click',()=>$('review').close());
-  $('reviewForm').addEventListener('submit',e=>{e.preventDefault();
-    if(editing)editing.status=$('reviewStatus').value;
-    $('review').close();$('notice').textContent='';
-    render();
-  });
-  $('continue').addEventListener('click',()=>{
-    if(current().debts.some(x=>x.status==='Needs Review')&&!confirm('Some liabilities still need review. Continue with this draft?'))
-      return;
-    if(save())
-      location.href='./affordability-analysis.html?caseId='+encodeURIComponent($('caseSelect').value);
+function openCreateDialog() {
+    if (!selectedDossier) return;
+    if (!["DRAFT", "REJECTED"].includes(String(selectedDossier.status || "").toUpperCase())) {
+        showNotice("This dossier is not editable in its current status.", "error");
+        return;
+    }
+    $("obligationForm").reset();
+    $("obligationDialog").showModal();
+}
+
+async function submitNewObligation(event) {
+    event.preventDefault();
+    if (!selectedDossier || busy) return;
+
+    const institutionName = $("institutionName").value.trim();
+    const obligationType = $("obligationType").value.trim();
+    const monthlyPayment = Number($("monthlyPayment").value);
+    const totalBalance = Number($("totalBalance").value);
+    const remainingTenorRaw = $("remainingTenorMonths").value;
+    const interestRateRaw = $("interestRate").value;
+    const notes = $("obligationNotes").value.trim();
+
+    if (!institutionName || !obligationType || !Number.isFinite(monthlyPayment) || monthlyPayment < 0 || !Number.isFinite(totalBalance) || totalBalance < 0) {
+        showNotice("Please enter valid institution, obligation type, monthly payment and outstanding balance.", "error");
+        return;
+    }
+
+    const payload = {
+        dossierId: getDossierId(selectedDossier),
+        institutionName,
+        obligationType,
+        monthlyPayment,
+        totalBalance,
+        source: $("obligationSource").value,
+        isDuplicated: false,
+        isIncludedInDti: $("includeInDti").checked,
+        notes
+    };
+
+    if (remainingTenorRaw !== "") payload.remainingTenorMonths = Number(remainingTenorRaw);
+    if (interestRateRaw !== "") payload.interestRate = Number(interestRateRaw);
+
+    setBusy(true);
+    try {
+        await createObligation(payload);
+        $("obligationDialog").close();
+        showNotice("Obligation created successfully. Refreshing backend data…", "success");
+        await loadDossier(getDossierId(selectedDossier));
+    } catch (error) {
+        showNotice(error.message || "Unable to create obligation.", "error");
+    } finally {
+        setBusy(false);
+    }
+}
+
+async function init() {
+    const allowed = await requireRole("maker");
+    if (!allowed) return;
+
+    $("caseSelect").addEventListener("change", (event) => loadDossier(event.target.value));
+    $("add").addEventListener("click", openCreateDialog);
+    $("cancel").addEventListener("click", () => $("obligationDialog").close());
+    $("obligationForm").addEventListener("submit", submitNewObligation);
+    $("save").addEventListener("click", () => {
+        showNotice("There is no Save Draft endpoint for expense details yet. The displayed data is read from the backend.");
     });
-    render();
+    $("continue").addEventListener("click", () => {
+        if (!selectedDossier) return;
+        location.href = `./affordability-analysis.html?caseId=${encodeURIComponent(getDossierId(selectedDossier))}`;
+    });
+
+    await loadDossiers();
     window.lucide?.createIcons();
-})();
+}
+
+document.addEventListener("DOMContentLoaded", init);

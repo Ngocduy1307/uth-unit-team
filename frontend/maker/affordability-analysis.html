@@ -1,78 +1,132 @@
 <!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Affordability Analysis | FinSight AI</title>
-        <link rel="stylesheet" href="./maker-sidebar.css?v=20261216">
-        <link rel="stylesheet" href="./income-analysis.css?v=20261216">
-        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-        <script defer src="./maker-sidebar.js?v=20261216"></script>
-        <script type="module" src="./affordability-analysis.js?v=20261216"></script>
-    </head>
-    <body>
-        <aside id="maker-sidebar" class="sidebar"></aside>
-        <main>
-            <header class="topbar">
-                <h1>Affordability Analysis</h1>
-                <div class="topbar-right">
-                    <a class="btn-submit-approval" id="goReviewSubmitLink" href="./review-submit.html">Review &amp; Submit →</a>
-                    <div class="upload-account">
-                        <i data-lucide="bell" aria-hidden="true"></i>
-                        <span class="upload-account-avatar" aria-hidden="true">
-                            <i data-lucide="user-round"></i>
-                        </span>
-                        <div>
-                            <strong>MAK001</strong>
-                            <small>Maker</small>
-                        </div>
-                        <i data-lucide="chevron-down" aria-hidden="true"></i>
-                    </div>
-                </div>
-            </header>
-            <div class="content">
-                <section class="panel case-picker">
-                    <label for="dossierSelect">Hồ sơ (Dossier)</label>
-                    <select id="dossierSelect"></select>
-                    <button class="btn-secondary" type="button" id="refreshBtn">Làm mới</button>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Affordability Analysis | FinSight AI</title>
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./affordability-analysis.css">
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script type="module" src="./affordability-analysis.js"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+<body>
+    <aside id="maker-sidebar" class="sidebar"></aside>
+    <main>
+        <header class="topbar">
+            <h1>Affordability Analysis</h1>
+            <div class="profile">
+                <i data-lucide="bell"></i>
+                <span class="avatar"><i data-lucide="user-round"></i></span>
+                <div><strong id="makerId">MAK001</strong><small>Maker</small></div>
+                <i data-lucide="chevron-down"></i>
+            </div>
+        </header>
+        <div class="content">
+            <section class="card case-picker">
+                <label for="dossierSelect"><strong>Case</strong></label>
+                <select id="dossierSelect"></select>
+                <button class="secondary" id="refreshBtn" type="button">Refresh</button>
+                <a class="primary link-button" id="reviewSubmitLink" href="./review-submit.html">Review &amp; Submit</a>
+            </section>
+            <p id="statusMessage" role="status"></p>
+
+            <div class="metrics">
+                <section class="card metric">
+                    <span>Eligible Net Income</span>
+                    <strong id="eligibleIncome">—</strong>
+                    <small id="incomeMeta">—</small>
                 </section>
-                <div id="affStatusMsg" class="norm-status" role="status"></div>
-                <div class="metrics">
-                    <section class="metric blue">
-                        <i data-lucide="wallet"></i>
-                        <div>
-                            <strong>Eligible Income (I)</strong>
-                            <b id="affIncome">0đ</b>
-                            <small id="affMonths">0/6 months verified</small>
-                        </div>
-                    </section>
-                    <section class="metric purple">
-                        <i data-lucide="calculator"></i>
-                        <div>
-                            <strong>Estimated Residual (R)</strong>
-                            <b id="affResidual">0đ</b>
-                            <small id="affDti">DTI: -</small>
-                        </div>
-                    </section>
-                </div>
-                <section class="panel">
-                    <h2><i data-lucide="scale"></i> Chi tiết khả năng trả nợ</h2>
-                    <div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Chỉ tiêu</th>
-                                    <th>Giá trị (VND / %)</th>
-                                    <th>Ghi chú</th>
-                                </tr>
-                            </thead>
-                            <tbody id="affBreakdownRows">
-                                <tr><td colspan="3">Đang tải dữ liệu...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <section class="card metric">
+                    <span>Baseline Residual</span>
+                    <strong id="baselineResidual">—</strong>
+                    <small id="baselineDti">DTI: —</small>
                 </section>
             </div>
-        </main>
-    </body>
+
+            <section class="card">
+                <div class="section-heading">
+                    <h2>Affordability Assessment</h2>
+                    <span id="policyStatus" class="badge">Not assessed</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Metric</th><th>Value</th><th>Details</th></tr></thead>
+                        <tbody id="snapshotRows"><tr><td colspan="3">Select a case to load assessment data.</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="actions">
+                    <button class="primary" id="evaluateBtn" type="button">Calculate Affordability</button>
+                    <button class="secondary" id="historyBtn" type="button">View Assessment History</button>
+                </div>
+                <p class="hint" id="evaluateHint">The minimum living-expense floor must be confirmed by the project/business owner before calculation.</p>
+            </section>
+
+            <section class="card">
+                <div class="section-heading">
+                    <h2>Existing Obligations</h2>
+                    <button class="primary" id="addObligationBtn" type="button">+ Add Obligation</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Institution</th><th>Type</th><th>Monthly Payment</th><th>Balance</th><th>Source</th><th>Include in DTI</th></tr></thead>
+                        <tbody id="obligationRows"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+                <p class="hint">The current Backend provides APIs to list and add obligations. Update/delete endpoints are not available in the current API set.</p>
+            </section>
+
+            <section class="card" id="historyPanel" hidden>
+                <h2>Assessment History</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Version</th><th>Created</th><th>Residual</th><th>DTI</th><th>Policy</th></tr></thead>
+                        <tbody id="historyRows"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="obligationDialog">
+        <form id="obligationForm">
+            <h2>Add Existing Obligation</h2>
+            <label>Institution / Creditor<input name="institutionName" maxlength="255" required></label>
+            <label>Obligation Type<input name="obligationType" maxlength="32" required placeholder="e.g. PERSONAL_LOAN"></label>
+            <div class="form-grid">
+                <label>Monthly Payment (VND)<input name="monthlyPayment" type="number" min="0" step="1000" required></label>
+                <label>Total Balance (VND)<input name="totalBalance" type="number" min="0" step="1000" required></label>
+                <label>Remaining Tenor (months)<input name="remainingTenorMonths" type="number" min="0"></label>
+                <label>Interest Rate (%)<input name="interestRate" type="number" min="0" step="0.01"></label>
+            </div>
+            <label>Source
+                <select name="source" required>
+                    <option value="SELF_DECLARED">Self-declared</option>
+                    <option value="CIC">CIC</option>
+                    <option value="BANK_STATEMENT">Bank statement</option>
+                    <option value="OTHER">Other</option>
+                </select>
+            </label>
+            <label class="check-label"><input name="isIncludedInDti" type="checkbox" checked> Include in DTI</label>
+            <label>Notes<textarea name="notes" maxlength="500" rows="2"></textarea></label>
+            <div class="actions">
+                <button type="button" class="secondary" id="cancelObligation">Cancel</button>
+                <button type="submit" class="primary" id="saveObligation">Save Obligation</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="evaluateDialog">
+        <form id="evaluateForm">
+            <h2>Calculate Affordability</h2>
+            <p class="hint">Enter the confirmed minimum living-expense floor. Do not use an assumed default.</p>
+            <label>Floor Living Expenses (VND)<input name="floorLivingExpenses" type="number" min="0" step="1000" required></label>
+            <div class="actions">
+                <button type="button" class="secondary" id="cancelEvaluate">Cancel</button>
+                <button type="submit" class="primary" id="confirmEvaluate">Calculate</button>
+            </div>
+        </form>
+    </dialog>
+</body>
 </html>

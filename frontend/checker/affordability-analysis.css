@@ -1,0 +1,595 @@
+
+/* ================= AFFORDABILITY ANALYSIS ================= */
+
+:root {
+    --aff-background: #f7f6fc;
+    --aff-white: #ffffff;
+    --aff-text: #253047;
+    --aff-muted: #778196;
+    --aff-border: #e5e7ef;
+    --aff-primary: #5478df;
+}
+
+/* ================= PAGE BACKGROUND ================= */
+
+body {
+    margin: 0;
+    background: var(--aff-background) !important;
+    background-image: none !important;
+}
+
+.app-layout {
+    background: var(--aff-background) !important;
+    background-image: none !important;
+    min-height: 100vh;
+}
+
+.main-content {
+    min-width: 0;
+    flex: 1;
+    background: var(--aff-background) !important;
+    background-image: none !important;
+}
+
+.main-content::before,
+.main-content::after {
+    background-image: none !important;
+}
+
+/* ================= HEADER ================= */
+
+.aff-header {
+    min-height: 72px;
+    padding: 18px 28px;
+    background: var(--aff-white);
+    border-bottom: 1px solid var(--aff-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.aff-header h1 {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--aff-text);
+}
+
+.aff-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--aff-text);
+}
+
+.aff-user svg {
+    width: 23px;
+    height: 23px;
+    color: var(--aff-primary);
+}
+
+/* ================= WORKSPACE ================= */
+
+.aff-workspace {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    box-sizing: border-box;
+    background: var(--aff-background);
+    color: var(--aff-text);
+    min-height: calc(100vh - 72px);
+}
+
+.aff-workspace * {
+    box-sizing: border-box;
+}
+
+.aff-workspace [hidden] {
+    display: none !important;
+}
+
+/* ================= PAGE HEADING ================= */
+
+.aff-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.aff-heading h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--aff-text);
+}
+
+.aff-heading p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--aff-muted);
+}
+
+/* ================= MESSAGE ================= */
+
+.aff-message {
+    padding: 13px 16px;
+    background: #eef3ff;
+    color: #5478df;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.aff-message.warning {
+    background: #fff6e7;
+    color: #a66b20;
+}
+
+.aff-message.error {
+    background: #fff0f0;
+    color: #c24141;
+}
+
+.aff-message.success {
+    background: #e7f7ed;
+    color: #27824c;
+}
+
+/* ================= CARD ================= */
+
+.aff-card {
+    background: var(--aff-white);
+    border: 1px solid var(--aff-border);
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 0;
+}
+
+.aff-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 16px;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--aff-text);
+}
+
+.aff-card h3 svg {
+    width: 20px;
+    height: 20px;
+    color: var(--aff-primary);
+    flex-shrink: 0;
+}
+
+/* ================= CASE SELECTOR ================= */
+
+.aff-selector {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+}
+
+.aff-selector label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--aff-text);
+}
+
+.aff-selector select {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    background: var(--aff-white);
+    color: var(--aff-text);
+    border: 1px solid #dce0ea;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+}
+
+.aff-selector select:focus {
+    border-color: var(--aff-primary);
+    box-shadow: 0 0 0 3px #eef2ff;
+}
+
+/* ================= CASE INFORMATION ================= */
+
+.aff-case-info {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    padding: 18px 20px;
+}
+
+.aff-case-info > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.aff-case-info span {
+    font-size: 12px;
+    color: var(--aff-muted);
+}
+
+.aff-case-info strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--aff-text);
+    overflow-wrap: anywhere;
+}
+
+/* ================= FINANCIAL STATISTICS ================= */
+
+.aff-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.aff-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    min-height: 142px;
+    padding: 18px;
+    border-radius: 12px;
+}
+
+.aff-stat svg {
+    width: 23px;
+    height: 23px;
+}
+
+.aff-stat span {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.aff-stat strong {
+    font-size: clamp(18px, 1.6vw, 25px);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.aff-stat small {
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+.aff-stat.income {
+    background: #e7efff;
+    color: #4770c9;
+}
+
+.aff-stat.expense {
+    background: #fff0df;
+    color: #b77928;
+}
+
+.aff-stat.debt {
+    background: #f1e7ff;
+    color: #8956bf;
+}
+
+.aff-stat.payment {
+    background: #e5f5e9;
+    color: #398a59;
+}
+
+/* ================= TABLES ================= */
+
+.aff-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--aff-border);
+    border-radius: 8px;
+    margin-top: 12px;
+}
+
+.aff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.aff-table th {
+    padding: 13px 15px;
+    background: #f6f7fb;
+    color: #657087;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--aff-border);
+}
+
+.aff-table td {
+    padding: 14px 15px;
+    color: #344054;
+    border-bottom: 1px solid var(--aff-border);
+    vertical-align: middle;
+}
+
+.aff-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.aff-table tbody tr:hover {
+    background: #fafbff;
+}
+
+.aff-table td:first-child {
+    font-weight: 600;
+}
+
+.aff-table td:not(:first-child) {
+    font-variant-numeric: tabular-nums;
+}
+
+.aff-table td.aff-empty {
+    padding: 30px 16px;
+    text-align: center;
+    color: var(--aff-muted);
+    font-weight: 400;
+}
+
+.aff-table .negative {
+    color: #c24141;
+    font-weight: 600;
+}
+
+.aff-table .positive {
+    color: #27824c;
+    font-weight: 600;
+}
+
+.aff-table .unknown {
+    color: #a66b20;
+}
+
+/* ================= NOTES ================= */
+
+.aff-note {
+    margin: 14px 0 0;
+    color: var(--aff-muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.aff-note:empty {
+    display: none;
+}
+
+/* ================= SCENARIO TABS ================= */
+
+.aff-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--aff-border);
+    margin-bottom: 16px;
+    overflow-x: auto;
+}
+
+.aff-tabs button {
+    padding: 11px 18px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--aff-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.aff-tabs button:hover {
+    color: var(--aff-primary);
+    background: #f6f8ff;
+}
+
+.aff-tabs button.active {
+    color: var(--aff-primary);
+    background: #eef3ff;
+    border-bottom-color: var(--aff-primary);
+    border-radius: 6px 6px 0 0;
+}
+
+/* ================= MONTHLY ANALYSIS ================= */
+
+.aff-card .aff-message.warning {
+    margin-top: 16px;
+}
+
+#worstMonth {
+    margin-left: 4px;
+    font-weight: 650;
+}
+
+/* ================= POLICY ASSESSMENT ================= */
+
+.aff-policy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    background: #f8f9fc;
+    padding: 18px;
+    border-radius: 8px;
+}
+
+.aff-policy-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.aff-policy-grid span {
+    color: var(--aff-muted);
+    font-size: 12px;
+}
+
+.aff-policy-grid strong {
+    color: var(--aff-text);
+    font-size: 15px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+#policyStatus.success {
+    color: #27824c;
+}
+
+#policyStatus.warning {
+    color: #a66b20;
+}
+
+#policyStatus.danger,
+#policyStatus.error {
+    color: #c24141;
+}
+
+/* ================= BUTTONS ================= */
+
+.aff-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 16px;
+    min-height: 38px;
+    border: 1px solid #dce0ea;
+    border-radius: 7px;
+    background: var(--aff-white);
+    color: var(--aff-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.aff-btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.aff-btn:hover:not(:disabled) {
+    background: #eef2ff;
+    color: var(--aff-primary);
+}
+
+.aff-btn.primary {
+    background: var(--aff-primary);
+    border-color: var(--aff-primary);
+    color: #ffffff;
+}
+
+.aff-btn.primary:hover:not(:disabled) {
+    background: #4264c5;
+    color: #ffffff;
+}
+
+.aff-btn:disabled,
+.aff-btn[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ================= FOOTER ACTIONS ================= */
+
+.aff-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 4px 0 12px;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 1200px) {
+
+    .aff-workspace {
+        padding: 22px;
+    }
+
+    .aff-stats,
+    .aff-case-info {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+
+    .aff-header {
+        padding: 16px;
+    }
+
+    .aff-header h1 {
+        font-size: 19px;
+    }
+
+    .aff-workspace {
+        padding: 16px;
+        gap: 14px;
+    }
+
+    .aff-heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .aff-selector {
+        flex-wrap: wrap;
+    }
+
+    .aff-selector select {
+        flex-basis: 100%;
+    }
+
+    .aff-card {
+        padding: 15px;
+    }
+
+    .aff-policy-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .aff-actions {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .aff-stats,
+    .aff-case-info {
+        grid-template-columns: 1fr;
+    }
+
+    .aff-actions .aff-btn {
+        width: 100%;
+    }
+}

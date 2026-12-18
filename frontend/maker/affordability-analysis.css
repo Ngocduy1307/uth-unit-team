@@ -1,0 +1,302 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font: 15px/1.45 "Segoe UI", Arial, sans-serif;
+    color: #172033;
+    background: #e8edfc;
+}
+
+main {
+    min-height: 100vh;
+    margin-left: 250px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #eff2ffb8,
+            #e4eafa99
+        ),
+        url("../assets/app-background.webp")
+        center/cover no-repeat;
+}
+
+.topbar,
+.profile,
+.case-picker,
+.section-heading,
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.topbar {
+    justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid #c7d2ef;
+}
+
+.topbar h1 {
+    margin: 0;
+    font-size: 24px;
+}
+
+.profile small {
+    display: block;
+    color: #64748b;
+}
+
+.avatar {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: white;
+    background: #2596f5;
+}
+
+.content {
+    display: grid;
+    gap: 18px;
+    padding: 22px;
+}
+
+.card {
+    padding: 20px;
+    border-radius: 14px;
+    background: #fffffffa;
+    box-shadow: 0 3px 10px #29345b15;
+}
+
+.case-picker select {
+    flex: 1;
+    min-width: 150px;
+}
+
+select,
+input,
+textarea,
+button {
+    font: inherit;
+    border-radius: 8px;
+}
+
+select,
+input,
+textarea {
+    padding: 9px 10px;
+    border: 1px solid #bfc3d0;
+    background: white;
+    color: inherit;
+}
+
+button,
+.link-button {
+    border: 0;
+    padding: 10px 15px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.primary {
+    color: white;
+    background: linear-gradient(110deg, #4279f5, #9234e8);
+}
+
+.secondary {
+    color: #7041c5;
+    background: white;
+    border: 1px solid #8b62d9;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.metric {
+    display: grid;
+    gap: 5px;
+}
+
+.metric strong {
+    font-size: 25px;
+    color: #4b55bd;
+}
+
+.metric small,
+.hint {
+    color: #64748b;
+}
+
+.section-heading {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+}
+
+.section-heading h2 {
+    margin: 0;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    margin-top: 14px;
+}
+
+table {
+    width: 100%;
+    min-width: 600px;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+th,
+td {
+    padding: 11px 9px;
+    text-align: left;
+    border-bottom: 1px solid #e1e2e9;
+}
+
+th {
+    background: #eee3fa;
+}
+
+.badge {
+    padding: 5px 11px;
+    border-radius: 20px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.badge.pass {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.badge.fail {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.badge.review {
+    background: #ffebd0;
+    color: #a15d16;
+}
+
+.actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+#statusMessage {
+    margin: 0;
+    color: #2563eb;
+}
+
+#statusMessage.error {
+    color: #dc2626;
+}
+
+dialog {
+    width: min(560px, calc(100% - 28px));
+    border: 0;
+    border-radius: 14px;
+    padding: 24px;
+    color: inherit;
+}
+
+dialog::backdrop {
+    background: #20203e70;
+}
+
+dialog form {
+    display: grid;
+    gap: 12px;
+}
+
+dialog label {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+dialog input,
+dialog select,
+dialog textarea {
+    width: 100%;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.check-label input {
+    width: auto;
+}
+
+#historyPanel[hidden] {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    main {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 620px) {
+    .content {
+        padding: 12px;
+    }
+
+    .card {
+        padding: 14px;
+    }
+
+    .metrics,
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .topbar h1 {
+        font-size: 19px;
+    }
+
+    .case-picker {
+        flex-wrap: wrap;
+    }
+
+    .case-picker select {
+        flex-basis: 100%;
+    }
+}

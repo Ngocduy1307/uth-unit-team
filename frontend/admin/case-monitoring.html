@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Case Monitoring | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
+    <link rel="stylesheet" href="./case-monitoring.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./admin-sidebar.js" defer></script>
+    <script type="module" src="./case-monitoring.js?v=20261216-api"></script>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside id="admin-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+
+            <header class="header">
+
+                <h1>Case Monitoring</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification"
+                            type="button"
+                            aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong id="adminName">Admin</strong>
+                            <span>Administrator</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <!-- MAIN CONTENT -->
+
+            <div class="cm-content" id="caseWorkspace" hidden>
+
+                <div class="cm-heading">
+
+                    <p>
+                        Monitor customer cases and review progress.
+                    </p>
+
+                    <span class="cm-demo-label">Demo data</span>
+
+                </div>
+
+                <!-- STATISTICS -->
+
+                <section class="cm-statistics">
+
+                    <article class="cm-stat-card cm-total">
+
+                        <div class="cm-stat-icon">
+                            <i data-lucide="folder"></i>
+                        </div>
+
+                        <strong id="totalCases">--</strong>
+                        <span>Total Cases</span>
+
+                    </article>
+
+                    <article class="cm-stat-card cm-progress">
+
+                        <div class="cm-stat-icon">
+                            <i data-lucide="loader"></i>
+                        </div>
+
+                        <strong id="progressCases">--</strong>
+                        <span>In Progress</span>
+
+                    </article>
+
+                    <article class="cm-stat-card cm-pending">
+
+                        <div class="cm-stat-icon">
+                            <i data-lucide="clock"></i>
+                        </div>
+
+                        <strong id="pendingCases">--</strong>
+                        <span>Pending Review</span>
+
+                    </article>
+
+                    <article class="cm-stat-card cm-completed">
+
+                        <div class="cm-stat-icon">
+                            <i data-lucide="circle-check"></i>
+                        </div>
+
+                        <strong id="completedCases">--</strong>
+                        <span>Reviewed Complete</span>
+
+                    </article>
+
+                </section>
+
+                <!-- CASE LIST -->
+
+                <section class="cm-panel">
+
+                    <div class="cm-panel-heading">
+
+                        <div>
+                            <h2>Customer Cases</h2>
+                            <p>Track case status and assigned staff.</p>
+                        </div>
+
+                        <span class="cm-readonly">
+                            <i data-lucide="eye"></i>
+                            Read Only
+                        </span>
+
+                    </div>
+
+                    <!-- FILTERS -->
+
+                    <div class="cm-filter-bar">
+
+                        <div class="cm-search">
+
+                            <i data-lucide="search"></i>
+
+                            <input type="search"
+                                   id="searchInput"
+                                   placeholder="Search cases..."
+                                   aria-label="Search cases">
+
+                        </div>
+
+                        <select id="statusFilter"
+                                aria-label="Filter by status">
+
+                            <option value="All">All Statuses</option>
+                            <option value="Draft">Draft</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Pending Review">Pending Review</option>
+                            <option value="In Review">In Review</option>
+                            <option value="Changes Requested">Changes Requested</option>
+                            <option value="Reviewed Complete">Reviewed Complete</option>
+
+                        </select>
+
+                        <select id="makerFilter"
+                                aria-label="Filter by Maker">
+
+                            <option value="All">All Makers</option>
+
+                        </select>
+
+                        <select id="checkerFilter"
+                                aria-label="Filter by Checker">
+
+                            <option value="All">All Checkers</option>
+
+                        </select>
+
+                        <button id="resetFilter"
+                                class="cm-secondary-btn"
+                                type="button">
+
+                            <i data-lucide="rotate-ccw"></i>
+                            Reset
+
+                        </button>
+
+                    </div>
+
+                    <!-- CASE TABLE -->
+
+                    <div class="cm-table-wrapper">
+
+                        <table class="cm-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Case ID</th>
+                                    <th>Customer</th>
+                                    <th>Maker</th>
+                                    <th>Checker</th>
+                                    <th>Version</th>
+                                    <th>Last Updated</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="caseTableBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- PAGINATION -->
+
+                    <div class="cm-footer">
+
+                        <span id="resultCount">Showing 0 cases</span>
+
+                        <div class="cm-pagination">
+
+                            <button id="prevPage"
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled>
+
+                                <i data-lucide="chevron-left"></i>
+
+                            </button>
+
+                            <span id="pageNumber">1 / 1</span>
+
+                            <button id="nextPage"
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled>
+
+                                <i data-lucide="chevron-right"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- CASE DETAILS DIALOG -->
+
+    <dialog id="caseDialog"
+            class="cm-dialog"
+            aria-labelledby="dialogTitle">
+
+        <div class="cm-dialog-header">
+
+            <div>
+                <h2 id="dialogTitle">Case Details</h2>
+                <p id="dialogCaseId"></p>
+            </div>
+
+            <button id="closeDialog"
+                    type="button"
+                    aria-label="Close details">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <!-- STATUS -->
+
+        <div class="cm-detail-status" id="detailStatus"></div>
+
+        <!-- GENERAL INFORMATION -->
+
+        <section class="cm-detail-section">
+
+            <h3>General Information</h3>
+
+            <div id="caseInformation"
+                 class="cm-detail-grid">
+            </div>
+
+        </section>
+
+        <!-- ASSIGNED STAFF -->
+
+        <section class="cm-detail-section">
+
+            <h3>Assigned Staff</h3>
+
+            <div id="assignedStaff"
+                 class="cm-detail-grid">
+            </div>
+
+        </section>
+
+        <!-- REVIEW PROGRESS -->
+
+        <section class="cm-detail-section">
+
+            <h3>Review Progress</h3>
+
+            <div id="reviewProgress"
+                 class="cm-review-progress">
+            </div>
+
+        </section>
+
+        <p class="cm-note">
+            Demo information for monitoring purposes only.
+            Administrators cannot modify financial results
+            or approve credit applications from this page.
+        </p>
+
+        <div class="cm-dialog-footer">
+
+            <button id="doneDialog"
+                    class="cm-primary-btn"
+                    type="button">
+
+                Close
+
+            </button>
+
+        </div>
+
+    </dialog>
+
+</body>
+</html>

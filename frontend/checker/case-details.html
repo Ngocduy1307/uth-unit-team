@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Case Details | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./case-details.css?v=20261216-api">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js" defer></script>
+    <script type="module" src="./case-details.js?v=20261216-api"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <aside id="checker-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="header">
+                <h1>Case Details</h1>
+
+                <div class="header-actions">
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong id="checkerName">Checker</strong>
+                            <span>Checker</span>
+                        </div>
+
+
+                    </div>
+                </div>
+            </header>
+
+            <div class="details-content">
+
+                <!-- NO CASE SELECTED -->
+                <section class="detail-panel case-selector">
+                    <div><label for="caseSelect">Select case</label><select id="caseSelect" disabled><option value="">Select a case</option></select></div>
+                    <button class="secondary-btn" id="refreshBtn" type="button" disabled><i data-lucide="refresh-cw"></i> Refresh</button>
+                </section>
+                <section id="emptyState" class="page-message" role="status" aria-live="polite">
+
+                    <i data-lucide="info"></i>
+                    <p id="emptyMessage">Loading cases...</p>
+                </section>
+
+                <div id="caseContent">
+
+                    <!-- CASE HEADER -->
+                    <section class="case-banner">
+
+                        <div class="case-heading">
+
+                            <div class="case-icon">
+                                <i data-lucide="folder-open"></i>
+                            </div>
+
+                            <div>
+                                <h2 id="caseId">—</h2>
+                                <p id="caseCustomer">—</p>
+                            </div>
+
+                        </div>
+
+                        <div class="case-badges">
+
+                            <span class="frozen-badge">
+                                <i data-lucide="layers"></i>
+                                <span id="caseVersion">—</span>
+                            </span>
+
+                            <span id="caseStatus" class="status-badge">
+                                —
+                            </span>
+
+                        </div>
+
+                    </section>
+
+                    <!-- READ ONLY NOTICE -->
+                    <div class="readonly-notice">
+
+                        <i data-lucide="shield-check"></i>
+
+                        <div>
+                            <strong>Read-only Case Information</strong>
+
+                            <p>
+                                Review the case information returned by the backend. Changes are not available on this page.
+                            </p>
+                        </div>
+
+                        
+
+                    </div>
+
+                    <!-- INFORMATION -->
+                    <div class="information-grid">
+
+                        <!-- CUSTOMER INFORMATION -->
+                        <section class="detail-panel">
+
+                            <div class="panel-heading">
+                                <i data-lucide="user-round"></i>
+                                <h3>Customer Information</h3>
+                            </div>
+
+                            <div class="info-grid">
+
+                                <div class="info-item">
+                                    <span>Customer Name</span>
+                                    <strong id="customerName">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Customer ID</span>
+                                    <strong id="customerId">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Application ID</span>
+                                    <strong id="applicationId">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Bank Code</span>
+                                    <strong id="bankCode">—</strong>
+                                </div>
+
+                            </div>
+
+                        </section>
+
+                        <!-- LOAN INFORMATION -->
+                        <section class="detail-panel">
+
+                            <div class="panel-heading">
+                                <i data-lucide="wallet"></i>
+                                <h3>Loan Information</h3>
+                            </div>
+
+                            <div class="info-grid">
+
+                                <div class="info-item">
+                                    <span>Proposed Loan Amount</span>
+                                    <strong id="loanAmount">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Loan Term</span>
+                                    <strong id="loanTerm">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Loan Product</span>
+                                    <strong id="loanProduct">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Declared Monthly Income</span>
+                                    <strong id="declaredIncome">—</strong>
+                                </div>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+                    <!-- SUBMISSION INFORMATION -->
+                    <section class="detail-panel">
+
+                        <div class="panel-heading">
+                            <i data-lucide="clipboard-list"></i>
+                            <h3>Submission Information</h3>
+                        </div>
+
+                        <div class="submission-grid">
+
+                            <div class="info-item">
+                                <span>Maker</span>
+                                <strong id="submittedBy">—</strong>
+                            </div>
+
+                            <div class="info-item">
+                                <span>Submitted Date</span>
+                                <strong id="submittedDate">—</strong>
+                            </div>
+
+                            <div class="info-item">
+                                <span>Assigned Checker</span>
+                                <strong id="assignedChecker">—</strong>
+                            </div>
+
+                            <div class="info-item">
+                                <span>Case Version</span>
+                                <strong id="submissionVersion">—</strong>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- EVIDENCE SUMMARY -->
+                    <section class="detail-panel">
+
+                        <div class="panel-heading">
+                            <i data-lucide="files"></i>
+                            <h3>Evidence Summary</h3>
+                        </div>
+
+                        <div class="evidence-grid">
+
+                            <div class="evidence-card">
+                                <span>Total Documents</span>
+                                <strong id="totalDocuments">—</strong>
+                            </div>
+
+                            <div class="evidence-card accepted">
+                                <span>Accepted</span>
+                                <strong id="acceptedDocuments">—</strong>
+                            </div>
+
+                            <div class="evidence-card pending">
+                                <span>Pending Review</span>
+                                <strong id="pendingDocuments">—</strong>
+                            </div>
+
+                            <div class="evidence-card flagged">
+                                <span>Flagged</span>
+                                <strong id="flaggedDocuments">—</strong>
+                            </div>
+
+                        </div>
+                        <p id="documentMessage" class="detail-note">Select a case to load documents.</p>
+
+                    </section>
+
+                    <!-- REVIEW PROGRESS -->
+                    <section class="detail-panel">
+
+                        <div class="panel-heading">
+                            <i data-lucide="list-checks"></i>
+                            <h3>Review Progress</h3>
+                        </div>
+
+                        <div class="review-steps">
+
+                            <div id="detailsStep" class="review-step">
+                                <div class="step-icon">
+                                    <i data-lucide="check"></i>
+                                </div>
+                                <strong>Case Details</strong>
+                                <span id="detailsStepStatus">Not selected</span>
+                            </div>
+
+                            <div class="review-step">
+                                <div class="step-icon">2</div>
+                                <strong>Document Review</strong>
+                                <span>Not verified</span>
+                            </div>
+
+                            <div class="review-step">
+                                <div class="step-icon">3</div>
+                                <strong>Financial Review</strong>
+                                <span>Not verified</span>
+                            </div>
+
+                            <div class="review-step">
+                                <div class="step-icon">4</div>
+                                <strong>Affordability</strong>
+                                <span>Not verified</span>
+                            </div>
+
+                            <div class="review-step">
+                                <div class="step-icon">5</div>
+                                <strong>Decision</strong>
+                                <span>Not verified</span>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- ACTION -->
+                    <div class="details-actions">
+
+                        <a href="./customer-cases.html"
+                           class="secondary-btn">
+
+                            <i data-lucide="list-checks"></i>
+                            Review Queue
+
+                        </a>
+
+                        <a id="startReview" class="primary-btn" aria-disabled="true" tabindex="-1">
+
+                            <span id="reviewButtonLabel">
+                                Document Review
+                            </span>
+
+                            <i data-lucide="arrow-right"></i>
+
+                        </a>
+
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

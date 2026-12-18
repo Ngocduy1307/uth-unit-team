@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review Queue | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./customer-cases.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js" defer></script>
+
+    <!-- API MODULE -->
+    <script type="module" src="./customer-cases.js?v=2"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <aside id="checker-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="header">
+                <h1>Review Queue</h1>
+
+                <div class="header-actions">
+                    <button class="notification" type="button"
+                            aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong id="checkerName">Checker</strong>
+                            <span>Checker</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+                    </div>
+                </div>
+            </header>
+
+            <div class="queue-content">
+
+                <p class="page-description">
+                    Review customer cases submitted by Makers.
+                </p>
+
+                <!-- STATISTICS -->
+                <section class="queue-statistics">
+
+                    <button class="queue-card pending-card"
+                            type="button"
+                            data-status="Pending Review"
+                            aria-pressed="false">
+                        <i data-lucide="clock"></i>
+                        <strong id="pendingCount">--</strong>
+                        <span>Pending Review</span>
+                    </button>
+
+                    <button class="queue-card review-card"
+                            type="button"
+                            data-status="In Review"
+                            aria-pressed="false">
+                        <i data-lucide="folder-open"></i>
+                        <strong id="reviewCount">--</strong>
+                        <span>In Review</span>
+                    </button>
+
+                    <button class="queue-card returned-card"
+                            type="button"
+                            data-status="Changes Requested"
+                            aria-pressed="false">
+                        <i data-lucide="undo-2"></i>
+                        <strong id="returnedCount">--</strong>
+                        <span>Changes Requested</span>
+                    </button>
+
+                </section>
+
+                <!-- REVIEW QUEUE -->
+                <section class="queue-panel">
+
+                    <div class="queue-panel-header">
+                        <h2>Submitted Cases</h2>
+
+                        <span id="dataStatus"
+                              class="demo-label"
+                              role="status"
+                              aria-live="polite">
+                            Loading...
+                        </span>
+                    </div>
+
+                    <!-- SEARCH AND FILTER -->
+                    <div class="filter-bar">
+
+                        <div class="search-box">
+                            <i data-lucide="search"></i>
+
+                            <input
+                                type="search"
+                                id="searchInput"
+                                aria-label="Search cases"
+                                placeholder="Search case ID or customer..."
+                            >
+                        </div>
+
+                        <div class="filter-actions">
+
+                            <select id="statusFilter"
+                                    aria-label="Filter by status">
+
+                                <option value="All">
+                                    All Statuses
+                                </option>
+
+                                <option value="Pending Review">
+                                    Pending Review
+                                </option>
+
+                                <option value="In Review">
+                                    In Review
+                                </option>
+
+                                <option value="Changes Requested">
+                                    Changes Requested
+                                </option>
+
+                            </select>
+
+                            <button id="resetFilter"
+                                    class="reset-btn"
+                                    type="button">
+                                <i data-lucide="rotate-ccw"></i>
+                                Reset
+                            </button>
+
+                            <!-- REFRESH API DATA -->
+                            <button id="refreshData"
+                                    class="reset-btn"
+                                    type="button"
+                                    aria-label="Refresh case data">
+                                <i data-lucide="refresh-cw"></i>
+                                Refresh
+                            </button>
+
+                        </div>
+                    </div>
+
+                    <!-- TABLE -->
+                    <div class="queue-table-wrapper">
+
+                        <table class="queue-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Case ID</th>
+                                    <th>Customer</th>
+                                    <th>Submitted by</th>
+                                    <th>Version</th>
+                                    <th>Last Updated</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="queueTableBody">
+                                <tr>
+                                    <td colspan="7">
+                                        Loading cases...
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- FOOTER -->
+                    <div class="queue-footer">
+
+                        <span id="resultCount">
+                            Loading cases...
+                        </span>
+
+                        <div class="pagination">
+
+                            <button id="prevPage"
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled>
+                                <i data-lucide="chevron-left"></i>
+                            </button>
+
+                            <span id="pageNumber">1 / 1</span>
+
+                            <button id="nextPage"
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled>
+                                <i data-lucide="chevron-right"></i>
+                            </button>
+
+                        </div>
+                    </div>
+
+                </section>
+
+            </div>
+        </main>
+    </div>
+</body>
+</html>

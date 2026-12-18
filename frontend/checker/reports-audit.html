@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports &amp; Audit | FinSight AI</title>
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="./reports-audit.css?v=2">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js?v=20261216-final" defer></script>
+    <script type="module" src="./reports-audit.js?v=2"></script>
+</head>
+<body>
+<div class="app-layout">
+    <aside id="checker-sidebar"></aside>
+    <main class="main-content">
+        <header class="workflow-header">
+            <h1>Reports &amp; Audit</h1>
+            <div class="workflow-user">
+                <div class="wf-avatar"><i data-lucide="user-round"></i></div>
+                <div><strong id="checkerName">Checker</strong><small>Checker</small></div>
+            </div>
+        </header>
+        <div class="workflow-content">
+
+            <div class="wf-top"><h2>Review Reports</h2><div class="wf-links"><button id="exportBtn" class="wf-btn" disabled><i data-lucide="download"></i> Export summary CSV</button><button id="refreshBtn" class="wf-btn" disabled><i data-lucide="refresh-cw"></i> Refresh</button></div></div>
+            <div class="wf-message" id="pageMessage" role="status" aria-live="polite">Loading report...</div>
+            <div class="wf-stats">
+                <div class="wf-stat"><span>Total Cases</span><strong id="totalCases">—</strong></div>
+                <div class="wf-stat amber"><span>Pending Review</span><strong id="pendingCount">—</strong></div>
+                <div class="wf-stat purple"><span>In Review</span><strong id="inReviewCount">—</strong></div>
+                <div class="wf-stat green"><span>Approved</span><strong id="approvedCount">—</strong></div>
+            </div>
+            <div class="wf-grid">
+                <section class="wf-card"><h2><i data-lucide="chart-no-axes-column"></i> Current Case Status</h2><div class="wf-bar-list" id="statusBars"><p class="wf-note">Loading...</p></div></section>
+                <section class="wf-card">
+                    <h2><i data-lucide="clipboard-list"></i> Report Information</h2>
+                    <dl class="wf-info">
+                        <div><dt>Rejected</dt><dd id="rejectedCount">—</dd></div>
+                        <div><dt>Returned</dt><dd id="returnedCount">—</dd></div>
+                        <div><dt>Draft</dt><dd id="draftCount">—</dd></div>
+                        <div><dt>Other / Unknown</dt><dd id="otherCount">—</dd></div>
+                        <div><dt>Recorded Review Cases</dt><dd id="recordedCount">—</dd></div>
+                        <div><dt>Last Refreshed</dt><dd id="lastRefreshed">—</dd></div>
+                    </dl>
+                    <p class="wf-note">Summary of dossiers returned to the authenticated Checker by the backend. CSV contains aggregate counts only.</p>
+                </section>
+            </div>
+            <section class="wf-card">
+                <h2><i data-lucide="shield-check"></i> Latest Recorded Review Information</h2>
+                <div class="wf-table-wrap">
+                    <table class="wf-table">
+                        <thead><tr><th>Case ID</th><th>Checker</th><th>Reviewed At</th><th>Current Status</th><th>Action</th></tr></thead>
+                        <tbody id="auditRows"><tr><td colspan="5" class="wf-empty">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+                <p class="wf-note">This is a dossier summary, not a complete audit trail. A dedicated audit-event API is required for immutable event history, actors, changes, and timestamps.</p>
+                <div class="wf-links"><a class="wf-btn" href="./review-history.html">View Review History</a></div>
+            </section>
+
+        </div>
+    </main>
+</div>
+</body>
+</html>

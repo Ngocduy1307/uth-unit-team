@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review &amp; Decision | FinSight AI</title>
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="./review-decision.css?v=2">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js?v=20261216-final" defer></script>
+    <script type="module" src="./review-decision.js?v=2"></script>
+</head>
+<body>
+<div class="app-layout">
+    <aside id="checker-sidebar"></aside>
+    <main class="main-content">
+        <header class="workflow-header">
+            <h1>Review &amp; Decision</h1>
+            <div class="workflow-user">
+                <div class="wf-avatar"><i data-lucide="user-round"></i></div>
+                <div><strong id="checkerName">Checker</strong><small>Checker</small></div>
+            </div>
+        </header>
+        <div class="workflow-content">
+
+            <div class="wf-top"><h2>Case Review</h2><button id="refreshBtn" class="wf-btn" disabled><i data-lucide="refresh-cw"></i> Refresh</button></div>
+            <div class="wf-message" id="pageMessage" role="status" aria-live="polite">Loading cases...</div>
+            <section class="wf-card wf-filters">
+                <div class="wf-field wide"><label for="caseSelect">Case</label><select id="caseSelect" disabled><option value="">Select a case</option></select></div>
+                <a class="wf-btn" href="./customer-cases.html">Review Queue</a>
+            </section>
+            <div class="wf-grid">
+                <section class="wf-card">
+                    <h2><i data-lucide="file-text"></i> Case Summary</h2>
+                    <dl class="wf-info">
+                        <div><dt>Case ID</dt><dd id="caseId">—</dd></div>
+                        <div><dt>Customer</dt><dd id="customerName">—</dd></div>
+                        <div><dt>Maker</dt><dd id="makerId">—</dd></div>
+                        <div><dt>Assigned Checker</dt><dd id="assignedChecker">—</dd></div>
+                        <div><dt>Version</dt><dd id="version">—</dd></div>
+                        <div><dt>Current Status</dt><dd><span class="wf-badge" id="caseStatus">—</span></dd></div>
+                        <div><dt>Submitted At</dt><dd id="submittedAt">—</dd></div>
+                        <div><dt>Reviewed At</dt><dd id="reviewedAt">—</dd></div>
+                    </dl>
+                </section>
+                <section class="wf-card">
+                    <h2><i data-lucide="list-checks"></i> Review References</h2>
+                    <p class="wf-note">Open the case information and supporting review pages before recording a decision. This page does not calculate or recommend lending outcomes.</p>
+                    <div class="wf-links">
+                        <a class="wf-btn" data-case-page="case-details.html" aria-disabled="true" tabindex="-1">Case Details</a>
+                        <a class="wf-btn" data-case-page="document-review.html" aria-disabled="true" tabindex="-1">Document Review</a>
+                        <a class="wf-btn" data-case-page="financial-review.html" aria-disabled="true" tabindex="-1">Financial Review</a>
+                        <a class="wf-btn" data-case-page="affordability-analysis.html" aria-disabled="true" tabindex="-1">Affordability Analysis</a>
+                    </div>
+                    <p class="wf-note">Submitted documents: <strong id="documentCount">—</strong></p>
+                    <p class="wf-note">Review completion is not supplied by the current API.</p>
+                </section>
+            </div>
+            <section class="wf-card">
+                <h2><i data-lucide="message-square"></i> Recorded Decision</h2>
+                <p class="wf-note">Backend decision comment:</p><p id="recordedComment">—</p>
+                <div class="wf-field">
+                    <label for="decisionComment">Checker comment</label>
+                    <textarea id="decisionComment" rows="4" disabled placeholder="Enter a review comment..."></textarea>
+                </div>
+                <label class="wf-check"><input id="confirmReviewed" type="checkbox" disabled> I have reviewed the case and supporting information.</label>
+                <p id="decisionHelp" class="wf-note">Select a case to view available actions.</p>
+                <div class="wf-actions">
+                    <a href="./review-history.html" class="wf-btn">Review History</a>
+                    <div><button id="rejectBtn" class="wf-btn danger" disabled>Reject / Return</button><button id="approveBtn" class="wf-btn primary" disabled>Approve</button></div>
+                </div>
+            </section>
+            <dialog class="wf-confirm" id="decisionDialog" aria-labelledby="dialogTitle">
+                <h2 id="dialogTitle">Confirm decision</h2><p id="dialogMessage"></p>
+                <div class="wf-actions"><button id="cancelDecision" class="wf-btn">Cancel</button><button id="submitDecision" class="wf-btn primary">Confirm</button></div>
+            </dialog>
+
+        </div>
+    </main>
+</div>
+</body>
+</html>
