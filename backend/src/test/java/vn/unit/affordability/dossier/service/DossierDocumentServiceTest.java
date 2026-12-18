@@ -12,8 +12,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import vn.unit.affordability.dossier.dto.DossierDocumentResponse;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.model.DossierDocument;
+import vn.unit.affordability.dossier.model.EvidenceRecord;
 import vn.unit.affordability.dossier.repository.DossierDocumentRepository;
 import vn.unit.affordability.dossier.repository.DossierRepository;
+import vn.unit.affordability.dossier.repository.EvidenceRecordRepository;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
@@ -43,6 +45,9 @@ class DossierDocumentServiceTest {
     private DossierDocumentRepository dossierDocumentRepository;
 
     @Mock
+    private EvidenceRecordRepository evidenceRecordRepository;
+
+    @Mock
     private AuditLogRepository auditLogRepository;
 
     @TempDir
@@ -52,15 +57,23 @@ class DossierDocumentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DossierDocumentService(dossierRepository, dossierDocumentRepository, auditLogRepository);
+        service = new DossierDocumentService(
+                dossierRepository,
+                dossierDocumentRepository,
+                evidenceRecordRepository,
+                auditLogRepository
+        );
         ReflectionTestUtils.setField(service, "documentsDir", tempDir.toString());
     }
 
     @Test
-    @DisplayName("Uploads valid PDF document, stores physical file, and writes audit log")
+    @DisplayName("Uploads valid PDF document, auto-creates Evidence, stores file, and writes audit log")
     void shouldUploadValidDocument() {
         Dossier dossier = Dossier.builder().id("dos-1").status("DRAFT").build();
         when(dossierRepository.findById("dos-1")).thenReturn(Optional.of(dossier));
+        when(evidenceRecordRepository.findByDossierIdAndFileTypeOrderByVersionDesc("dos-1", "BANK_STATEMENT"))
+                .thenReturn(List.of());
+        when(evidenceRecordRepository.save(any(EvidenceRecord.class))).thenAnswer(inv -> inv.getArgument(0));
         when(dossierDocumentRepository.save(any(DossierDocument.class))).thenAnswer(inv -> inv.getArgument(0));
         when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -74,10 +87,14 @@ class DossierDocumentServiceTest {
         DossierDocumentResponse res = service.uploadDocument("dos-1", file, "BANK_STATEMENT", "maker01");
 
         assertNotNull(res.getId());
+        assertNotNull(res.getEvidenceId());
+        assertEquals("RECEIVED", res.getVerificationStatus());
+        assertEquals("PENDING", res.getOcrStatus());
         assertEquals("dos-1", res.getDossierId());
         assertEquals("BANK_STATEMENT", res.getDocumentType());
         assertEquals("bank_statement.pdf", res.getFileName());
         assertTrue(Files.exists(Path.of(res.getStoragePath())));
+        verify(evidenceRecordRepository).save(any(EvidenceRecord.class));
         verify(auditLogRepository).save(any(AuditLog.class));
     }
 

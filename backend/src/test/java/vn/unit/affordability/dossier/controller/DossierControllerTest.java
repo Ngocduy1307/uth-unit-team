@@ -14,11 +14,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.service.DossierService;
 import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
 import vn.unit.affordability.shared.exception.GlobalExceptionHandler;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -136,6 +138,13 @@ class DossierControllerTest {
                         .dmnGateStatus("READY")
                         .build())
                 .transactions(List.of())
+                .reviewHistory(List.of(ReviewHistoryItemResponse.builder()
+                        .action("SUBMIT")
+                        .actorId("maker01")
+                        .actorRole("MAKER")
+                        .note("Submitted")
+                        .timestamp(OffsetDateTime.now())
+                        .build()))
                 .build();
 
         when(dossierService.getReviewDetail("dos-1")).thenReturn(detail);
@@ -145,7 +154,29 @@ class DossierControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.dossier.status").value("PENDING_APPROVAL"))
-                .andExpect(jsonPath("$.data.incomeSummary.dmnGateStatus").value("READY"));
+                .andExpect(jsonPath("$.data.incomeSummary.dmnGateStatus").value("READY"))
+                .andExpect(jsonPath("$.data.reviewHistory[0].action").value("SUBMIT"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/dossiers/{id}/review-history returns review history")
+    void shouldReturnReviewHistory() throws Exception {
+        when(dossierService.getReviewHistory("dos-1")).thenReturn(List.of(
+                ReviewHistoryItemResponse.builder()
+                        .action("APPROVE")
+                        .actorId("checker01")
+                        .actorRole("CHECKER")
+                        .note("Approved")
+                        .timestamp(OffsetDateTime.now())
+                        .build()
+        ));
+
+        mockMvc.perform(get("/api/v1/dossiers/dos-1/review-history")
+                        .header("X-Actor-Roles", "MAKER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].action").value("APPROVE"))
+                .andExpect(jsonPath("$.data[0].actorId").value("checker01"));
     }
 
     @Test

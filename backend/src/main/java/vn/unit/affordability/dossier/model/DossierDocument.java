@@ -48,6 +48,9 @@ public class DossierDocument {
     @Column(name = "uploaded_by", length = 64, nullable = false)
     private String uploadedBy;
 
+    @Column(name = "evidence_id", length = 36)
+    private String evidenceId;
+
     @CreationTimestamp
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private OffsetDateTime uploadedAt;

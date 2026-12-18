@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
+import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
@@ -20,6 +22,8 @@ import vn.unit.affordability.statement.service.StatementService;
 import vn.unit.affordability.workflow.service.DossierWorkflowService;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -175,5 +179,52 @@ class DossierServiceTest {
         );
         assertEquals("REJECTED", rejected.getStatus());
         assertEquals("Missing June payslip", rejected.getCheckerComment());
+    }
+
+    @Test
+    @DisplayName("Should return review history for dossier and embed it in review-detail")
+    void shouldReturnReviewHistoryAndIncludeInReviewDetail() {
+        Dossier dossier = Dossier.builder().id("dos-4").status("APPROVED").build();
+        OffsetDateTime now = OffsetDateTime.now();
+        AuditLog approveLog = AuditLog.builder()
+                .id("log-2")
+                .dossierId("dos-4")
+                .action("APPROVE")
+                .actorId("checker01")
+                .actorRole("CHECKER")
+                .reason("Approved after verification")
+                .createdAt(now)
+                .build();
+        AuditLog submitLog = AuditLog.builder()
+                .id("log-1")
+                .dossierId("dos-4")
+                .action("SUBMIT")
+                .actorId("maker01")
+                .actorRole("MAKER")
+                .reason("Submitted for review")
+                .createdAt(now.minusMinutes(10))
+                .build();
+
+        when(dossierRepository.existsById("dos-4")).thenReturn(true);
+        when(dossierRepository.findById("dos-4")).thenReturn(Optional.of(dossier));
+        when(auditLogRepository.findByDossierIdAndActionInOrderByCreatedAtDesc(
+                eq("dos-4"),
+                eq(List.of("SUBMIT", "REJECT", "APPROVE"))
+        )).thenReturn(List.of(approveLog, submitLog));
+        when(incomeAggregationService.getIncomeSummary("dos-4"))
+                .thenReturn(IncomeSummaryResponse.builder().dossierId("dos-4").build());
+        when(statementService.getTransactionsByDossierId("dos-4")).thenReturn(List.of());
+
+        List<ReviewHistoryItemResponse> history = dossierService.getReviewHistory("dos-4");
+        assertEquals(2, history.size());
+        assertEquals("APPROVE", history.get(0).getAction());
+        assertEquals("checker01", history.get(0).getActorId());
+        assertEquals("CHECKER", history.get(0).getActorRole());
+        assertEquals("Approved after verification", history.get(0).getNote());
+        assertEquals(now, history.get(0).getTimestamp());
+
+        DossierReviewDetailResponse detail = dossierService.getReviewDetail("dos-4");
+        assertEquals(2, detail.getReviewHistory().size());
+        assertEquals("SUBMIT", detail.getReviewHistory().get(1).getAction());
     }
 }

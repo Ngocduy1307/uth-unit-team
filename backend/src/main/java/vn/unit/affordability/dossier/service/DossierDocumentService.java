@@ -8,22 +8,29 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.unit.affordability.dossier.dto.DossierDocumentResponse;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.model.DossierDocument;
+import vn.unit.affordability.dossier.model.EvidenceRecord;
 import vn.unit.affordability.dossier.repository.DossierDocumentRepository;
 import vn.unit.affordability.dossier.repository.DossierRepository;
+import vn.unit.affordability.dossier.repository.EvidenceRecordRepository;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +55,7 @@ public class DossierDocumentService {
 
     private final DossierRepository dossierRepository;
     private final DossierDocumentRepository dossierDocumentRepository;
+    private final EvidenceRecordRepository evidenceRecordRepository;
     private final AuditLogRepository auditLogRepository;
 
     @Value("${app.storage.documents-dir:./uploads/dossiers}")
@@ -80,11 +88,11 @@ public class DossierDocumentService {
             throw new BusinessValidationException("Invalid file storage path");
         }
 
+        byte[] fileBytes;
         try {
+            fileBytes = file.getBytes();
             Files.createDirectories(dossierDir);
-            try (InputStream inputStream = file.getInputStream()) {
-                Files.copy(inputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
-            }
+            Files.write(targetPath, fileBytes);
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to store uploaded file: " + ex.getMessage(), ex);
         }
@@ -92,6 +100,17 @@ public class DossierDocumentService {
         String contentType = file.getContentType() != null && !file.getContentType().isBlank()
                 ? file.getContentType()
                 : "application/octet-stream";
+
+        EvidenceRecord evidence = createLinkedEvidence(
+                dossierId,
+                safeFileName,
+                computeSha256(fileBytes),
+                normalizedDocType,
+                targetPath.toString(),
+                actorId,
+                file.getSize(),
+                contentType
+        );
 
         DossierDocument entity = DossierDocument.builder()
                 .id(docId)
@@ -102,6 +121,7 @@ public class DossierDocumentService {
                 .fileSize(file.getSize())
                 .storagePath(targetPath.toString())
                 .uploadedBy(actorId)
+                .evidenceId(evidence.getId())
                 .build();
 
         DossierDocument saved = dossierDocumentRepository.save(entity);
@@ -114,14 +134,23 @@ public class DossierDocumentService {
                 actorId,
                 "Maker uploaded dossier document"
         );
-        return toResponse(saved);
+        return toResponse(saved, evidence);
     }
 
     public List<DossierDocumentResponse> getDocuments(String dossierId) {
         requireDossier(dossierId);
-        return dossierDocumentRepository.findByDossierIdOrderByUploadedAtDesc(dossierId)
-                .stream()
-                .map(this::toResponse)
+        List<DossierDocument> documents = dossierDocumentRepository.findByDossierIdOrderByUploadedAtDesc(dossierId);
+        List<String> evidenceIds = documents.stream()
+                .map(DossierDocument::getEvidenceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<String, EvidenceRecord> evidenceById = evidenceIds.isEmpty()
+                ? Map.of()
+                : evidenceRecordRepository.findAllById(evidenceIds).stream()
+                .collect(Collectors.toMap(EvidenceRecord::getId, Function.identity()));
+        return documents.stream()
+                .map(doc -> toResponse(doc, doc.getEvidenceId() != null ? evidenceById.get(doc.getEvidenceId()) : null))
                 .toList();
     }
 
@@ -221,7 +250,55 @@ public class DossierDocumentService {
         auditLogRepository.save(log);
     }
 
-    private DossierDocumentResponse toResponse(DossierDocument entity) {
+    private EvidenceRecord createLinkedEvidence(
+            String dossierId,
+            String fileName,
+            String fileHash,
+            String fileType,
+            String storagePath,
+            String actorId,
+            long fileSizeBytes,
+            String mimeType) {
+        List<EvidenceRecord> existingVersions =
+                evidenceRecordRepository.findByDossierIdAndFileTypeOrderByVersionDesc(dossierId, fileType);
+        int nextVersion = 1;
+        if (!existingVersions.isEmpty()) {
+            nextVersion = existingVersions.get(0).getVersion() + 1;
+            for (EvidenceRecord existing : existingVersions) {
+                if (Boolean.TRUE.equals(existing.getIsLatest())) {
+                    existing.setIsLatest(false);
+                    evidenceRecordRepository.save(existing);
+                }
+            }
+        }
+        EvidenceRecord evidence = EvidenceRecord.builder()
+                .id(UUID.randomUUID().toString())
+                .dossierId(dossierId)
+                .fileName(fileName)
+                .fileHash(fileHash)
+                .fileType(fileType)
+                .storagePath(storagePath)
+                .status("RECEIVED")
+                .ocrStatus("PENDING")
+                .uploadedBy(actorId)
+                .fileSizeBytes(fileSizeBytes)
+                .mimeType(mimeType)
+                .version(nextVersion)
+                .isLatest(true)
+                .build();
+        return evidenceRecordRepository.save(evidence);
+    }
+
+    private String computeSha256(byte[] bytes) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(bytes));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 algorithm not available", ex);
+        }
+    }
+
+    private DossierDocumentResponse toResponse(DossierDocument entity, EvidenceRecord evidence) {
         return DossierDocumentResponse.builder()
                 .id(entity.getId())
                 .dossierId(entity.getDossierId())
@@ -232,6 +309,9 @@ public class DossierDocumentService {
                 .storagePath(entity.getStoragePath())
                 .uploadedBy(entity.getUploadedBy())
                 .uploadedAt(entity.getUploadedAt())
+                .evidenceId(entity.getEvidenceId())
+                .verificationStatus(evidence != null ? evidence.getStatus() : null)
+                .ocrStatus(evidence != null ? evidence.getOcrStatus() : null)
                 .build();
     }
 }
