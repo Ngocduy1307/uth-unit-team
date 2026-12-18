@@ -172,13 +172,48 @@ async function loadCase(id, expectedVersion = null) {
         setMessage("");
         setText("documentMessage", "Loading documents...");
         try {
-            const documents = await apiRequest("/dossiers/" + encodeURIComponent(id) + "/documents");
+            const base = "/dossiers/" + encodeURIComponent(id);
+            const [docs, evidence] = await Promise.allSettled([
+                apiRequest(base + "/documents"),
+                apiRequest(base + "/evidences?latestOnly=true")
+            ]);
+
             if (ticket !== requestNumber) return;
-            if (!Array.isArray(documents)) throw new Error("Invalid document response.");
-            setText("totalDocuments", documents.length);
-            setText("documentMessage", documents.length
-                ? "Document list loaded. Review status counts are not provided by the current API."
-                : "No uploaded documents. Review status counts are unavailable.");
+
+            const messages = [];
+
+            if (docs.status === "fulfilled" && Array.isArray(docs.value)) {
+                setText("totalDocuments", docs.value.length);
+                messages.push("Uploaded documents: " + docs.value.length);
+            } else {
+                setText("totalDocuments", "—");
+                messages.push("Unable to load documents.");
+                if (docs.status === "rejected") console.error(docs.reason);
+            }
+
+            if (evidence.status === "fulfilled" && Array.isArray(evidence.value)) {
+                const records = evidence.value;
+                const count = status => records.filter(
+                    item => String(item?.status || "").toUpperCase() === status
+                ).length;
+
+                messages.push(
+                    "Latest evidence records: " + records.length,
+                    "Received: " + count("RECEIVED"),
+                    "Extracted: " + count("EXTRACTED"),
+                    "Failed: " + count("FAILED")
+                );
+            } else {
+                messages.push("Unable to load evidence.");
+                if (evidence.status === "rejected") console.error(evidence.reason);
+            }
+
+            setText("acceptedDocuments", "—");
+            setText("pendingDocuments", "—");
+            setText("flaggedDocuments", "—");
+
+            messages.push("Checker review counts are unavailable.");
+            setText("documentMessage", messages.join(" · "));
         } catch (error) {
             if (ticket !== requestNumber) return;
             console.error("Cannot load documents:", error);

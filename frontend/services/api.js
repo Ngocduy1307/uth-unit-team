@@ -160,6 +160,10 @@ export function fetchObligations(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/obligations`);
 }
 
+export function fetchDossierDocuments(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/documents`);
+}
+
 export function createObligation(payload) {
     return apiRequest("/obligations", {
         method: "POST",

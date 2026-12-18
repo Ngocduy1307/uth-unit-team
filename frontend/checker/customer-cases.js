@@ -37,6 +37,7 @@ const statusClasses = {
 };
 
 const statusLabels = {
+    PENDING_APPROVAL: "Pending Review",
     PENDING_REVIEW: "Pending Review",
     IN_REVIEW: "In Review",
     CHANGES_REQUESTED: "Changes Requested"
@@ -63,7 +64,7 @@ function mapDossier(item) {
         maker:
             item.makerId || "Unavailable",
 
-        version: null,
+        version: item.version ?? null,
 
         updatedAt:
             item.updatedAt || null,
@@ -328,9 +329,9 @@ function renderTable() {
             const version = document.createElement("span");
 
             version.className = "version-badge";
-            version.textContent = "Unavailable";
+            version.textContent = item.version == null ? "Unavailable" : "V" + item.version;
 
-            version.title =
+            version.title = item.version != null ? "" :
                 "Analysis version is not provided by the current API.";
 
             versionCell.append(version);

@@ -29,7 +29,7 @@ export async function getCurrentUser() {
 
 // Mapping trạng thái Dashboard
 export const CHECKER_STATUSES = {
-    pendingReview: ["PENDING_REVIEW"],
+    pendingReview: ["PENDING_APPROVAL", "PENDING_REVIEW"],
     inReview: ["IN_REVIEW"],
     changesRequested: ["CHANGES_REQUESTED"],
     completedCases: ["COMPLETED", "COMPLETE"]
