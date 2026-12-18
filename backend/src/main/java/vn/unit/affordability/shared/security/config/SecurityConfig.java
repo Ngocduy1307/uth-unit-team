@@ -95,6 +95,18 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/obligations", "/api/v1/financial/evaluate").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/income/match").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/payroll").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/dossiers/*/expenses",
+                                "/api/v1/dossiers/*/debts",
+                                "/api/v1/dossiers/*/debts/*/repayment-schedules",
+                                "/api/v1/dossiers/*/payroll-deductions").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/v1/dossiers/*/expenses/*",
+                                "/api/v1/dossiers/*/debts/*").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/v1/dossiers/*/expenses/*",
+                                "/api/v1/dossiers/*/debts/*",
+                                "/api/v1/dossiers/*/payroll-deductions/*").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/dossiers/*/income/sources/*/status").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("MAKER", "CHECKER", "ADMIN")
                         .anyRequest().authenticated()
@@ -121,7 +133,8 @@ public class SecurityConfig {
                 "X-Requested-With",
                 "X-Actor-Id",
                 "X-Actor-Roles",
-                "X-Bank-Id"
+                "X-Bank-Id",
+                "Idempotency-Key"
         ));
         config.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
         config.setAllowCredentials(true);
