@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 class CaseCreate(BaseModel):
     external_case_id: str
     bank_id: str
-    analysis_date: datetime | None = None
+    analysis_date: date | None = None
 
 class CaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -69,7 +69,7 @@ class EmploymentIn(BaseModel):
     work_address: str | None = None
     start_date: date | None = None
     end_date: date | None = None
-    monthly_income_declared: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=2)
+    monthly_income_declared: Decimal | None = Field(default=None, gt=0, max_digits=24, decimal_places=6)
     income_basis: str | None = Field(default=None, pattern="^(NET|GROSS)$")
     income_currency: str = "VND"
     is_current: bool = True
@@ -211,6 +211,9 @@ class EvidenceReviewIn(BaseModel):
     decision_code: str = Field(min_length=3, max_length=40)
     reason: str = Field(min_length=8, max_length=1000)
     evidence_refs: list[UUID] = Field(default_factory=list, max_length=20)
+    # Required only for CONFIRMED_DUPLICATE: the Maker explicitly identifies
+    # which member of the exact candidate pair is excluded from observed totals.
+    duplicate_transaction_id: UUID | None = None
 
     @field_validator("reason")
     @classmethod

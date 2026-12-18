@@ -39,7 +39,8 @@ from app.data_handoff import (latest_attestation as _v10_latest_attestation,
                               latest_declarations as _v10_latest_declarations,
                               evaluate_data_readiness as _v10_evaluate_data_readiness,
                               build_financial_input_payload as _v10_build_financial_input_payload,
-                              validate_declaration_payload as _v10_validate_declaration_payload)
+                              validate_declaration_payload as _v10_validate_declaration_payload,
+                              FINANCIAL_INPUT_CONTRACT_VERSION as _v10_financial_input_contract_version)
 
 
 def _assert_case_bank_scope(case, x_actor_id: str | None, x_actor_roles: str | None, x_bank_id: str | None):
@@ -1305,6 +1306,8 @@ def _review_out(row):
         return None
     return {"id": str(row.id), "decision_code": row.decision_code, "reason": row.reason,
             "reviewed_by": row.reviewed_by, "reviewer_role": row.reviewer_role,
+            "resolved_duplicate_transaction_id": (str(row.resolved_duplicate_transaction_id)
+                                                    if row.resolved_duplicate_transaction_id else None),
             "evidence_refs": row.evidence_refs, "created_at": row.created_at}
 
 
@@ -1370,7 +1373,8 @@ def case_evidence_provenance(case_id: UUID, db: Session = Depends(get_db),
             "MATCH" if tx.document_id and str(tx.document_id) in case_document_ids else
             "MISSING_OR_CROSS_CASE" if tx.document_id else "UNLINKED"
         ),
-        "source_row": tx.source_row, "transaction_date": tx.transaction_date,
+        "source_row": tx.source_row, "source_page": tx.source_page,
+        "transaction_date": tx.transaction_date.isoformat() if tx.transaction_date else None,
         "description": tx.description, "amount_vnd": str(tx.amount_vnd) if tx.amount_vnd is not None else None,
         "direction": tx.direction, "category": tx.category, "review_status": tx.review_status,
     } for tx in transaction_rows_all]
@@ -1512,11 +1516,26 @@ def list_transaction_duplicate_candidates(case_id: UUID, db: Session = Depends(g
             source_doc_in_case = bool(tx.document_id and str(tx.document_id) in case_document_ids)
             return {"id": str(tx.id), "document_id": str(tx.document_id) if source_doc_in_case else None,
                 "source_document_integrity": "MATCH" if source_doc_in_case else "MISSING_OR_CROSS_CASE" if tx.document_id else "UNLINKED",
-                "source_row": tx.source_row, "date": tx.transaction_date, "amount_vnd": str(tx.amount_vnd),
+                "source_row": tx.source_row, "source_page": tx.source_page,
+                "date": tx.transaction_date.isoformat() if tx.transaction_date else None,
+                "amount_vnd": str(tx.amount_vnd) if tx.amount_vnd is not None else None,
                 "direction": tx.direction, "description": tx.description}
+        selected_duplicate = (transaction_map.get(latest_review.resolved_duplicate_transaction_id)
+                              if latest_review and latest_review.resolved_duplicate_transaction_id else None)
+        confirmed_duplicate_is_current = bool(
+            latest_review and latest_review.decision_code == "CONFIRMED_DUPLICATE"
+            and latest_review.resolved_duplicate_transaction_id in {candidate.left_transaction_id,
+                                                                    candidate.right_transaction_id}
+            and selected_duplicate is not None
+            and selected_duplicate.review_status == "DUPLICATE"
+            and selected_duplicate.document_id is not None
+            and str(selected_duplicate.document_id) in case_document_ids
+        )
         review_status = (
             "PENDING_REVIEW" if latest_review is None else
-            "NEEDS_MORE_EVIDENCE" if latest_review.decision_code == "NEEDS_MORE_EVIDENCE" else
+            "PENDING_REVIEW" if latest_review.decision_code == "NEEDS_MORE_EVIDENCE" else
+            "PENDING_REVIEW" if (latest_review.decision_code == "CONFIRMED_DUPLICATE"
+                                  and not confirmed_duplicate_is_current) else
             "REVIEWED"
         )
         output.append({"id": str(candidate.id), "fingerprint_sha256": candidate.fingerprint_sha256,
@@ -1536,32 +1555,104 @@ def _record_evidence_review(*, case_id: UUID, target_type: str, target_id: UUID,
     }
     if payload.decision_code not in allowed_by_type[target_type]:
         raise HTTPException(422, f"Unsupported decision_code for {target_type}")
+
+    # Validate every evidence reference before mutating source rows. This keeps
+    # validation failures side-effect free even when a caller reuses a Session.
     refs = set(payload.evidence_refs)
     if refs:
         found = {row.id for row in db.query(models.Document).filter(
             models.Document.case_id == case_id, models.Document.id.in_(refs)).all()}
         if refs != found:
             raise HTTPException(422, "evidence_refs must point to documents in the same case")
+
     if target_type == "RECONCILIATION_RUN" and payload.decision_code in {"CONFIRMED_MATCH", "CONFIRMED_VARIANCE"}:
         target = db.query(models.EvidenceReconciliationRun).filter_by(id=target_id, case_id=case_id).first()
+        if target is None:
+            raise HTTPException(404, "Reconciliation run not found")
         required_refs = {target.pdf_document_id, target.csv_document_id}
         if not required_refs.issubset(refs):
             raise HTTPException(422, "Confirmed reconciliation review must reference both source documents")
-    if target_type == "TRANSACTION_DUPLICATE" and payload.decision_code in {"CONFIRMED_DUPLICATE", "NOT_DUPLICATE"}:
-        target = db.query(models.TransactionDuplicateCandidate).filter_by(id=target_id, case_id=case_id).first()
-        transactions = db.query(models.Transaction).filter(
+
+    resolved_duplicate_transaction_id = None
+    previous_transaction_review_status = None
+    duplicate_source_changed = False
+    if target_type == "TRANSACTION_DUPLICATE":
+        # Serialize concurrent Maker decisions for this exact pair.
+        target = (db.query(models.TransactionDuplicateCandidate)
+                  .filter_by(id=target_id, case_id=case_id).with_for_update().first())
+        if target is None:
+            raise HTTPException(404, "Duplicate candidate not found")
+        pair_ids = {target.left_transaction_id, target.right_transaction_id}
+        if len(pair_ids) != 2:
+            raise HTTPException(409, "Duplicate candidate must identify two distinct transactions")
+        # Lock source rows in deterministic order. This also protects against
+        # overlapping duplicate candidates racing to exclude the same row.
+        transactions = (db.query(models.Transaction).filter(
             models.Transaction.case_id == case_id,
-            models.Transaction.id.in_([target.left_transaction_id, target.right_transaction_id])).all()
-        if len(transactions) != 2 or any(tx.document_id is None for tx in transactions):
-            raise HTTPException(409, "Cannot resolve duplicate candidate because one or both transactions lack a source document")
-        required_refs = {tx.document_id for tx in transactions}
-        if not required_refs.issubset(refs):
-            raise HTTPException(422, "Resolved duplicate review must reference the source documents for both transactions")
+            models.Transaction.id.in_(list(pair_ids)))
+            .order_by(models.Transaction.id).with_for_update().all())
+        if len(transactions) != 2 or {tx.id for tx in transactions} != pair_ids:
+            raise HTTPException(409, "Duplicate candidate no longer resolves to two same-case transactions")
+
+        previous_review = (db.query(models.EvidenceReviewDecision)
+                           .filter_by(case_id=case_id, target_type="TRANSACTION_DUPLICATE", target_id=target_id)
+                           .order_by(models.EvidenceReviewDecision.created_at.desc(),
+                                     models.EvidenceReviewDecision.id.desc()).first())
+        previous_resolved_id = getattr(previous_review, "resolved_duplicate_transaction_id", None)
+        previous_status = getattr(previous_review, "previous_transaction_review_status", None)
+        old_duplicate = next((tx for tx in transactions if tx.id == previous_resolved_id), None)
+        old_exclusion_is_active = bool(
+            previous_review and previous_review.decision_code == "CONFIRMED_DUPLICATE"
+            and old_duplicate is not None and old_duplicate.review_status == "DUPLICATE")
+
+        if payload.decision_code == "CONFIRMED_DUPLICATE":
+            if payload.duplicate_transaction_id is None or payload.duplicate_transaction_id not in pair_ids:
+                raise HTTPException(422, "CONFIRMED_DUPLICATE must identify exactly one transaction from this candidate pair")
+            resolved_duplicate_transaction_id = payload.duplicate_transaction_id
+        elif payload.duplicate_transaction_id is not None:
+            raise HTTPException(422, "duplicate_transaction_id is allowed only for CONFIRMED_DUPLICATE")
+
+        # A confirmed decision must retain both source documents in the case.
+        # Do this before touching transaction.review_status.
+        if payload.decision_code in {"CONFIRMED_DUPLICATE", "NOT_DUPLICATE"}:
+            if any(tx.document_id is None for tx in transactions):
+                raise HTTPException(409, "Cannot resolve duplicate candidate because one or both transactions lack a source document")
+            required_refs = {tx.document_id for tx in transactions}
+            if not required_refs.issubset(refs):
+                raise HTTPException(422, "Resolved duplicate review must reference the source documents for both transactions")
+        elif payload.evidence_refs and any(tx.document_id is None for tx in transactions):
+            raise HTTPException(409, "Duplicate evidence review contains a transaction without a source document")
+
+        selected = next((tx for tx in transactions if tx.id == resolved_duplicate_transaction_id), None)
+        if selected is not None:
+            if selected.document_id is None:
+                raise HTTPException(409, "Selected duplicate transaction has no same-case source document")
+            if selected.review_status == "DUPLICATE" and not (
+                old_exclusion_is_active and previous_resolved_id == selected.id
+            ):
+                raise HTTPException(409, "Selected transaction is already excluded by another duplicate review")
+            # Re-confirming the same row must preserve the original pre-exclusion
+            # state rather than recording DUPLICATE as its own prior state.
+            previous_transaction_review_status = (
+                previous_status if old_exclusion_is_active and previous_resolved_id == selected.id
+                else selected.review_status
+            )
+
+        # Apply the new decision only after every validation above has passed.
+        if old_exclusion_is_active and old_duplicate is not None:
+            old_duplicate.review_status = previous_status or "NEEDS_REVIEW"
+            duplicate_source_changed = True
+        if selected is not None:
+            selected.review_status = "DUPLICATE"
+            duplicate_source_changed = True
+
     role = "MAKER"
     review = models.EvidenceReviewDecision(
         case_id=case_id, target_type=target_type, target_id=target_id,
         reconciliation_run_id=target_id if target_type == "RECONCILIATION_RUN" else None,
         duplicate_candidate_id=target_id if target_type == "TRANSACTION_DUPLICATE" else None,
+        resolved_duplicate_transaction_id=resolved_duplicate_transaction_id,
+        previous_transaction_review_status=previous_transaction_review_status,
         decision_code=payload.decision_code, reason=payload.reason.strip(),
         evidence_refs=[str(x) for x in payload.evidence_refs], reviewed_by=actor[:160], reviewer_role=role,
     )
@@ -1571,13 +1662,23 @@ def _record_evidence_review(*, case_id: UUID, target_type: str, target_id: UUID,
         entity_type=target_type.lower(), entity_id=str(target_id), details={
             "review_id": str(review.id), "decision_code": payload.decision_code,
             "reviewer_role": role, "evidence_refs": [str(x) for x in payload.evidence_refs],
+            "resolved_duplicate_transaction_id": str(resolved_duplicate_transaction_id) if resolved_duplicate_transaction_id else None,
         }))
+    if duplicate_source_changed:
+        # Keep the source exclusion/restoration and the observed-ledger rebuild
+        # in one transaction so no stale total can be handed off between them.
+        db.flush()
+        from app.ledger import rebuild_observed_income_ledger
+        rebuild_observed_income_ledger(db, case_id)
     db.commit()
     db.refresh(review)
     return {"id": str(review.id), "target_type": target_type, "target_id": str(target_id),
             "decision_code": review.decision_code, "reviewed_by": review.reviewed_by,
             "reviewer_role": review.reviewer_role, "reason": review.reason,
-            "evidence_refs": review.evidence_refs, "created_at": review.created_at,
+            "evidence_refs": review.evidence_refs,
+            "resolved_duplicate_transaction_id": (str(review.resolved_duplicate_transaction_id)
+                                                    if review.resolved_duplicate_transaction_id else None),
+            "created_at": review.created_at,
             "camunda_task_completion_required": True,
             "note": "Đây là bản ghi review bất biến; Backend/Camunda vẫn quản lý task và chuyển trạng thái workflow."}
 
@@ -3552,7 +3653,8 @@ def create_case_input_review(
         ).all()
         related_transactions = db.query(models.Transaction).filter(
             models.Transaction.case_id == case_id,
-            models.Transaction.transaction_date.like(f"{month_key}%"),
+            models.Transaction.transaction_date >= target.period_month,
+            models.Transaction.transaction_date < next_month,
         ).all()
         source_ids = {row.document_id for row in related_payroll if row.document_id}
         source_ids.update(row.document_id for row in related_transactions if row.document_id)
@@ -3643,7 +3745,7 @@ def create_financial_input_bundle(
     db.add(models.AuditEvent(case_id=case_id, actor=actor[:100], action="FINANCIAL_INPUT_BUNDLE_CREATED",
         entity_type="case_financial_input_bundle", entity_id=str(row.id),
         details={"bundle_no": row.bundle_no, "bundle_sha256": digest,
-                 "contract_version": "DATA_AI_FINANCIAL_INPUT_V1"}))
+                 "contract_version": _v10_financial_input_contract_version}))
     _enqueue_case_workflow_event(db, case, "FINANCIAL_INPUT_BUNDLE_READY", {
         "financial_input_bundle_id": str(row.id), "readiness_status": row.readiness_status},
         idempotency_key=f"FINANCIAL_INPUT_BUNDLE:{row.id}")

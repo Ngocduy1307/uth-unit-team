@@ -7,6 +7,7 @@ from pathlib import Path
 from sqlalchemy.engine import make_url
 
 from app.security import parse_assertion_keys
+from app.config import DATA_AI_SCHEMA_VERSION
 
 
 PRODUCTION_ENVS = {"production", "prod", "staging"}
@@ -69,8 +70,8 @@ def production_configuration_issues(settings) -> list[str]:
             or len(str(settings.export_encryption_key_reference or "")) < 8
             or _is_placeholder(settings.export_encryption_key_reference)):
         issues.append("Export volume encryption must be platform-managed KMS with a non-placeholder key reference")
-    if str(getattr(settings, "required_flyway_version", "")) != "18":
-        issues.append("REQUIRED_FLYWAY_VERSION must be 18 for the V10.0 DATA-AI input-handoff release")
+    if str(getattr(settings, "required_flyway_version", "")) != DATA_AI_SCHEMA_VERSION:
+        issues.append(f"REQUIRED_FLYWAY_VERSION must be {DATA_AI_SCHEMA_VERSION} for this DATA-AI database release")
     if getattr(settings, "require_scope_consent", False) is not True:
         issues.append("REQUIRE_SCOPE_CONSENT must be true so OCR cannot run before Backend scope/consent attestation")
 

@@ -285,12 +285,20 @@ def test_evidence_review_rejects_short_reason_and_invalid_decision():
 
 
 def test_duplicate_confirmation_is_blocked_when_source_documents_are_missing():
+    from app import models
+    left_id, right_id = uuid4(), uuid4()
+    candidate = SimpleNamespace(left_transaction_id=left_id, right_transaction_id=right_id)
+
     class StubQuery:
         def __init__(self, rows):
             self.rows = rows
         def filter(self, *args, **kwargs):
             return self
         def filter_by(self, **kwargs):
+            return self
+        def order_by(self, *args, **kwargs):
+            return self
+        def with_for_update(self, *args, **kwargs):
             return self
         def all(self):
             return self.rows
@@ -299,20 +307,155 @@ def test_duplicate_confirmation_is_blocked_when_source_documents_are_missing():
 
     class StubDB:
         def query(self, model):
-            from app import models
             if model is models.TransactionDuplicateCandidate:
-                return StubQuery([SimpleNamespace(left_transaction_id=uuid4(), right_transaction_id=uuid4())])
+                return StubQuery([candidate])
             if model is models.Transaction:
-                return StubQuery([SimpleNamespace(document_id=None), SimpleNamespace(document_id=None)])
+                return StubQuery([
+                    SimpleNamespace(id=left_id, document_id=None, review_status="NEEDS_REVIEW"),
+                    SimpleNamespace(id=right_id, document_id=None, review_status="NEEDS_REVIEW"),
+                ])
             return StubQuery([])
 
     with pytest.raises(HTTPException) as error:
         _record_evidence_review(
             case_id=uuid4(), target_type="TRANSACTION_DUPLICATE", target_id=uuid4(),
-            payload=EvidenceReviewIn(decision_code="CONFIRMED_DUPLICATE", reason="Both source rows were reviewed"),
+            payload=EvidenceReviewIn(decision_code="CONFIRMED_DUPLICATE", reason="Both source rows were reviewed",
+                                     duplicate_transaction_id=left_id),
             db=StubDB(), actor="maker", roles={"MAKER"},
         )
     assert error.value.status_code == 409
+
+
+def _duplicate_review_stub_db(monkeypatch, candidate, transactions, documents, previous_review=None):
+    from app import models
+    class StubQuery:
+        def __init__(self, rows):
+            self.rows = list(rows)
+        def filter(self, *args, **kwargs):
+            return self
+        def filter_by(self, **kwargs):
+            return self
+        def order_by(self, *args, **kwargs):
+            return self
+        def with_for_update(self, *args, **kwargs):
+            return self
+        def all(self):
+            return self.rows
+        def first(self):
+            return self.rows[0] if self.rows else None
+    class StubDB:
+        def __init__(self):
+            self.added = []
+            self.committed = False
+        def query(self, model):
+            if model is models.Document:
+                return StubQuery(documents)
+            if model is models.TransactionDuplicateCandidate:
+                return StubQuery([candidate])
+            if model is models.Transaction:
+                return StubQuery(transactions)
+            if model is models.EvidenceReviewDecision:
+                return StubQuery([previous_review] if previous_review else [])
+            return StubQuery([])
+        def add(self, row):
+            self.added.append(row)
+        def flush(self):
+            pass
+        def commit(self):
+            self.committed = True
+        def refresh(self, row):
+            pass
+    calls = []
+    monkeypatch.setattr("app.ledger.rebuild_observed_income_ledger", lambda db, case_id: calls.append((db, case_id)) or 1)
+    return StubDB(), calls
+
+
+def test_confirmed_duplicate_requires_explicit_transaction_selection(monkeypatch):
+    left_id, right_id = uuid4(), uuid4()
+    doc_left, doc_right = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
+    candidate = SimpleNamespace(left_transaction_id=left_id, right_transaction_id=right_id)
+    transactions = [
+        SimpleNamespace(id=left_id, document_id=doc_left.id, review_status="NEEDS_REVIEW"),
+        SimpleNamespace(id=right_id, document_id=doc_right.id, review_status="NEEDS_REVIEW"),
+    ]
+    db, calls = _duplicate_review_stub_db(monkeypatch, candidate, transactions, [doc_left, doc_right])
+    with pytest.raises(HTTPException) as error:
+        _record_evidence_review(
+            case_id=uuid4(), target_type="TRANSACTION_DUPLICATE", target_id=uuid4(),
+            payload=EvidenceReviewIn(decision_code="CONFIRMED_DUPLICATE", reason="Maker confirms duplicate rows",
+                                     evidence_refs=[doc_left.id, doc_right.id]),
+            db=db, actor="maker", roles={"MAKER"},
+        )
+    assert error.value.status_code == 422
+    assert [row.review_status for row in transactions] == ["NEEDS_REVIEW", "NEEDS_REVIEW"]
+    assert not db.committed and calls == []
+
+
+def test_confirmed_duplicate_excludes_only_selected_row_and_rebuilds_ledger(monkeypatch):
+    from app import models
+    left_id, right_id, case_id, candidate_id = uuid4(), uuid4(), uuid4(), uuid4()
+    doc_left, doc_right = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
+    candidate = SimpleNamespace(id=candidate_id, left_transaction_id=left_id, right_transaction_id=right_id)
+    transactions = [
+        SimpleNamespace(id=left_id, document_id=doc_left.id, review_status="NEEDS_REVIEW"),
+        SimpleNamespace(id=right_id, document_id=doc_right.id, review_status="NEEDS_REVIEW"),
+    ]
+    db, calls = _duplicate_review_stub_db(monkeypatch, candidate, transactions, [doc_left, doc_right])
+    result = _record_evidence_review(
+        case_id=case_id, target_type="TRANSACTION_DUPLICATE", target_id=candidate_id,
+        payload=EvidenceReviewIn(decision_code="CONFIRMED_DUPLICATE", reason="Maker confirms duplicate rows",
+                                 duplicate_transaction_id=right_id, evidence_refs=[doc_left.id, doc_right.id]),
+        db=db, actor="maker", roles={"MAKER"},
+    )
+    assert transactions[0].review_status == "NEEDS_REVIEW"
+    assert transactions[1].review_status == "DUPLICATE"
+    assert result["resolved_duplicate_transaction_id"] == str(right_id)
+    assert db.committed and len(calls) == 1
+    decision = next(row for row in db.added if isinstance(row, models.EvidenceReviewDecision))
+    assert decision.previous_transaction_review_status == "NEEDS_REVIEW"
+
+
+def test_not_duplicate_restores_previously_excluded_source_row(monkeypatch):
+    left_id, right_id, case_id, candidate_id = uuid4(), uuid4(), uuid4(), uuid4()
+    doc_left, doc_right = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
+    candidate = SimpleNamespace(id=candidate_id, left_transaction_id=left_id, right_transaction_id=right_id)
+    transactions = [
+        SimpleNamespace(id=left_id, document_id=doc_left.id, review_status="DUPLICATE"),
+        SimpleNamespace(id=right_id, document_id=doc_right.id, review_status="NEEDS_REVIEW"),
+    ]
+    previous = SimpleNamespace(decision_code="CONFIRMED_DUPLICATE", resolved_duplicate_transaction_id=left_id,
+                                previous_transaction_review_status="NEEDS_REVIEW")
+    db, calls = _duplicate_review_stub_db(monkeypatch, candidate, transactions, [doc_left, doc_right], previous)
+    _record_evidence_review(
+        case_id=case_id, target_type="TRANSACTION_DUPLICATE", target_id=candidate_id,
+        payload=EvidenceReviewIn(decision_code="NOT_DUPLICATE", reason="Maker rejects duplicate finding",
+                                 evidence_refs=[doc_left.id, doc_right.id]),
+        db=db, actor="maker", roles={"MAKER"},
+    )
+    assert transactions[0].review_status == "NEEDS_REVIEW"
+    assert transactions[1].review_status == "NEEDS_REVIEW"
+    assert db.committed and len(calls) == 1
+
+
+def test_confirmed_duplicate_cannot_exclude_row_already_used_by_another_review(monkeypatch):
+    left_id, right_id, case_id, candidate_id = uuid4(), uuid4(), uuid4(), uuid4()
+    doc_left, doc_right = SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
+    candidate = SimpleNamespace(id=candidate_id, left_transaction_id=left_id, right_transaction_id=right_id)
+    transactions = [
+        SimpleNamespace(id=left_id, document_id=doc_left.id, review_status="DUPLICATE"),
+        SimpleNamespace(id=right_id, document_id=doc_right.id, review_status="NEEDS_REVIEW"),
+    ]
+    db, calls = _duplicate_review_stub_db(monkeypatch, candidate, transactions, [doc_left, doc_right])
+    with pytest.raises(HTTPException) as error:
+        _record_evidence_review(
+            case_id=case_id, target_type="TRANSACTION_DUPLICATE", target_id=candidate_id,
+            payload=EvidenceReviewIn(decision_code="CONFIRMED_DUPLICATE", reason="Maker confirms duplicate rows",
+                                     duplicate_transaction_id=left_id, evidence_refs=[doc_left.id, doc_right.id]),
+            db=db, actor="maker", roles={"MAKER"},
+        )
+    assert error.value.status_code == 409
+    assert transactions[0].review_status == "DUPLICATE"
+    assert not db.committed and calls == []
 
 
 def test_manifest_append_service_assigns_next_sequence_and_checks_storage(tmp_path):

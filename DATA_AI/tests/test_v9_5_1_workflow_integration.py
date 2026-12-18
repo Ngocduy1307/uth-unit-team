@@ -108,6 +108,27 @@ def test_v951_json_csv_pdf_export_package_contains_verified_entry_hashes():
         assert "statement.csv" in archive.read("evidence.csv").decode("utf-8-sig")
 
 
+def test_v951_evidence_csv_neutralizes_formula_injection_in_untrusted_filename():
+    manifest = {
+        "package_schema_version": "1.0", "case_id": "case-02", "analysis_version_no": 1,
+        "snapshot_sha256": "a" * 64, "applicant_snapshot_sha256": "b" * 64,
+        "product_code": "RETAIL", "product_version": "1", "policy_reference": "POL-01",
+        "policy_version": "1", "calculation_reference": "CALC-01", "calculation_version": "1",
+        "calculation_sha256": "c" * 64, "evidence_document_count": 1, "audit_head_sha256": "d" * 64,
+    }
+    package, _ = build_export_zip(
+        manifest=manifest, analysis_snapshot={"fields": []},
+        evidence_rows=[{"document_id": "doc-02", "filename": "=HYPERLINK(\"https://attacker.invalid\")",
+                        "mime_type": "text/csv", "file_size": 10, "sha256": "e" * 64,
+                        "document_type": "BANK_STATEMENT", "evidence_status": "RECEIVED",
+                        "processing_status": "COMPLETED"}],
+    )
+    with zipfile.ZipFile(io.BytesIO(package)) as archive:
+        exported = archive.read("evidence.csv").decode("utf-8-sig")
+    assert "'=HYPERLINK" in exported
+    assert "\n=HYPERLINK" not in exported
+
+
 def test_v951_workflow_reopen_policy_and_product_changes_require_version_refs():
     with pytest.raises(ValidationError):
         WorkflowReopenIn(reason_code="POLICY_VERSION_CHANGED", reason="Policy was revised after approval")

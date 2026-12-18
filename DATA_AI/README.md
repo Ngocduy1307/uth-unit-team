@@ -101,7 +101,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Tests cover currently implemented unit rules and workbook safety. PostgreSQL/Flyway execution, full OCR quality, integration with your team's Spring Boot/React repositories, penetration tests and load benchmarks must be run in the target environment. This is a runnable development/integration baseline, not a production-certified lending platform. Official bank layouts, CSV schemas and the SRS-approved 20 extraction fields must be supplied before claiming acceptance. DATA-AI does not calculate DSR or decide credit outcomes.
+Tests cover currently implemented unit rules and workbook safety. PostgreSQL/Flyway execution, full OCR quality, integration with your team's Spring Boot/React repositories, penetration tests and load benchmarks must be run in the target environment. This is a runnable development/integration baseline, not a production-certified lending platform. Official bank layouts and CSV schemas, plus PO approval of the 22 provisional extraction candidates and final SRS mapping, are required before claiming acceptance. DATA-AI does not calculate DSR or decide credit outcomes.
 
 ## Applicant profile additions (SRS-aligned)
 
@@ -114,14 +114,14 @@ Run migrations with the configured Flyway service after backing up the developme
 
 The current implementation includes generic document-family suggestions, label-based field extraction with page/bounding-box anchors, CSV normalization, row-level quality findings, duplicate-transaction candidates, pipeline run tracking, observed salary-candidate monthly ledger aggregation and payroll-to-credit match suggestions. These are assistive DATA-AI outputs and require authorized review.
 
-See [`docs/KAN_WORK_ITEM_IMPLEMENTATION.md`](docs/KAN_WORK_ITEM_IMPLEMENTATION.md) for the KAN-73 through KAN-157 traceability matrix, limitations and acceptance conditions. The generic document families/20 extraction labels are provisional; they do not replace the six bank-approved layouts or two bank-approved CSV schemas awaiting sign-off.
+See [`docs/KAN_WORK_ITEM_IMPLEMENTATION.md`](docs/KAN_WORK_ITEM_IMPLEMENTATION.md) for the KAN-73 through KAN-322 traceability matrix, limitations and acceptance conditions. The six generic document families and 22 extraction candidates are provisional; they do not replace the six bank-approved layouts or two bank-approved CSV schemas awaiting sign-off.
 
 Never commit `.env`. Copy `.env.example` to `.env` and replace every local password/token. The repository archive intentionally excludes local secrets, virtual environments and generated storage.
 
 
 ## Customer intake and authorization updates
 
-- Apply Flyway migrations V1 through V18 in order for a new environment. V10 adds the persistent replay-protection nonce registry for signed Backend assertions; V11 adds the durable API idempotency response ledger; V12 adds OCR governance metadata; V13 adds append-only evidence provenance/reconciliation ledgers; V14 adds immutable analysis-input versions, Maker/Checker governance events and database-level freeze protection; V15 adds the hash-chained case audit ledger and immutable Override/Policy Exception proposal plus Named Authority decision records. V16 adds Camunda correlation/outbox/inbox, Awaiting Evidence/resubmission/reopen, G3/G4 external references, hashed JSON/CSV/PDF package metadata and Business Engine application receipts; V17 adds byte-bound ClamAV attestations, append-only scan events and database-side scan-state guards; V18 adds DATA-AI intake declarations, Maker evidence reviews, six-month observed-income readiness, immutable Financial Engine input bundles, proposed-schedule references and hash-bound calculation receipts. Apply migrations through the single agreed Flyway owner.
+- Apply Flyway migrations V1 through V26 in order for a new environment; for an existing environment, inspect Flyway history and migrate only the pending versions. V10 adds the persistent replay-protection nonce registry for signed Backend assertions; V11 adds the durable API idempotency response ledger; V12 adds OCR governance metadata; V13 adds append-only evidence provenance/reconciliation ledgers; V14 adds immutable analysis-input versions, Maker/Checker governance events and database-level freeze protection; V15 adds the hash-chained case audit ledger and immutable Override/Policy Exception proposal plus Named Authority decision records. V16 adds Camunda correlation/outbox/inbox, Awaiting Evidence/resubmission/reopen, G3/G4 external references, hashed JSON/CSV/PDF package metadata and Business Engine application receipts; V17 adds byte-bound ClamAV attestations, append-only scan events and database-side scan-state guards; V18 adds DATA-AI intake declarations, Maker evidence reviews, six-month observed-income readiness, immutable Financial Engine input bundles, proposed-schedule references and hash-bound calculation receipts. Apply migrations through the single agreed Flyway owner.
 - V6 publishes customer form version 1.1 and adds the NET/GROSS declaration basis. V7 adds a permission catalogue, role-permission reference matrix, BANK_POLICY_OWNER and staff role assignment history. Existing migrations and submitted snapshots are preserved.
 - The initial form is intentionally minimal. Expense, liability and salary-account details are collected later when required; do not remove their evidence tables.
 - Browser authentication and all customer/staff/admin authorization are owned by Spring Boot/SSO. DATA-AI is an internal service only.
@@ -203,7 +203,7 @@ This is **not** a deployed Camunda or Business Engine integration. BPMN/User Tas
 - Uploaded PDF/JPEG/PNG/CSV bytes must match their file signatures/content; image dimensions are capped at 40 million pixels. A file cannot enter OCR until an append-only `V1_CLAMAV` event binds CLEAN verdict to the exact current SHA-256 and scanner version. INFECTED files are moved to private quarantine and marked BLOCKED.
 - V17 adds `scanned_sha256` and `attestation_version`, immutable scan events and database triggers enforcing document scan state. Legacy CLEAN/EXEMPT status is not trusted for Checker readiness; legacy CLEAN files may be re-scanned.
 - Production/staging configuration requires non-placeholder internal/database secrets, non-placeholder signed assertion keys, PostgreSQL `sslmode=verify-full` plus an absolute readable `sslrootcert`, a private ClamAV host and separate non-placeholder platform-KMS references for storage/export volumes. These KMS references are deployment assertions; DATA-AI does not implement application-level encryption in V9.5.2.
-- API runs non-root with read-only root filesystem, dropped capabilities, bounded process/file descriptors, `no-new-privileges`, local-only published ports by default, security headers, request-size guard and `/ready` checks for Flyway V17 and scanner availability.
+- API runs non-root with read-only root filesystem, dropped capabilities, bounded process/file descriptors, `no-new-privileges`, local-only published ports by default, security headers, request-size guard and `/ready` checks the configured Flyway target (V26 in this source release) and scanner availability.
 - Backup/restore and storage-integrity scripts are included. They do not replace a coordinated database + file-volume snapshot, proof of KMS encryption, or a tested DR drill.
 - See `docs/V9_5_2_PRODUCTION_HARDENING.md`, `docs/V9_5_2_HANDOFF.md`, `docs/V9_5_2_RELEASE_NOTES.md`, `docs/ERD_V9_5_2_PRODUCTION.md` and `docs/WORKFLOW_API_TRACEABILITY.md`.
 
@@ -212,7 +212,7 @@ This is **not** a deployed Camunda or Business Engine integration. BPMN/User Tas
 
 V10.0 completes the DATA-AI-owned side of the supplied Workflow(4) while preserving the existing OCR and document-safety pipeline. It adds a Backend/SSO scope-consent attestation mirror, immutable applicant declaration revisions for household/employment/expenses/liabilities/salary accounts, Maker review records anchored to source documents, six-month observed-income-ledger review gates, a structured DATA-AI readiness response, and a canonical SHA-256-bound input bundle for the external Financial Engine. It also records external proposed-schedule references and receipts binding the completed calculation to the consumed bundle, product version/hash, policy version/hash and exactly three scenario references (BASELINE, STRESS_1, STRESS_2).
 
-Apply `V18__data_ai_workflow_input_handoff.sql` after V17. V1–V17 are retained unchanged. Flyway remains the sole schema owner; application startup does not call SQLAlchemy `create_all()` and no Alembic migration was introduced. `REQUIRED_FLYWAY_VERSION=18` and production `REQUIRE_SCOPE_CONSENT=true` are required. See `docs/V10_0_DATA_AI_HANDOFF.md`, `docs/V10_0_DATA_DICTIONARY.md`, `docs/V10_0_WORKFLOW_TRACEABILITY.md`, `docs/ERD_V10_0_DATA_AI.md` and `docs/FLYWAY_POSTGRESQL.md`.
+Apply migrations in order through `V26__income_ledger_observation_freshness.sql`. V20 repairs V18 RBAC seeds and input guards; V21 protects case-root history from cascade deletion; V22 pins trigger-function `search_path`; V23 removes three redundant lookup indexes; V24 adds transaction page lineage, date/financial precision alignment and page-scoped payroll idempotency; V25 removes the duplicate income-ledger index; V26 binds each observed income-ledger month to its update timestamp and source-row SHA-256. V1–V25 remain unchanged. Flyway is the only schema owner; application startup does not call SQLAlchemy `create_all()` and no Alembic migration was introduced. Set `REQUIRED_FLYWAY_VERSION=26` and production `REQUIRE_SCOPE_CONSENT=true`. After V26, run `python scripts/rebuild_observed_income_ledgers.py` as a dry-run, then during a controlled maintenance window run it with `--apply`; old Maker confirmations must be renewed for the rebuilt source snapshots. Review `docs/SPRINT3_REVIEW_AND_FIX_REPORT.md`, `docs/SPRINT3_TEST_HANDOFF.md`, `docs/FLYWAY_POSTGRESQL.md` and `docs/V17_MIGRATION_PREFLIGHT.md` before shared deployment.
 
 **Authority boundary:** DATA-AI stores source evidence, OCR candidates, Maker input-review decisions and exact input/output references. It does not calculate eligible income, expense floors, consolidated debt, installments, residual, DSR, stress values or policy outcomes; it does not approve/reject a loan. Backend/SSO owns authoritative identity and consent; Camunda 8 owns BPMN, DMN, User Tasks and Timer execution; the external Financial Engine owns all financial calculations and policy evaluation. Camunda variables must remain opaque IDs and routing state only.
 
@@ -240,3 +240,24 @@ Docker Compose starts PostgreSQL, waits for its health check, runs Flyway, and o
 - No database tables or Flyway migrations were changed in this step.
 
 Run the focused checks with `pytest -q tests/test_repository_transaction_boundaries.py`, or run the complete suite with `pytest -q`.
+
+
+## OCR processing notes
+
+- PDF pages with a meaningful embedded text layer are read directly; sparse/scanned pages fall back to Tesseract.
+- Scanned pages are rendered at up to 250 DPI (bounded by a 40-million-pixel page limit), then orientation correction and conservative grayscale/contrast/denoise enhancement are applied.
+- Install Tesseract with both `vie` and `eng` traineddata; `OCR_LANG=vie+eng` is the default.
+- Field extraction is line-scoped to reduce accidental matches across unrelated rows. Uncalibrated engine confidence and unanchored values remain review-only/abstained.
+- The generic 22-field catalogue is provisional (20 original fields plus two payroll-period date anchors). Validate against representative, consented sample documents and bank-approved layouts before operational use; OCR output is never a credit decision.
+
+
+## Đợt 2 – đồng bộ nghiệp vụ
+
+Xem `docs/SPRINT3_REVIEW_AND_FIX_REPORT.md` để biết các thay đổi V21–V26, trạng thái Jira và các field nghiệp vụ còn chờ contract chính thức. V21 chuyển các FK tham chiếu `cases` từ `ON DELETE CASCADE` sang `ON DELETE RESTRICT`; việc xóa case cần đi qua retention/soft-delete được phê duyệt.
+
+## Database upgrade notes (V20–V26)
+
+- Apply V1–V26 in order with Flyway; never edit an already-applied migration.
+- V21 protects case-root history with `ON DELETE RESTRICT`; V22 pins function `search_path`; V23 drops three redundant case lookup indexes; V24 adds source-page/payroll-period and date/money type alignment; V25 drops the duplicate income-ledger index covered by its unique constraint; V26 records observed-ledger update time and source SHA-256 so a source change invalidates a previous Maker review; it also records the exact Maker-selected duplicate row, preserving its prior status for reversals. The Financial Engine payload advances to `DATA_AI_FINANCIAL_INPUT_V1_1`; V1 schema remains preserved and Backend/Engine sign-off is required.
+- Before production rollout, run the V17 append-only preflight, take a PostgreSQL backup and rehearse `flyway validate` / `flyway migrate` against a restored PostgreSQL 16 copy. This workspace did not have live PostgreSQL/Flyway available, so live migration execution is not claimed.
+- Keep the existing `.env`; the source archive intentionally excludes secrets.

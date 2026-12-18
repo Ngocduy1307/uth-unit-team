@@ -250,12 +250,12 @@ def test_v100_financial_handoff_omits_free_text_and_staff_identity_from_reviews(
 def test_v100_financial_bundle_analysis_date_is_calendar_date_not_timestamp():
     source = (ROOT / "app" / "data_handoff.py").read_text(encoding="utf-8")
     assert 'case.analysis_date.date() if isinstance(case.analysis_date, datetime)' in source
-    schema = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.1.schema.json").read_text(encoding="utf-8"))
     assert schema["properties"]["analysis_date"]["format"] == "date"
 
 
 def test_v100_financial_input_contract_limits_review_payload_to_decisions_and_anchors():
-    schema = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.1.schema.json").read_text(encoding="utf-8"))
     maker_item = schema["properties"]["maker_input_reviews"]["items"]
     evidence_item = schema["properties"]["evidence_review_decisions"]["items"]
     assert maker_item["additionalProperties"] is False
@@ -263,3 +263,21 @@ def test_v100_financial_input_contract_limits_review_payload_to_decisions_and_an
     assert "reason" not in maker_item["properties"] and "reviewed_by" not in maker_item["properties"]
     assert "reason" not in evidence_item["properties"] and "reviewed_by" not in evidence_item["properties"]
     assert "evidence_refs" in evidence_item["properties"]
+    assert "resolved_duplicate_transaction_id" in evidence_item["required"]
+    ledger_item = schema["properties"]["observed_income_ledger"]["items"]
+    assert "observed_updated_at" in ledger_item["required"]
+    assert "observed_source_sha256" in ledger_item["required"]
+    duplicate_item = schema["properties"]["transaction_duplicate_candidates"]["items"]
+    assert duplicate_item["additionalProperties"] is False
+    assert "resolved_duplicate_transaction_id" in duplicate_item["required"]
+
+
+def test_v101_financial_input_contract_versions_are_explicit_and_backward_preserved():
+    v1 = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.schema.json").read_text(encoding="utf-8"))
+    v11 = json.loads((ROOT / "contracts" / "data-ai-financial-input-v1.1.schema.json").read_text(encoding="utf-8"))
+    from app.data_handoff import FINANCIAL_INPUT_CONTRACT_VERSION
+    assert v1["properties"]["contract_version"]["const"] == "DATA_AI_FINANCIAL_INPUT_V1"
+    assert "observed_source_sha256" not in v1["properties"]["observed_income_ledger"]["items"]["properties"]
+    assert v11["properties"]["contract_version"]["const"] == "DATA_AI_FINANCIAL_INPUT_V1_1"
+    assert "observed_source_sha256" in v11["properties"]["observed_income_ledger"]["items"]["properties"]
+    assert FINANCIAL_INPUT_CONTRACT_VERSION == "DATA_AI_FINANCIAL_INPUT_V1_1"

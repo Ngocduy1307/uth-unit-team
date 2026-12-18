@@ -58,7 +58,7 @@ Before applying V17 to an existing environment:
 4. Apply V17 using the single Flyway owner.
 5. Re-scan legacy CLEAN documents using the dedicated `DOCUMENT_SCANNER` service identity. Files without stored bytes must be re-intaken; EXEMPT documents do not pass Checker readiness.
 6. Test DB triggers for CLEAN/INFECTED transitions, append-only scan events, freeze interaction, quarantine path permissions and failed scan timeout.
-7. Run the storage integrity audit and verify the latest Flyway version is V17 before readiness is enabled.
+7. Run the storage integrity audit and verify V17 was applied successfully before proceeding to later migrations; the current readiness target is V26.
 
 V17 is source-reviewed and covered by migration contract tests, but a live PostgreSQL/Flyway run is still required in staging. The KMS variables in `.env` are key references/configuration assertions only; verify the actual storage encryption policy with the infrastructure provider.
 
@@ -74,7 +74,7 @@ Apply `V18__data_ai_workflow_input_handoff.sql` only after V17 and after the sha
 - `case_proposed_schedule_references` — external Business Engine schedule reference, product version, term, VND currency and SHA-256; DATA-AI does not create installment rows or compute a schedule.
 - `case_business_engine_receipts` — external calculation/policy/product version and hashes, consumed input bundle hash, output hash, scenario references and same-case schedule FK. A COMPLETED receipt requires exactly BASELINE, STRESS_1 and STRESS_2.
 
-V18 installs bank-scope validation and append-only UPDATE/DELETE guards for all seven ledgers, plus composite same-case foreign keys and role/permission seeds. It preserves V1–V17 as immutable history. Production readiness pins `REQUIRED_FLYWAY_VERSION=18` and requires `REQUIRE_SCOPE_CONSENT=true`.
+V18 installs bank-scope validation and append-only UPDATE/DELETE guards for all seven ledgers, plus composite same-case foreign keys and role/permission seeds. It preserves V1–V17 as immutable history. At the historical V18 release, readiness was pinned to version 18. The current repository release advances that target to `REQUIRED_FLYWAY_VERSION=26`; `REQUIRE_SCOPE_CONSENT=true` remains required for production.
 
 Before applying V18:
 
@@ -87,4 +87,100 @@ Before applying V18:
 7. Test case-row locking with concurrent declaration revision/bundle creation, rollback of outbox writes, snapshot freeze/reopen interaction and restoration of both DB and document bytes.
 8. Verify readiness blocks if any month of the six-month observed-income ledger is missing or not Maker-confirmed; accepted income remains NULL unless an external authority supplies it.
 
-The release source has static PostgreSQL-dialect ORM DDL compilation and automated contract tests. No live PostgreSQL, psql, Docker or Flyway CLI is available in the authoring environment; V18 has **not** been executed against a real PostgreSQL server. Treat live migration, trigger execution, concurrency and backup/restore as mandatory staging gates. Never run Alembic or SQLAlchemy `create_all()` alongside Flyway.
+The release source has static PostgreSQL-dialect ORM DDL compilation and automated contract tests. No live PostgreSQL, psql, Docker or Flyway CLI was available in the authoring environment; V1–V26 have **not** been executed against a real PostgreSQL server. Treat live migration, trigger execution, concurrency and backup/restore as mandatory staging gates. Never run Alembic or SQLAlchemy `create_all()` alongside Flyway.
+
+
+## V20 repair release
+
+V20 is additive and does not rewrite V1–V19. It restores the V18 RBAC catalog using
+`role_code`/`permission_code` conflict targets and unused UUIDs, adds frozen-case
+guards to declaration revisions, declaration evidence links, Maker review decisions
+and scope/consent attestations, removes only V17's duplicate append-only trigger
+(the V8 trigger remains authoritative), and rejects document INSERTs whose scan
+status is not `NOT_SCANNED` or `PENDING`.
+
+Before rollout, take and verify a restorable database backup. Confirm that V19 is
+successfully recorded in `flyway_schema_history`; then apply V20 with the same
+Flyway owner and schema configuration. At the V20 release milestone, the readiness target was version 20. The current target is V26 as documented below.
+
+Important legacy caveat: V17 contains a historical backfill UPDATE against the
+append-only security-event ledger. If V17 has never been successfully applied and
+the target database contains qualifying legacy scan events, V17 may fail before
+Flyway can reach V20. Do not edit an already-applied migration or blindly run
+`flyway repair`; inspect the target's Flyway history and event rows first, then
+plan a controlled recovery for that specific state.
+
+## V17 append-only backfill preflight (important for upgraded databases)
+
+V8 installs `trg_document_security_events_append_only` on
+`data_ai.document_security_events`. V17 contains an `UPDATE` backfill against
+that table. If V17 is still pending and matching legacy rows exist, that UPDATE
+is rejected by the V8 trigger. V20 removes V17's duplicate trigger only after
+V17 has succeeded; that later repair cannot prevent the V17 backfill failure.
+
+Before applying a pending V17, run the read-only query file
+`db/preflight/V17_append_only_scan_backfill_preflight.sql` against the target DB
+and inspect the Flyway history:
+
+- If `v17_rows_that_require_backfill = 0`, the V17 backfill has no rows to update;
+  proceed with the normal reviewed Flyway migration.
+- If the count is greater than zero, stop the ordinary migration. Take and verify
+  a restorable backup, drain all DATA-AI/Backend writers, and have the DBA run a
+  controlled maintenance migration. Only the exact V8 trigger
+  `trg_document_security_events_append_only` may be temporarily disabled around a
+  Flyway run targeted to V17. Re-enable that trigger immediately after the V17
+  attempt, whether it succeeds or fails, then verify its state and confirm V17's
+  Flyway history/checksum before proceeding. V17's duplicate trigger may exist
+  until V20 drops it; V8 remains the canonical append-only guard.
+- Do not disable all triggers, do not leave the V8 trigger disabled between
+migration steps, do not rewrite V17 if it may have been deployed, and do not run
+`flyway repair` without proving the failed migration state and checksum history.
+
+This is a DBA-only recovery path and must be rehearsed on a restored PostgreSQL
+copy. It is not an automated application behavior.
+
+## Current database release: V20–V26
+
+The current source release is V26. Production readiness and Compose defaults
+must use `REQUIRED_FLYWAY_VERSION=26`; the version values documented in earlier
+release sections are historical milestones, not the current target.
+
+- **V20** repairs the V18 RBAC seed by stable role/permission codes and fresh
+  UUIDs, installs freeze guards on the four new input tables, removes V17's
+  duplicate append-only trigger, and rejects pre-scanned document INSERTs.
+- **V21** converts all foreign keys referencing the `cases` root that used
+  `ON DELETE CASCADE` to `ON DELETE RESTRICT`. It preserves case history; child
+  relationships that intentionally cascade when deleting a subordinate record
+  are not globally rewritten.
+- **V22** pins `search_path = data_ai, pg_temp` for schema-local functions.
+- **V23** drops three redundant standalone case lookup indexes already covered
+  by unique indexes: case external ID, document case ID and transaction case ID.
+- **V24** adds transaction `source_page`, converts transaction and analysis
+  dates to `DATE`, widens source money fields to `NUMERIC(24,6)`, and replaces
+  one-row-per-document payroll uniqueness with page-scoped `output_key`
+  idempotency. Date conversion deliberately stops on unrecognized legacy data.
+- **V25** drops the duplicate `ix_income_ledger_case_month`; the unique
+  `(case_id, period_month)` constraint already provides the same B-tree access
+  path. It retains the unique constraint and removes the redundant ORM index.
+- **V26** adds `observed_updated_at` and `observed_source_hash` to
+  `income_ledger_months`. A Maker confirmation is current only when it is newer
+  than the latest observation and is bound to a non-null source SHA-256. A
+  transaction-set change invalidates the review even if the monthly sum is
+  unchanged. It also stores the Maker-selected duplicate transaction and its
+  previous review status, with a same-case `ON DELETE RESTRICT` foreign key.
+  After migration, run the V26 rebuild script first in dry-run mode, then with
+  `--apply` during a controlled window; legacy confirmations must be renewed
+  after their source hashes are rebuilt. Legacy duplicate confirmations without
+  a selected transaction remain blocked until explicitly reviewed again.
+
+The V5 `customer_declaration_revisions` table remains as a legacy compatibility
+ledger while V18 `case_input_declaration_revisions` is the canonical versioned
+input handoff. It is not safe to drop or merge historical rows without a
+separate data migration and consumer cutover. Likewise, Backend-owned
+`external_transaction_id` and workflow-instance identifiers are not added to
+DATA-AI without a versioned cross-service contract.
+
+Static tests and PostgreSQL-dialect ORM checks do not prove the SQL has executed.
+Run `flyway validate` and `flyway migrate` on a restored PostgreSQL 16 copy,
+verify all V20–V26 objects and triggers, then run the regression suite against
+that database before shared deployment.

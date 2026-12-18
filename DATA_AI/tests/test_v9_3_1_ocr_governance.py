@@ -23,11 +23,12 @@ def _words(text: str, *, confidence: float = 0.97, method: str = "TESSERACT_OCR"
     return result
 
 
-def test_catalog_exposes_six_provisional_profiles_and_twenty_pending_fields():
+def test_catalog_exposes_six_provisional_profiles_and_twenty_two_pending_fields():
     catalog = get_ocr_catalog()
     assert catalog["layout_profile_count"] == 6
-    assert catalog["field_count"] == 20
-    assert len(FIELD_PATTERNS) == 20
+    assert catalog["field_count"] == 22
+    assert len(FIELD_PATTERNS) == 22
+    assert {"pay_period_start", "pay_period_end"}.issubset(FIELD_PATTERNS)
     assert all(x["approval_status"] == "PENDING_BANK_PO_SIGNOFF" for x in catalog["layout_profiles"])
     assert all(x["approval_status"] == "PENDING_SRS_PO_SIGNOFF" for x in catalog["field_catalog"])
     assert len(LAYOUT_PROFILES) == 6

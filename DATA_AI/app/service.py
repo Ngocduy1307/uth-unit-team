@@ -4,7 +4,7 @@ import unicodedata
 import os
 import stat
 import tempfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from sqlalchemy.orm import Session
 from app.config import settings
@@ -86,6 +86,11 @@ def sha256_file(path: Path):
             h.update(chunk)
     return h.hexdigest()
 
+def _lock_case_for_write(db: Session, case_id) -> None:
+    """Serialize case-scoped writes that depend on counts or source snapshots."""
+    db.query(models.Case).filter_by(id=case_id).with_for_update().first()
+
+
 def append_evidence_manifest_entry(db: Session, case: models.Case, doc: models.Document, received_by: str):
     """Append one case-scoped hash-chain entry while holding the case row lock."""
     stored_path = Path(doc.stored_path)
@@ -128,6 +133,10 @@ def save_upload(db: Session, case: models.Case, filename: str, content: bytes, a
     suffix = Path(filename).suffix.lower()
     if len(content) > settings.max_file_mb * 1024 * 1024:
         raise ValueError(f"Tệp vượt giới hạn {settings.max_file_mb} MiB.")
+    # The case row is the serialization point for per-case upload limits and
+    # duplicate checks. Without it, simultaneous requests can both observe
+    # the same count and exceed max_files_per_case.
+    _lock_case_for_write(db, case.id)
     existing_count = db.query(models.Document).filter_by(case_id=case.id).count()
     if existing_count >= settings.max_files_per_case:
         raise ValueError("Hồ sơ đã đạt giới hạn số tệp.")
@@ -296,74 +305,283 @@ def _ocr_output_key(document_id: uuid.UUID, payload: dict) -> str:
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-def create_payroll_evidence_candidate(db: Session, doc: models.Document, extracted_fields: list[models.ExtractedField]):
-    """Persist OCR-derived payslip evidence as an unverified candidate only.
-
-    A candidate is never accepted income. Every amount/date retains its source
-    ExtractedField ID and anchor; Maker review is required before handoff.
-    """
-    from datetime import date as date_type
-    from decimal import Decimal, InvalidOperation
-
-    if doc.document_type != "PAYSLIP":
+def _normalized_field_date(field: models.ExtractedField | None) -> date | None:
+    if field is None or not isinstance(field.normalized_value, dict):
         return None
-    existing = db.query(models.PayrollEvidence).filter_by(case_id=doc.case_id, document_id=doc.id).first()
-    if existing:
-        return existing
-    by_name = {}
-    for item in extracted_fields:
-        if item.field_name in {"gross_salary", "net_salary", "payment_date"}:
-            # Keep first deterministic extraction per field; other candidates remain
-            # available in extracted_fields for the Maker to inspect.
-            by_name.setdefault(item.field_name, item)
-    date_field = by_name.get("payment_date")
-    if not date_field or not isinstance(date_field.normalized_value, dict):
-        return None
-    raw_date = date_field.normalized_value.get("date")
+    raw = field.normalized_value.get("date")
     try:
-        payment_date = date_type.fromisoformat(str(raw_date))
+        return date.fromisoformat(str(raw)) if raw else None
     except (TypeError, ValueError):
         return None
 
-    amounts = {}
-    for key, column in (("gross_salary", "gross_amount"), ("net_salary", "net_amount")):
-        field = by_name.get(key)
-        raw_amount = field.normalized_value.get("amount_vnd") if field and isinstance(field.normalized_value, dict) else None
-        if raw_amount is not None:
+
+def _payroll_page_output_key(document_id: uuid.UUID, page_number: int) -> str:
+    """Stable idempotency key for a single payslip page within a PDF."""
+    return hashlib.sha256(
+        f"payroll-evidence:v1:{document_id}:{page_number}".encode("utf-8")
+    ).hexdigest()
+
+
+def create_payroll_evidence_candidates(
+    db: Session,
+    doc: models.Document,
+    extracted_fields: list[models.ExtractedField],
+) -> list[models.PayrollEvidence]:
+    """Create one review-only payroll candidate per source page.
+
+    A PDF with multiple payslip pages can therefore produce multiple pay periods.
+    Each candidate retains field IDs and page/line/bounding-box anchors. OCR output
+    is never accepted as verified income, and reviewed candidates are immutable.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    if doc.document_type != "PAYSLIP":
+        return []
+
+    allowed_names = {
+        "gross_salary", "net_salary", "payment_date", "pay_period_start", "pay_period_end"
+    }
+    page_fields: dict[int, dict[str, models.ExtractedField]] = {}
+    page_field_occurrences: dict[int, dict[str, list[models.ExtractedField]]] = {}
+    unanchored_field_names: set[str] = set()
+    for field in sorted(
+        extracted_fields,
+        key=lambda item: (item.page_number if item.page_number is not None else 0,
+                          item.source_line or 0, str(item.id)),
+    ):
+        if field.field_name not in allowed_names:
+            continue
+        if (not isinstance(field.page_number, int)
+                or isinstance(field.page_number, bool) or field.page_number < 1):
+            unanchored_field_names.add(field.field_name)
+            continue
+        page_number = field.page_number
+        page_fields.setdefault(page_number, {}).setdefault(field.field_name, field)
+        page_field_occurrences.setdefault(page_number, {}).setdefault(field.field_name, []).append(field)
+
+    if unanchored_field_names:
+        _quality_issue(
+            db, doc.case_id, doc.id, "PAYROLL_SOURCE_PAGE_MISSING", "MEDIUM",
+            "Không tạo payroll candidate từ trường OCR thiếu số trang nguồn; cần Maker xác minh.",
+            {"document_id": str(doc.id), "field_names": sorted(unanchored_field_names)},
+        )
+    if not page_fields:
+        return []
+
+    # One query per document. This also supports safe promotion of the legacy
+    # V19 one-row-per-document candidate on the first V24 reprocessing run.
+    existing_rows = (
+        db.query(models.PayrollEvidence)
+        .filter_by(case_id=doc.case_id, document_id=doc.id)
+        .order_by(models.PayrollEvidence.created_at.asc(), models.PayrollEvidence.id.asc())
+        .all()
+    )
+    existing_by_key = {row.output_key: row for row in existing_rows if row.output_key}
+    legacy_by_page: dict[int, models.PayrollEvidence] = {}
+    legacy_unkeyed: list[models.PayrollEvidence] = []
+    for row in existing_rows:
+        if row.output_key:
+            continue
+        anchor = row.source_anchor if isinstance(row.source_anchor, dict) else {}
+        page = anchor.get("page_number")
+        if page is None:
+            for value in anchor.values():
+                if isinstance(value, dict) and value.get("page_number") is not None:
+                    page = value.get("page_number")
+                    break
+        if page is None and row.payment_date_field_id:
+            field = next((item for item in extracted_fields if item.id == row.payment_date_field_id), None)
+            page = field.page_number if field else None
+        if page is None:
+            legacy_unkeyed.append(row)
+        else:
+            legacy_by_page.setdefault(int(page), row)
+
+    results: list[models.PayrollEvidence] = []
+    changed_any = False
+    for page_number, fields_by_name in sorted(page_fields.items()):
+        output_key = _payroll_page_output_key(doc.id, page_number)
+        field_refs = {name: field for name, field in fields_by_name.items()}
+
+        # A page may contain more than one salary/date value (for example,
+        # gross salary and total income may share a provisional label). Never
+        # silently pick the first conflicting OCR value for a payroll record.
+        ambiguous_fields = []
+        for field_name, occurrences in page_field_occurrences.get(page_number, {}).items():
+            signatures = {
+                json.dumps(
+                    field.normalized_value if field.normalized_value is not None else {"raw": field.raw_value},
+                    ensure_ascii=False, sort_keys=True, default=str,
+                    separators=(",", ":"),
+                )
+                for field in occurrences
+            }
+            if len(signatures) > 1:
+                ambiguous_fields.append(field_name)
+        if ambiguous_fields:
+            _quality_issue(
+                db, doc.case_id, doc.id, "PAYROLL_FIELD_AMBIGUOUS", "HIGH",
+                "Có nhiều giá trị OCR khác nhau cùng ánh xạ vào một trường lương/kỳ lương trên cùng trang; không tạo payroll candidate tự động.",
+                {"document_id": str(doc.id), "page_number": page_number,
+                 "field_names": sorted(ambiguous_fields),
+                 "field_ids": [str(field.id) for name in ambiguous_fields
+                               for field in page_field_occurrences[page_number][name]]},
+            )
+            continue
+        amounts: dict[str, Decimal] = {}
+        for field_name, column in (("gross_salary", "gross_amount"), ("net_salary", "net_amount")):
+            field = field_refs.get(field_name)
+            raw_amount = (
+                field.normalized_value.get("amount_vnd")
+                if field and isinstance(field.normalized_value, dict) else None
+            )
+            if raw_amount is None:
+                continue
             try:
                 amount = Decimal(str(raw_amount))
                 if amount.is_finite() and amount > 0:
                     amounts[column] = amount
             except (InvalidOperation, ValueError):
-                pass
-    if not amounts:
-        return None
+                continue
+        if not amounts:
+            continue
 
-    anchor = {}
-    for key, field in by_name.items():
-        anchor[key] = {
-            "field_id": str(field.id), "page_number": field.page_number,
-            "source_line": field.source_line, "bbox": field.bbox,
-            "coordinate_space": field.coordinate_space,
-            "extraction_method": field.extraction_method,
-            "confidence": float(field.confidence or 0),
-            "confidence_basis": field.confidence_basis,
-            "extraction_decision": field.extraction_decision,
-            "validation_status": field.validation_status,
+        payment_date = _normalized_field_date(field_refs.get("payment_date"))
+        period_start = _normalized_field_date(field_refs.get("pay_period_start"))
+        period_end = _normalized_field_date(field_refs.get("pay_period_end"))
+        if period_start and period_end and period_end < period_start:
+            # Preserve the raw field evidence but do not create a contradictory
+            # payroll period candidate.
+            _quality_issue(
+                db, doc.case_id, doc.id, "PAYROLL_PERIOD_INVALID", "MEDIUM",
+                "Kỳ lương có ngày kết thúc trước ngày bắt đầu; cần Maker xác minh.",
+                {"document_id": str(doc.id), "page_number": page_number},
+            )
+            continue
+
+        anchor = {
+            "page_number": page_number,
+            "document_sha256": doc.sha256,
+            "anchor_type": "OCR_PAYSLIP_PAGE",
         }
-    obj = models.PayrollEvidence(
-        case_id=doc.case_id, document_id=doc.id, payment_date=payment_date,
-        currency="VND", evidence_status="OCR_CANDIDATE", source_anchor=anchor,
-        gross_amount=amounts.get("gross_amount"), net_amount=amounts.get("net_amount"),
-        gross_amount_field_id=by_name.get("gross_salary").id if by_name.get("gross_salary") else None,
-        net_amount_field_id=by_name.get("net_salary").id if by_name.get("net_salary") else None,
-        payment_date_field_id=date_field.id, extraction_version=PIPELINE_VERSION,
-    )
-    db.add(obj)
+        for field_name, field in field_refs.items():
+            anchor[field_name] = {
+                "field_id": str(field.id), "page_number": field.page_number,
+                "source_line": field.source_line, "bbox": field.bbox,
+                "coordinate_space": field.coordinate_space,
+                "extraction_method": field.extraction_method,
+                "confidence": float(field.confidence or 0),
+                "confidence_basis": field.confidence_basis,
+                "extraction_decision": field.extraction_decision,
+                "validation_status": field.validation_status,
+            }
+
+        existing = existing_by_key.get(output_key) or legacy_by_page.get(page_number)
+        if existing is None and len(page_fields) == 1 and len(legacy_unkeyed) == 1:
+            existing = legacy_unkeyed.pop(0)
+        if existing is not None:
+            # Do not overwrite a Maker/Checker decision or any non-candidate row.
+            if (existing.evidence_status != "OCR_CANDIDATE"
+                    or existing.reviewed_by is not None or existing.reviewed_at is not None):
+                results.append(existing)
+                continue
+            changed = (
+                existing.payment_date != payment_date
+                or existing.pay_period_start != period_start
+                or existing.pay_period_end != period_end
+                or existing.gross_amount != amounts.get("gross_amount")
+                or existing.net_amount != amounts.get("net_amount")
+            )
+            existing.output_key = output_key
+            existing.payment_date = payment_date
+            existing.pay_period_start = period_start
+            existing.pay_period_end = period_end
+            existing.currency = "VND"
+            existing.source_anchor = anchor
+            existing.gross_amount = amounts.get("gross_amount")
+            existing.net_amount = amounts.get("net_amount")
+            existing.gross_amount_field_id = field_refs.get("gross_salary").id if field_refs.get("gross_salary") else None
+            existing.net_amount_field_id = field_refs.get("net_salary").id if field_refs.get("net_salary") else None
+            existing.payment_date_field_id = field_refs.get("payment_date").id if field_refs.get("payment_date") else None
+            existing.pay_period_start_field_id = field_refs.get("pay_period_start").id if field_refs.get("pay_period_start") else None
+            existing.pay_period_end_field_id = field_refs.get("pay_period_end").id if field_refs.get("pay_period_end") else None
+            existing.extraction_version = PIPELINE_VERSION
+            changed_any = changed_any or changed
+            results.append(existing)
+            continue
+
+        row = models.PayrollEvidence(
+            case_id=doc.case_id, document_id=doc.id, output_key=output_key,
+            payment_date=payment_date, pay_period_start=period_start, pay_period_end=period_end,
+            currency="VND", evidence_status="OCR_CANDIDATE", source_anchor=anchor,
+            gross_amount=amounts.get("gross_amount"), net_amount=amounts.get("net_amount"),
+            gross_amount_field_id=field_refs.get("gross_salary").id if field_refs.get("gross_salary") else None,
+            net_amount_field_id=field_refs.get("net_salary").id if field_refs.get("net_salary") else None,
+            payment_date_field_id=field_refs.get("payment_date").id if field_refs.get("payment_date") else None,
+            pay_period_start_field_id=field_refs.get("pay_period_start").id if field_refs.get("pay_period_start") else None,
+            pay_period_end_field_id=field_refs.get("pay_period_end").id if field_refs.get("pay_period_end") else None,
+            extraction_version=PIPELINE_VERSION,
+        )
+        db.add(row)
+        results.append(row)
+
     db.flush()
-    from app.ledger import generate_payroll_match_candidates
-    generate_payroll_match_candidates(db, doc.case_id)
-    return obj
+
+    # Refresh only generated suggestions for changed candidates; do not touch any
+    # human-reviewed match. The query is batched instead of one SELECT per match.
+    if changed_any:
+        candidate_ids = [row.id for row in results if row.id is not None]
+        suggestions = (
+            db.query(models.EarningMatchCandidate)
+            .filter(models.EarningMatchCandidate.payroll_evidence_id.in_(candidate_ids),
+                    models.EarningMatchCandidate.review_status == "SUGGESTED")
+            .all()
+        ) if candidate_ids else []
+        transaction_ids = {item.transaction_id for item in suggestions}
+        transactions_by_id = {
+            item.id: item for item in db.query(models.Transaction)
+                .filter(models.Transaction.case_id == doc.case_id,
+                        models.Transaction.id.in_(transaction_ids)).all()
+        } if transaction_ids else {}
+        payroll_by_id = {item.id: item for item in results}
+        from app.ledger import payroll_transaction_match_score
+        for suggestion in suggestions:
+            payroll = payroll_by_id.get(suggestion.payroll_evidence_id)
+            transaction = transactions_by_id.get(suggestion.transaction_id)
+            if payroll is None or transaction is None or transaction.amount_vnd is None or not transaction.transaction_date:
+                suggestion.similarity_score = 0
+                suggestion.match_reasons = ["PAYROLL_EVIDENCE_REFRESHED", "TRANSACTION_UNAVAILABLE"]
+                suggestion.review_status = "STALE"
+                continue
+            payroll_date = payroll.payment_date or payroll.pay_period_end
+            payroll_amount = payroll.net_amount or payroll.gross_amount
+            if payroll_date is None or payroll_amount is None:
+                suggestion.similarity_score = 0
+                suggestion.match_reasons = ["PAYROLL_EVIDENCE_REFRESHED", "PAYROLL_DATE_OR_AMOUNT_MISSING"]
+                suggestion.review_status = "STALE"
+                continue
+            score, reasons = payroll_transaction_match_score(
+                Decimal(payroll_amount), payroll_date,
+                Decimal(transaction.amount_vnd), transaction.transaction_date,
+            )
+            suggestion.similarity_score = score
+            suggestion.match_reasons = reasons
+            suggestion.review_status = "SUGGESTED" if score > 0 else "STALE"
+
+    if results:
+        from app.ledger import generate_payroll_match_candidates
+        generate_payroll_match_candidates(db, doc.case_id)
+    return results
+
+
+def create_payroll_evidence_candidate(
+    db: Session,
+    doc: models.Document,
+    extracted_fields: list[models.ExtractedField],
+):
+    """Backward-compatible wrapper for integrations expecting one candidate."""
+    rows = create_payroll_evidence_candidates(db, doc, extracted_fields)
+    return rows[0] if rows else None
 
 def process_document(db: Session, case: models.Case, doc: models.Document):
     if settings.require_scope_consent:
@@ -422,11 +640,24 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
 
         words, page_count = extract_words(path)
         doc.page_count = page_count
-        page_text = "\n".join(" ".join(w["text"] for w in words if w["page_number"] == page)
+        words_by_page: dict[int, list[str]] = {}
+        for word in words:
+            words_by_page.setdefault(int(word["page_number"]), []).append(str(word["text"]))
+        page_text = "\n".join(" ".join(words_by_page.get(page, []))
                                for page in range(1, page_count + 1))
         classification = classify_document(page_text, doc.original_filename)
         doc.document_type = classification["document_type"]
         doc.layout_code = classification["layout_code"]
+        # Load this document's persisted OCR keys once. The previous implementation
+        # issued one SELECT per token/field while the processing transaction held locks.
+        existing_fields_by_key = {
+            row.output_key: row
+            for row in db.query(models.ExtractedField)
+                .filter(models.ExtractedField.document_id == doc.id,
+                        models.ExtractedField.output_key.isnot(None))
+                .all()
+        }
+
         for word in words:
             token_payload = {
                 "field_name": "ocr_token", "raw_value": word["text"],
@@ -434,9 +665,8 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
                 "extraction_method": word.get("extraction_method"),
             }
             output_key = _ocr_output_key(doc.id, token_payload)
-            existing_token = db.query(models.ExtractedField).filter_by(output_key=output_key).first()
-            if existing_token is None:
-                db.add(models.ExtractedField(document_id=doc.id, field_name="ocr_token",
+            if output_key not in existing_fields_by_key:
+                token_row = models.ExtractedField(document_id=doc.id, field_name="ocr_token",
                     raw_value=word["text"], normalized_value=None, confidence=word["confidence"],
                     page_number=word["page_number"], bbox=word["bbox"],
                     coordinate_space=word.get("coordinate_space"),
@@ -445,19 +675,22 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
                                        else "OCR_ENGINE_UNCALIBRATED" if word.get("extraction_method") == "TESSERACT_OCR" else "UNKNOWN"),
                     validation_status="NOT_ASSESSED", extraction_decision="ABSTAIN",
                     abstain_reason="RAW_OCR_TOKEN_REQUIRES_FIELD_MAPPING_AND_MAKER_REVIEW",
-                    extraction_rule_version=PIPELINE_VERSION, output_key=output_key, review_status="NEEDS_REVIEW"))
+                    extraction_rule_version=PIPELINE_VERSION, output_key=output_key, review_status="NEEDS_REVIEW")
+                db.add(token_row)
+                existing_fields_by_key[output_key] = token_row
 
         extracted = extract_labeled_fields(words)
         persisted_fields = []
         for item in extracted:
             output_key = _ocr_output_key(doc.id, item)
-            field_row = db.query(models.ExtractedField).filter_by(output_key=output_key).first()
+            field_row = existing_fields_by_key.get(output_key)
             if field_row is None:
                 field_row = models.ExtractedField(document_id=doc.id, output_key=output_key, **item)
                 db.add(field_row)
+                existing_fields_by_key[output_key] = field_row
             persisted_fields.append(field_row)
         db.flush()
-        payroll_candidate = create_payroll_evidence_candidate(db, doc, persisted_fields)
+        payroll_candidates = create_payroll_evidence_candidates(db, doc, persisted_fields)
         source_code = f"GENERIC_{doc.document_type}"
         _ensure_source_inventory(db, source_code, f"Generic {doc.document_type} OCR source",
             "OCR_DOCUMENT", {"layout_code": doc.layout_code, "approval": "provisional heuristic"})
@@ -493,8 +726,10 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
             "field_catalog_version": FIELD_CATALOG_VERSION,
             "layout_catalog_version": LAYOUT_CATALOG_VERSION,
             "maker_review_required": True,
-            "payroll_evidence_candidate_id": str(payroll_candidate.id) if payroll_candidate else None,
-            "payroll_evidence_status": "OCR_CANDIDATE" if payroll_candidate else None,
+            "payroll_evidence_candidate_id": str(payroll_candidates[0].id) if len(payroll_candidates) == 1 else None,
+            "payroll_evidence_candidate_ids": [str(row.id) for row in payroll_candidates],
+            "payroll_evidence_candidate_count": len(payroll_candidates),
+            "payroll_evidence_status": "OCR_CANDIDATE" if payroll_candidates else None,
             "automation_decision": "ABSTAIN" if classification["classification_status"] == "ABSTAINED" or abstained_fields else "SUGGEST_ONLY",
             "layout_approval": "PENDING_BANK_PO_SIGNOFF"}
         if classification["classification_status"] == "ABSTAINED":
@@ -536,11 +771,26 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
     _ensure_source_inventory(db, "GENERIC_BANK_CSV", "Generic bank CSV adapter",
         "BANK_STATEMENT_CSV", {"approval": "PENDING_BANK_SCHEMA_SIGNOFF",
         "supported_headers": ["date", "transaction_date", "description", "credit", "debit", "amount"]})
+    # Serialize CSV imports for the same case. This makes duplicate discovery
+    # deterministic across two different statement documents processed at once.
+    _lock_case_for_write(db, case.id)
     existing_rows = (db.query(models.Transaction).filter(models.Transaction.case_id == case.id)
                      .order_by(models.Transaction.transaction_date.asc(), models.Transaction.source_row.asc(),
                                models.Transaction.id.asc()).all())
+    existing_document_rows = {
+        row.source_row: row for row in existing_rows
+        if row.document_id == doc.id and row.source_row is not None
+    }
+    seen_source_rows: set[int] = set()
+    reused_rows = 0
+    reprocess_conflicts = 0
     fingerprint_transactions: dict[str, list[models.Transaction]] = {}
     for tx in existing_rows:
+        # Already Maker-excluded rows are not candidates for future duplicate
+        # matching; otherwise a new source could be linked to a row no longer
+        # participating in the observed ledger.
+        if tx.review_status == "DUPLICATE":
+            continue
         fingerprint = transaction_fingerprint(tx.transaction_date, tx.amount_vnd, tx.direction, tx.description)
         if fingerprint:
             fingerprint_transactions.setdefault(fingerprint, []).append(tx)
@@ -556,14 +806,23 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
         reader = csv.DictReader(f, dialect=dialect)
         if not reader.fieldnames:
             raise ValueError("CSV không có header.")
-        aliases = {h.strip().lower(): h for h in reader.fieldnames if h}
+        cleaned_headers = [str(h or "").strip() for h in reader.fieldnames]
+        if any(not header for header in cleaned_headers):
+            raise ValueError("CSV chứa cột không có tên; không thể ánh xạ an toàn.")
+        normalized_headers = [header.casefold() for header in cleaned_headers]
+        if len(normalized_headers) != len(set(normalized_headers)):
+            raise ValueError("CSV có tên cột trùng nhau sau khi chuẩn hóa; cần sửa header trước khi nhập.")
+        reader.fieldnames = cleaned_headers
+        aliases = {h.casefold(): h for h in cleaned_headers}
         def pick(row, names):
             for n in names:
                 if n in aliases:
                     return row.get(aliases[n])
             return None
-        date_header = any(n in aliases for n in ["date", "transaction_date", "ngay", "ngày"])
-        amount_header = any(n in aliases for n in ["amount", "so tien", "số tiền", "credit", "ghi co", "ghi có", "debit", "ghi no", "ghi nợ"])
+        date_aliases = ["date", "transaction_date", "transaction date", "ngay", "ngày", "ngay giao dich", "ngày giao dịch"]
+        amount_aliases = ["amount", "so tien", "số tiền", "credit", "ghi co", "ghi có", "debit", "ghi no", "ghi nợ"]
+        date_header = any(n in aliases for n in date_aliases)
+        amount_header = any(n in aliases for n in amount_aliases)
         if not date_header:
             _quality_issue(db, case.id, doc.id, "CSV_DATE_COLUMN_MISSING", "HIGH",
                 "CSV không có cột ngày giao dịch được nhận diện.", {"document_id": str(doc.id), "source_row": 1})
@@ -574,19 +833,49 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
         for row_no, row in enumerate(reader, start=2):
             if row_no - 1 > settings.max_csv_rows:
                 raise ValueError(f"CSV vượt giới hạn {settings.max_csv_rows} dòng dữ liệu.")
-            date_raw = pick(row, ["date", "transaction_date", "ngay", "ngày"])
+            # Completely blank physical records are ignored; partial records are retained
+            # as rows with explicit quality findings rather than fabricated values.
+            if not any(str(value or "").strip() for key, value in row.items() if key is not None):
+                continue
+            if row.get(None):
+                _quality_issue(db, case.id, doc.id, "CSV_ROW_EXTRA_COLUMNS", "HIGH",
+                    "Dòng CSV có nhiều giá trị hơn số cột header; phần dư không được ánh xạ.",
+                    {"document_id": str(doc.id), "source_row": row_no,
+                     "extra_value_count": len(row.get(None) or [])})
+            if any(row.get(header) is None for header in cleaned_headers):
+                _quality_issue(db, case.id, doc.id, "CSV_ROW_COLUMN_COUNT_MISMATCH", "MEDIUM",
+                    "Dòng CSV thiếu giá trị ở một hoặc nhiều cột so với header.",
+                    {"document_id": str(doc.id), "source_row": row_no})
+            date_raw = pick(row, date_aliases)
             desc = pick(row, ["description", "details", "content", "noi dung", "nội dung"]) or ""
             credit_raw = pick(row, ["credit", "ghi co", "ghi có"])
             debit_raw = pick(row, ["debit", "ghi no", "ghi nợ"])
             amount_raw = pick(row, ["amount", "so tien", "số tiền"])
             direction = "UNKNOWN"
             amount = parse_vnd(amount_raw)
-            if credit_raw not in (None, ""):
+            has_credit = credit_raw not in (None, "")
+            has_debit = debit_raw not in (None, "")
+            if has_credit and has_debit:
+                amount = None
+                _quality_issue(db, case.id, doc.id, "CSV_CREDIT_DEBIT_CONFLICT", "HIGH",
+                    "Một dòng CSV đồng thời có số tiền ở cột ghi có và ghi nợ; không tự chọn một phía.",
+                    {"document_id": str(doc.id), "source_row": row_no})
+            elif has_credit:
                 amount, direction = parse_vnd(credit_raw), "CREDIT"
-            elif debit_raw not in (None, ""):
+                if amount is not None and amount < 0:
+                    amount, direction = None, "UNKNOWN"
+                    _quality_issue(db, case.id, doc.id, "CSV_DIRECTION_SIGN_CONFLICT", "HIGH",
+                        "Cột ghi có chứa số tiền âm; không tự đảo dấu hoặc phân loại giao dịch.",
+                        {"document_id": str(doc.id), "source_row": row_no, "source_column": "credit"})
+            elif has_debit:
                 amount, direction = parse_vnd(debit_raw), "DEBIT"
+                if amount is not None and amount < 0:
+                    amount, direction = None, "UNKNOWN"
+                    _quality_issue(db, case.id, doc.id, "CSV_DIRECTION_SIGN_CONFLICT", "HIGH",
+                        "Cột ghi nợ chứa số tiền âm; không tự đảo dấu hoặc phân loại giao dịch.",
+                        {"document_id": str(doc.id), "source_row": row_no, "source_column": "debit"})
             elif amount is not None:
-                direction = "CREDIT" if amount > 0 else "DEBIT"
+                direction = "CREDIT" if amount > 0 else "DEBIT" if amount < 0 else "UNKNOWN"
             normalized_date = normalize_date(date_raw)
             if not normalized_date:
                 missing_date += 1
@@ -599,55 +888,91 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
                     "Số tiền giao dịch thiếu hoặc không đọc được.",
                     {"document_id": str(doc.id), "source_row": row_no, "source_column": "amount"})
             category, confidence, _ = classify_transaction(desc, float(amount) if amount is not None else None, direction)
+            existing_source_row = existing_document_rows.get(row_no)
+            if existing_source_row is not None:
+                seen_source_rows.add(row_no)
+                parsed_date = date.fromisoformat(normalized_date) if normalized_date else None
+                parsed_amount = abs(amount) if amount is not None else None
+                same_output = (
+                    existing_source_row.transaction_date == parsed_date
+                    and (existing_source_row.description or "") == str(desc)[:2000]
+                    and existing_source_row.amount_vnd == parsed_amount
+                    and existing_source_row.direction == direction
+                    and existing_source_row.category == category
+                )
+                if same_output:
+                    reused_rows += 1
+                else:
+                    # Keep old evidence immutable. A parser/classifier change
+                    # must never rewrite rows that may already be under Maker
+                    # review; flag the delta and require explicit reconciliation.
+                    reprocess_conflicts += 1
+                    _quality_issue(
+                        db, case.id, doc.id, "CSV_REPROCESS_OUTPUT_CHANGED", "HIGH",
+                        "Phiên bản xử lý mới tạo kết quả khác cho dòng nguồn đã lưu; giữ nguyên dữ liệu cũ và yêu cầu Maker đối chiếu.",
+                        {"document_id": str(doc.id), "source_row": row_no,
+                         "existing_transaction_id": str(existing_source_row.id),
+                         "existing_review_status": existing_source_row.review_status},
+                    )
+                continue
+
             fingerprint = transaction_fingerprint(normalized_date, amount, direction, str(desc))
             matching_transactions = list(fingerprint_transactions.get(fingerprint, [])) if fingerprint else []
             is_duplicate = bool(matching_transactions)
-            if is_duplicate:
-                category = "duplicate_candidate"
+            # Duplicate is a review candidate, not a financial classification.
+            # Keep the semantic category (e.g. salary_candidate) so that after a
+            # Maker excludes one row, the surviving row can still feed the ledger.
             transaction = models.Transaction(case_id=case.id, document_id=doc.id, source_row=row_no,
-                transaction_date=normalized_date, description=str(desc)[:2000],
+                transaction_date=date.fromisoformat(normalized_date) if normalized_date else None, description=str(desc)[:2000],
                 amount_vnd=abs(amount) if amount is not None else None, direction=direction,
                 category=category, classification_confidence=confidence,
                 is_income_eligible=False, review_status="NEEDS_REVIEW")
             db.add(transaction)
             db.flush()
             if is_duplicate and fingerprint:
-                candidate_pair_count = 0
-                candidate_match_limit = 10
-                for matched in matching_transactions[:candidate_match_limit]:
-                    left_id, right_id, candidate_key = duplicate_pair_key(case.id, matched.id, transaction.id)
-                    if candidate_key in existing_candidate_keys:
-                        continue
+                # Form a deterministic star around the first active source row.
+                # One candidate per newly ingested row is sufficient: all exact
+                # matches are represented without an O(n²) pair explosion.
+                canonical_match = matching_transactions[0]
+                left_id, right_id, candidate_key = duplicate_pair_key(case.id, canonical_match.id, transaction.id)
+                if candidate_key not in existing_candidate_keys:
                     db.add(models.TransactionDuplicateCandidate(
                         case_id=case.id, left_transaction_id=uuid.UUID(left_id),
                         right_transaction_id=uuid.UUID(right_id), fingerprint_sha256=fingerprint,
                         candidate_key=candidate_key,
-                        match_reasons=["EXACT_DATE", "EXACT_ABSOLUTE_AMOUNT", "EXACT_DIRECTION", "NORMALIZED_DESCRIPTION"],
+                        match_reasons=["EXACT_DATE", "EXACT_ABSOLUTE_AMOUNT", "EXACT_DIRECTION", "NORMALIZED_DESCRIPTION",
+                                       "CANONICAL_ACTIVE_SOURCE_ROW"],
                         review_status="PENDING_REVIEW"))
                     existing_candidate_keys.add(candidate_key)
-                    candidate_pair_count += 1
-                if candidate_pair_count:
-                    duplicate_candidates += candidate_pair_count
+                    duplicate_candidates += 1
                     _quality_issue(db, case.id, doc.id, "TRANSACTION_DUPLICATE_CANDIDATE", "MEDIUM",
-                        "Giao dịch trùng fingerprint với dòng đã nhập; tạo cặp ứng viên cho Maker, không tự động xóa hoặc loại khỏi tổng.",
+                        "Giao dịch trùng fingerprint với dòng nguồn đang hoạt động; tạo một cặp ứng viên với dòng đại diện để Maker quyết định, không tự động xóa hoặc loại khỏi tổng.",
                         {"document_id": str(doc.id), "source_row": row_no,
-                         "transaction_id": str(transaction.id), "matched_transaction_ids": [str(x.id) for x in matching_transactions[:candidate_match_limit]],
-                         "fingerprint_sha256": fingerprint, "total_exact_matches": len(matching_transactions),
-                         "candidate_match_limit": candidate_match_limit})
-                if len(matching_transactions) > candidate_match_limit:
-                    _quality_issue(db, case.id, doc.id, "DUPLICATE_CANDIDATE_FANOUT_LIMIT", "HIGH",
-                        "Số dòng trùng fingerprint vượt giới hạn liên kết tự động; cần Maker review toàn bộ nhóm trước khi xử lý.",
-                        {"document_id": str(doc.id), "source_row": row_no,
-                         "total_exact_matches": len(matching_transactions), "candidate_match_limit": candidate_match_limit,
-                         "fingerprint_sha256": fingerprint})
+                         "transaction_id": str(transaction.id), "matched_transaction_id": str(canonical_match.id),
+                         "total_exact_matches": len(matching_transactions),
+                         "fingerprint_sha256": fingerprint, "matching_strategy": "CANONICAL_ACTIVE_SOURCE_ROW"})
             if fingerprint:
                 fingerprint_transactions.setdefault(fingerprint, []).append(transaction)
             inserted += 1
 
+    # If a later parser no longer maps a previously stored physical row (for
+    # example, a formerly accepted blank/short row), preserve it and flag the
+    # discrepancy instead of deleting historical evidence implicitly.
+    for source_row, existing_source_row in existing_document_rows.items():
+        if source_row not in seen_source_rows:
+            reprocess_conflicts += 1
+            _quality_issue(
+                db, case.id, doc.id, "CSV_REPROCESS_SOURCE_ROW_MISSING", "HIGH",
+                "Dòng giao dịch đã lưu không còn được nhận diện ở lần xử lý mới; giữ nguyên dữ liệu cũ và yêu cầu Maker đối chiếu.",
+                {"document_id": str(doc.id), "source_row": source_row,
+                 "existing_transaction_id": str(existing_source_row.id)},
+            )
+
     doc.document_type = "BANK_STATEMENT"
     doc.layout_code = "GENERIC_BANK_CSV"
     doc.processing_status = "COMPLETED"
-    summary = {"transaction_rows_imported": inserted, "duplicate_candidates": duplicate_candidates,
+    summary = {"transaction_rows_imported": inserted, "transaction_rows_reused": reused_rows,
+        "reprocess_conflicts": reprocess_conflicts, "duplicate_candidates": duplicate_candidates,
         "missing_or_invalid_dates": missing_date, "missing_or_invalid_amounts": missing_amount,
         "layout_profile_id": "GENERIC_BANK_STATEMENT_CSV",
         "layout_catalog_version": LAYOUT_CATALOG_VERSION,

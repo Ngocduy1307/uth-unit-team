@@ -14,6 +14,9 @@ class FakeQuery:
     def filter_by(self, **kwargs):
         return self
 
+    def with_for_update(self):
+        return self
+
     def count(self):
         return 0
 
@@ -107,3 +110,32 @@ def test_save_upload_can_leave_commit_to_atomic_workflow_outbox_caller(tmp_path,
     assert saved is not None
     assert Path(saved.stored_path).is_file()
     assert db.commit_called is False
+
+
+def test_upload_limit_check_locks_case_before_counting_documents(tmp_path, monkeypatch):
+    monkeypatch.setattr(service.settings, "storage_dir", tmp_path)
+    monkeypatch.setattr(service, "append_evidence_manifest_entry", lambda *args, **kwargs: None)
+    events = []
+
+    class OrderedQuery(FakeQuery):
+        def __init__(self, model):
+            self.model = model
+
+        def with_for_update(self):
+            events.append("case_lock")
+            return self
+
+        def count(self):
+            events.append("document_count")
+            return 0
+
+        def first(self):
+            return SimpleNamespace(id=case.id) if self.model is service.models.Case else None
+
+    class OrderedSession(SuccessfulCommitSession):
+        def query(self, model):
+            return OrderedQuery(model)
+
+    case = SimpleNamespace(id=uuid4())
+    service.save_upload(OrderedSession(), case, "statement.csv", b"date,amount\n2026-01-01,100", commit=False)
+    assert events.index("case_lock") < events.index("document_count")

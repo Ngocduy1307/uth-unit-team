@@ -32,4 +32,5 @@ def test_ocr_catalog_endpoint_rejects_unprivileged_actor():
 def test_ocr_catalog_endpoint_accepts_scoped_admin_and_discloses_pending_approval():
     payload = ocr_governance_catalog("backend-admin", "BANK_ADMIN", "BANK_A")
     assert payload["bank_approval_status"] == "PENDING_BANK_PO_SIGNOFF"
-    assert payload["field_count"] == 20
+    assert payload["field_count"] == 22
+    assert {row["field_name"] for row in payload["field_catalog"]} >= {"pay_period_start", "pay_period_end"}

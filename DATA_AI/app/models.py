@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from datetime import datetime, date, timezone
 from sqlalchemy import String, Text, DateTime, Date, ForeignKey, ForeignKeyConstraint, Integer, BigInteger, Numeric, Boolean, UniqueConstraint, Index, LargeBinary, JSON, CheckConstraint, text as sql_text
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID, JSONB, INET
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -12,21 +12,21 @@ def uuid_pk():
 class Case(Base):
     __tablename__ = "cases"
     id: Mapped[uuid.UUID] = uuid_pk()
-    external_case_id: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    external_case_id: Mapped[str] = mapped_column(String(100), unique=True)
     bank_id: Mapped[str] = mapped_column(String(100), index=True)
     bank_organization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), nullable=True, index=True)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer_profiles.id", ondelete="RESTRICT"), nullable=True, index=True)
-    analysis_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    analysis_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(40), default="DRAFT")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    documents: Mapped[list["Document"]] = relationship(back_populates="case", cascade="all, delete-orphan")
-    transactions: Mapped[list["Transaction"]] = relationship(back_populates="case", cascade="all, delete-orphan")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    documents: Mapped[list["Document"]] = relationship(back_populates="case", cascade="save-update, merge")
+    transactions: Mapped[list["Transaction"]] = relationship(back_populates="case", cascade="save-update, merge")
     __table_args__ = (ForeignKeyConstraint(["customer_id", "bank_organization_id"], ["customer_profiles.id", "customer_profiles.bank_id"], name="fk_cases_customer_bank_scope"),)
 
 class Document(Base):
     __tablename__ = "documents"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"))
     original_filename: Mapped[str] = mapped_column(String(255))
     stored_path: Mapped[str] = mapped_column(Text)
     mime_type: Mapped[str] = mapped_column(String(100))
@@ -47,9 +47,9 @@ class Document(Base):
     retention_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     legal_hold: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     case: Mapped["Case"] = relationship(back_populates="documents")
-    fields: Mapped[list["ExtractedField"]] = relationship(back_populates="document", cascade="all, delete-orphan")
+    fields: Mapped[list["ExtractedField"]] = relationship(back_populates="document", cascade="save-update, merge")
     __table_args__ = (
         UniqueConstraint("case_id", "sha256", name="uq_document_case_hash"),
         UniqueConstraint("id", "case_id", name="uq_documents_id_case"),
@@ -77,51 +77,53 @@ class ExtractedField(Base):
     output_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_line: Mapped[int | None] = mapped_column(Integer, nullable=True)
     review_status: Mapped[str] = mapped_column(String(30), default="NEEDS_REVIEW")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     document: Mapped["Document"] = relationship(back_populates="fields")
 
 class Transaction(Base):
     __tablename__ = "transactions"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"))
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     source_row: Mapped[int] = mapped_column(Integer)
-    transaction_date: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    transaction_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(24, 6), nullable=True)
     direction: Mapped[str] = mapped_column(String(10), default="UNKNOWN")
     category: Mapped[str] = mapped_column(String(40), default="unknown")
     classification_confidence: Mapped[float] = mapped_column(Numeric(5, 4), default=0)
     is_income_eligible: Mapped[bool] = mapped_column(Boolean, default=False)
     review_status: Mapped[str] = mapped_column(String(30), default="NEEDS_REVIEW")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     case: Mapped["Case"] = relationship(back_populates="transactions")
     __table_args__ = (
         UniqueConstraint("case_id", "document_id", "source_row", name="uq_transaction_source_row"),
         UniqueConstraint("id", "case_id", name="uq_transactions_id_case"),
+        CheckConstraint("source_page IS NULL OR source_page > 0", name="ck_transactions_source_page_positive_v24"),
     )
 
 class ProcessingResult(Base):
     __tablename__ = "processing_results"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     pipeline_version: Mapped[str] = mapped_column(String(40), default="0.1.0")
     result_status: Mapped[str] = mapped_column(String(30))
     summary: Mapped[dict] = mapped_column(JSONB, default=dict)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     actor: Mapped[str] = mapped_column(String(100), default="data-ai-service")
     action: Mapped[str] = mapped_column(String(100))
     entity_type: Mapped[str] = mapped_column(String(50))
     entity_id: Mapped[str] = mapped_column(String(100))
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 Index("ix_transactions_case_date", Transaction.case_id, Transaction.transaction_date)
 Index("ix_extracted_fields_decision_review", ExtractedField.document_id,
@@ -136,13 +138,13 @@ class ApplicantSubmission(Base):
     """Immutable snapshot of customer-entered form data; schema is versioned by Backend."""
     __tablename__ = "applicant_submissions"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     applicant_ref: Mapped[str] = mapped_column(String(120), index=True)
     form_version: Mapped[str] = mapped_column(String(40), default="1")
     form_data: Mapped[dict] = mapped_column(JSONB, default=dict)
     consent_reference: Mapped[str | None] = mapped_column(String(160), nullable=True)
     submitted_by: Mapped[str] = mapped_column(String(120), default="backend")
-    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (UniqueConstraint("case_id", "applicant_ref", "form_version", name="uq_applicant_submission_version"),)
 
 class ExportJob(Base):
@@ -154,31 +156,31 @@ class ExportJob(Base):
     filters: Mapped[dict] = mapped_column(JSONB, default=dict)
     row_counts: Mapped[dict] = mapped_column(JSONB, default=dict)
     status: Mapped[str] = mapped_column(String(30), default="COMPLETED")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class DataQualityIssue(Base):
     __tablename__ = "data_quality_issues"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     issue_code: Mapped[str] = mapped_column(String(80))
     severity: Mapped[str] = mapped_column(String(20))
     description: Mapped[str] = mapped_column(Text)
     source_anchor: Mapped[dict] = mapped_column(JSONB, default=dict)
     issue_status: Mapped[str] = mapped_column(String(30), default="OPEN")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 class PayrollEvidence(Base):
     __tablename__ = "payroll_evidence"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     pay_period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
     pay_period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     payment_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
-    net_amount: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
+    net_amount: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="VND")
     evidence_status: Mapped[str] = mapped_column(String(30), default="UNKNOWN")
     source_anchor: Mapped[dict] = mapped_column(JSONB, default=dict)
@@ -188,36 +190,48 @@ class PayrollEvidence(Base):
     pay_period_start_field_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("extracted_fields.id", ondelete="RESTRICT"), nullable=True)
     pay_period_end_field_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("extracted_fields.id", ondelete="RESTRICT"), nullable=True)
     extraction_version: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    output_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (CheckConstraint(
+        "pay_period_start IS NULL OR pay_period_end IS NULL OR pay_period_end >= pay_period_start",
+        name="ck_payroll_evidence_period_order_v24"),)
 
-Index("uq_payroll_evidence_document", PayrollEvidence.document_id, unique=True,
-      postgresql_where=PayrollEvidence.document_id.isnot(None))
+Index("uq_payroll_evidence_output_key", PayrollEvidence.output_key, unique=True,
+      postgresql_where=PayrollEvidence.output_key.isnot(None))
 
 class IncomeLedgerMonth(Base):
     __tablename__ = "income_ledger_months"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"))
     period_month: Mapped[date] = mapped_column(Date)
-    observed_amount: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
-    accepted_amount: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
-    excluded_amount: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    observed_amount: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
+    accepted_amount: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
+    excluded_amount: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     month_status: Mapped[str] = mapped_column(String(30), default="UNKNOWN")
     exclusion_reasons: Mapped[list] = mapped_column(JSONB, default=list)
     reviewed_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    observed_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=lambda: datetime.now(timezone.utc))
+    observed_source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    __table_args__ = (
+        UniqueConstraint(
+            "case_id", "period_month",
+            name="income_ledger_months_case_id_period_month_key",
+        ),
+    )
 
 class EarningMatchCandidate(Base):
     __tablename__ = "earning_match_candidates"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     payroll_evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("payroll_evidence.id", ondelete="CASCADE"))
     transaction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
     similarity_score: Mapped[float] = mapped_column(Numeric(6,5))
     match_reasons: Mapped[list] = mapped_column(JSONB, default=list)
     review_status: Mapped[str] = mapped_column(String(30), default="SUGGESTED")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 # Customer, staff, access-control and configurable-form domain. Authentication is owned by Backend/SSO.
@@ -227,7 +241,7 @@ class BankOrganization(Base):
     bank_code: Mapped[str] = mapped_column(String(80), unique=True)
     bank_name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class BankBranch(Base):
     __tablename__ = "bank_branches"
@@ -237,7 +251,7 @@ class BankBranch(Base):
     branch_name: Mapped[str] = mapped_column(String(200))
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (UniqueConstraint("bank_id", "branch_code", name="uq_bank_branch_code"),)
 
 class StaffUser(Base):
@@ -252,8 +266,8 @@ class StaffUser(Base):
     staff_type: Mapped[str] = mapped_column(String(30), default="BANK_STAFF")
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
     external_identity_id: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class AccessRole(Base):
     __tablename__ = "access_roles"
@@ -261,14 +275,14 @@ class AccessRole(Base):
     role_code: Mapped[str] = mapped_column(String(60), unique=True)
     role_name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class StaffUserRole(Base):
     __tablename__ = "staff_user_roles"
     staff_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("staff_users.id", ondelete="CASCADE"), primary_key=True)
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("access_roles.id", ondelete="RESTRICT"), primary_key=True)
     assigned_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True)
-    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class Permission(Base):
     __tablename__ = "permissions"
@@ -277,13 +291,13 @@ class Permission(Base):
     resource: Mapped[str] = mapped_column(String(80))
     action: Mapped[str] = mapped_column(String(40))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class RolePermission(Base):
     __tablename__ = "role_permissions"
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("access_roles.id", ondelete="CASCADE"), primary_key=True)
     permission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("permissions.id", ondelete="RESTRICT"), primary_key=True)
-    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class StaffRoleAssignmentHistory(Base):
     __tablename__ = "staff_role_assignment_history"
@@ -293,7 +307,7 @@ class StaffRoleAssignmentHistory(Base):
     action: Mapped[str] = mapped_column(String(20))  # ASSIGNED / REVOKED
     changed_by_external_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerProfile(Base):
     __tablename__ = "customer_profiles"
@@ -313,8 +327,8 @@ class CustomerProfile(Base):
     dependents_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     preferred_contact_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     customer_status: Mapped[str] = mapped_column(String(30), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerAddress(Base):
     __tablename__ = "customer_addresses"
@@ -328,7 +342,7 @@ class CustomerAddress(Base):
     ward_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     street_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerEmployment(Base):
     __tablename__ = "customer_employments"
@@ -343,26 +357,26 @@ class CustomerEmployment(Base):
     work_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    monthly_income_declared: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    monthly_income_declared: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     income_basis: Mapped[str | None] = mapped_column(String(8), nullable=True)  # NET or GROSS, customer-declared
     income_currency: Mapped[str] = mapped_column(String(3), default="VND")
     is_current: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class LoanApplication(Base):
     __tablename__ = "loan_applications"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), unique=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), unique=True)
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer_profiles.id", ondelete="RESTRICT"), index=True)
     product_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    requested_amount: Mapped[Decimal] = mapped_column(Numeric(18,2))
+    requested_amount: Mapped[Decimal] = mapped_column(Numeric(24,6))
     requested_term_months: Mapped[int] = mapped_column(Integer)
     loan_purpose: Mapped[str] = mapped_column(String(500))
     preferred_disbursement_account_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     application_status: Mapped[str] = mapped_column(String(40), default="SUBMITTED")
-    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (ForeignKeyConstraint(["case_id", "customer_id"], ["cases.id", "cases.customer_id"], name="fk_loan_app_case_customer_consistency"),)
 
 class FormDefinition(Base):
@@ -375,7 +389,7 @@ class FormDefinition(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     definition_json: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (UniqueConstraint("form_code", "version", name="uq_form_definition_version"),)
 
 class FormFieldDefinition(Base):
@@ -404,9 +418,9 @@ class ManagementAuditLog(Base):
     target_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
     before_data: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     after_data: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class SourceInventory(Base):
     __tablename__ = "source_inventory"
@@ -417,7 +431,7 @@ class SourceInventory(Base):
     schema_version: Mapped[str] = mapped_column(String(40))
     approval_status: Mapped[str] = mapped_column(String(30), default="PENDING_APPROVAL")
     config: Mapped[dict] = mapped_column(JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class FieldMappingRegistry(Base):
     __tablename__ = "field_mapping_registry"
@@ -434,12 +448,12 @@ class FieldMappingRegistry(Base):
 class PipelineRun(Base):
     __tablename__ = "pipeline_runs"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(150), unique=True)
     pipeline_version: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(30))
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     metrics: Mapped[dict] = mapped_column(JSONB, default=dict)
 
@@ -447,25 +461,25 @@ class CustomerHouseholdProfile(Base):
     __tablename__ = "customer_household_profiles"
     id: Mapped[uuid.UUID] = uuid_pk()
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer_profiles.id", ondelete="RESTRICT"), index=True)
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     household_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     dependents_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     housing_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     residence_since: Mapped[date | None] = mapped_column(Date, nullable=True)
     household_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     declaration_status: Mapped[str] = mapped_column(String(24), default="DECLARED")
-    declared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    declared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (ForeignKeyConstraint(["case_id", "customer_id"], ["cases.id", "cases.customer_id"], name="fk_household_case_customer_consistency"),)
 
 class CustomerExpenseDeclaration(Base):
     __tablename__ = "customer_expense_declarations"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     expense_category: Mapped[str] = mapped_column(String(40))
-    amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     frequency: Mapped[str] = mapped_column(String(20), default="MONTHLY")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_type: Mapped[str] = mapped_column(String(24), default="CUSTOMER_DECLARED")
@@ -473,35 +487,35 @@ class CustomerExpenseDeclaration(Base):
     reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerLiabilityDeclaration(Base):
     __tablename__ = "customer_liability_declarations"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     liability_type: Mapped[str] = mapped_column(String(40))
     creditor_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     account_ref_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
-    outstanding_balance_vnd: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
-    monthly_payment_vnd: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    outstanding_balance_vnd: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
+    monthly_payment_vnd: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     due_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     expected_end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_overdue: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    overdue_amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(18,2), nullable=True)
+    overdue_amount_vnd: Mapped[Decimal | None] = mapped_column(Numeric(24,6), nullable=True)
     source_type: Mapped[str] = mapped_column(String(24), default="CUSTOMER_DECLARED")
     review_status: Mapped[str] = mapped_column(String(24), default="PENDING_REVIEW")
     reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerSalaryAccount(Base):
     __tablename__ = "customer_salary_accounts"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     bank_name: Mapped[str] = mapped_column(String(160))
     bank_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
     account_holder_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -514,18 +528,18 @@ class CustomerSalaryAccount(Base):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     evidence_document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class CustomerDeclarationRevision(Base):
     __tablename__ = "customer_declaration_revisions"
     id: Mapped[uuid.UUID] = uuid_pk()
-    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     section_code: Mapped[str] = mapped_column(String(40))
     revision_no: Mapped[int] = mapped_column(Integer)
     payload: Mapped[dict] = mapped_column(JSONB)
     submitted_by: Mapped[str] = mapped_column(String(120))
-    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     supersedes_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer_declaration_revisions.id", ondelete="SET NULL"), nullable=True)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
@@ -553,7 +567,7 @@ class ConsentEvent(Base):
     evidence_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     language_code: Mapped[str] = mapped_column(String(10), default="vi")
     metadata_json: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     __table_args__ = (ForeignKeyConstraint(["case_id", "customer_id"], ["cases.id", "cases.customer_id"], name="fk_consent_case_customer"),)
 
 
@@ -568,7 +582,7 @@ class DocumentSecurityEvent(Base):
     scanned_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attestation_version: Mapped[str] = mapped_column(String(32), default="LEGACY_UNVERIFIED", nullable=False)
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     recorded_by: Mapped[str] = mapped_column(String(160))
 
 # Composite unique indexes required as referenced keys by V8 tenant-consistency FKs.
@@ -704,6 +718,8 @@ class EvidenceReviewDecision(Base):
     target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     reconciliation_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     duplicate_candidate_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    resolved_duplicate_transaction_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    previous_transaction_review_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     decision_code: Mapped[str] = mapped_column(String(40))
     reason: Mapped[str] = mapped_column(Text)
     evidence_refs: Mapped[list] = mapped_column(JSONB, default=list)
@@ -722,6 +738,8 @@ class EvidenceReviewDecision(Base):
                              name="fk_evidence_review_reconciliation_case", ondelete="RESTRICT"),
         ForeignKeyConstraint(["duplicate_candidate_id", "case_id"], ["transaction_duplicate_candidates.id", "transaction_duplicate_candidates.case_id"],
                              name="fk_evidence_review_duplicate_case", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["resolved_duplicate_transaction_id", "case_id"], ["transactions.id", "transactions.case_id"],
+                             name="fk_evidence_review_resolved_transaction_case", ondelete="RESTRICT"),
         Index("ix_evidence_review_target_created", "target_type", "target_id", "created_at"),
         Index("ix_evidence_review_case_created", "case_id", "created_at"),
     )

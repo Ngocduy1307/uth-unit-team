@@ -266,6 +266,7 @@
           "transaction_id",
           "document_id",
           "source_row",
+          "source_page",
           "transaction_date",
           "amount_vnd_observed",
           "direction",
@@ -293,7 +294,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "format": "date"
           },
           "amount_vnd_observed": {
             "type": [
@@ -314,6 +316,13 @@
           },
           "review_status": {
             "type": "string"
+          },
+          "source_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         }
       }

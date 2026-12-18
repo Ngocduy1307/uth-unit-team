@@ -1,0 +1,431 @@
+{
+  "dataset_version": "SPRINT3_DATA_AI_REFERENCE_V1",
+  "data_classification": "SYNTHETIC_ONLY",
+  "currency": "VND",
+  "analysis_date": "2026-12-01",
+  "scope": "Input/evidence fixtures for DATA_AI regression only. No affordability formulas, expense-floor values, accepted income, debt consolidation, repayment schedule, DSR, stress result or credit decision is supplied.",
+  "cases": [
+    {
+      "case_id": "S3-001-STANDARD",
+      "scenario": "STANDARD_PROFILE",
+      "requested_term_months": 12,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "18000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "6000000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [
+        {
+          "type": "INSTALLMENT_LOAN",
+          "outstanding_balance_vnd": "80000000",
+          "monthly_payment_vnd": "2500000"
+        }
+      ],
+      "expected_data_ai_flags": [
+        "SIX_MONTHS_PRESENT",
+        "NO_MISSING_INCOME_MONTHS"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "HAS_ITEMS"
+    },
+    {
+      "case_id": "S3-002-VARIABLE-INCOME",
+      "scenario": "VARIABLE_INCOME",
+      "requested_term_months": 24,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "12000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "13500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "9200000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "14000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "10800000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "15000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "5200000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "SIX_MONTHS_PRESENT",
+        "VARIABLE_INCOME_REQUIRES_REVIEW"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "NONE"
+    },
+    {
+      "case_id": "S3-003-ZERO-INCOME",
+      "scenario": "ZERO_INCOME",
+      "requested_term_months": 6,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "0",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "3500000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "ZERO_INCOME_OBSERVED",
+        "DO_NOT_IMPUTE_INCOME"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "NONE"
+    },
+    {
+      "case_id": "S3-004-MISSING-SALARY-MONTH",
+      "scenario": "MISSING_SALARY_MONTH",
+      "requested_term_months": 12,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "12000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "12000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": null,
+          "source_page": null
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "12000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "12000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "13000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "4000000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "INCOME_GAP_UNRESOLVED",
+        "MISSING_MONTH_REMAINS_NULL",
+        "DO_NOT_IMPUTE_INCOME"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "NONE"
+    },
+    {
+      "case_id": "S3-005-LOW-DECLARED-EXPENSE",
+      "scenario": "EXPENSE_BELOW_POLICY_FLOOR_REVIEW",
+      "requested_term_months": 18,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "16000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "250000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "LOW_DECLARED_EXPENSE_REQUIRES_EXTERNAL_POLICY_CHECK",
+        "DATA_AI_MUST_NOT_APPLY_EXPENSE_FLOOR"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "NONE"
+    },
+    {
+      "case_id": "S3-006-MULTIPLE-LIABILITIES",
+      "scenario": "MULTIPLE_DEBTS",
+      "requested_term_months": 36,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "22000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [
+        {
+          "category": "HOUSEHOLD",
+          "amount_vnd": "7200000",
+          "frequency": "MONTHLY"
+        }
+      ],
+      "declared_liabilities": [
+        {
+          "type": "INSTALLMENT_LOAN",
+          "outstanding_balance_vnd": "95000000",
+          "monthly_payment_vnd": "4100000"
+        },
+        {
+          "type": "CREDIT_CARD",
+          "outstanding_balance_vnd": "18000000",
+          "monthly_payment_vnd": "1200000"
+        },
+        {
+          "type": "OVERDRAFT",
+          "outstanding_balance_vnd": "12000000",
+          "monthly_payment_vnd": "500000"
+        },
+        {
+          "type": "INFORMAL_DEBT",
+          "outstanding_balance_vnd": "8000000",
+          "monthly_payment_vnd": "800000"
+        }
+      ],
+      "expected_data_ai_flags": [
+        "MULTIPLE_LIABILITIES_PRESENT",
+        "DEBT_CONSOLIDATION_REMAINS_EXTERNAL"
+      ],
+      "expense_declaration_answer": "HAS_ITEMS",
+      "liability_declaration_answer": "HAS_ITEMS"
+    },
+    {
+      "case_id": "S3-007-TERM-MINIMUM",
+      "scenario": "MINIMUM_TERM_BOUNDARY",
+      "requested_term_months": 6,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "14500000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "TERM_BOUNDARY_MIN_6_MONTHS"
+      ],
+      "expense_declaration_answer": "NONE",
+      "liability_declaration_answer": "NONE"
+    },
+    {
+      "case_id": "S3-008-TERM-MAXIMUM",
+      "scenario": "MAXIMUM_TERM_BOUNDARY",
+      "requested_term_months": 36,
+      "monthly_income_observations": [
+        {
+          "period_month": "2026-07",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-08",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-09",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-10",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-11",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        },
+        {
+          "period_month": "2026-12",
+          "net_amount_vnd": "28000000",
+          "source_page": 1
+        }
+      ],
+      "declared_monthly_expenses": [],
+      "declared_liabilities": [],
+      "expected_data_ai_flags": [
+        "TERM_BOUNDARY_MAX_36_MONTHS"
+      ],
+      "expense_declaration_answer": "NONE",
+      "liability_declaration_answer": "NONE"
+    }
+  ]
+}

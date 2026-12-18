@@ -97,8 +97,8 @@ def build_data_workbook(db: Session, bank_id: str, case_id: UUID | None = None):
         ((f.id,f.document_id,f.field_name,f.raw_value,f.normalized_value,f.confidence,f.page_number,f.bbox,f.source_line,f.review_status,f.created_at) for f in fields), counts)
 
     txs = db.query(models.Transaction).filter(models.Transaction.case_id.in_(case_ids)).order_by(models.Transaction.case_id, models.Transaction.source_row).all() if case_ids else []
-    _add_sheet(wb, "Transactions", ["transaction_id", "case_id", "document_id", "source_row", "transaction_date", "description", "amount_vnd", "direction", "category", "classification_confidence", "is_income_eligible", "review_status", "created_at"],
-        ((t.id,t.case_id,t.document_id,t.source_row,t.transaction_date,t.description,t.amount_vnd,t.direction,t.category,t.classification_confidence,t.is_income_eligible,t.review_status,t.created_at) for t in txs), counts)
+    _add_sheet(wb, "Transactions", ["transaction_id", "case_id", "document_id", "source_row", "source_page", "transaction_date", "description", "amount_vnd", "direction", "category", "classification_confidence", "is_income_eligible", "review_status", "created_at"],
+        ((t.id,t.case_id,t.document_id,t.source_row,t.source_page,t.transaction_date,t.description,t.amount_vnd,t.direction,t.category,t.classification_confidence,t.is_income_eligible,t.review_status,t.created_at) for t in txs), counts)
 
     case_set = set(case_ids)
     processing = db.query(models.ProcessingResult).filter(models.ProcessingResult.case_id.in_(case_ids)).order_by(models.ProcessingResult.created_at).all() if case_ids else []

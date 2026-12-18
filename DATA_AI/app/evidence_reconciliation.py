@@ -121,7 +121,7 @@ def normalize_description(value: str | None) -> str:
     return re.sub(r"\s+", " ", (value or "").strip().casefold())
 
 
-def transaction_fingerprint(transaction_date: str | None, amount: Decimal | int | float | str | None,
+def transaction_fingerprint(transaction_date: date | str | None, amount: Decimal | int | float | str | None,
                             direction: str | None, description: str | None) -> str | None:
     """Stable exact-match candidate fingerprint; never a deduplication decision."""
     if not transaction_date or amount is None or direction not in {"CREDIT", "DEBIT"}:

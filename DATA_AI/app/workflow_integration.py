@@ -56,6 +56,15 @@ def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
+def _safe_csv_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formulas in untrusted CSV-exported text cells."""
+    if not isinstance(value, str):
+        return value
+    if value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def sanitize_workflow_event_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Allow only routing metadata; never persist arbitrary Camunda variables."""
     if not isinstance(payload, dict):
@@ -171,7 +180,7 @@ def build_export_zip(*, manifest: dict, analysis_snapshot: dict,
     writer = csv.DictWriter(csv_buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
     for row in evidence_rows:
-        writer.writerow(row)
+        writer.writerow({key: _safe_csv_cell(value) for key, value in row.items()})
     files: dict[str, bytes] = {
         "analysis.json": canonical_json_bytes(analysis_snapshot),
         "evidence.csv": csv_buffer.getvalue().encode("utf-8-sig"),

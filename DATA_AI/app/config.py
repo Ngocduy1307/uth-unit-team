@@ -1,4 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+DATA_AI_SCHEMA_VERSION = "26"
 from pathlib import Path
 from pydantic import Field
 
@@ -43,7 +46,7 @@ class Settings(BaseSettings):
     storage_encryption_key_reference: str = ""
     export_encryption_provider: str = ""
     export_encryption_key_reference: str = ""
-    required_flyway_version: str = "18"
+    required_flyway_version: str = DATA_AI_SCHEMA_VERSION
     # Enforce Backend scope + consent attestation before any OCR processing in production.
     require_scope_consent: bool = False
     max_request_body_mb: int = Field(default=28, ge=1, le=300)

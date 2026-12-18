@@ -9,7 +9,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.governance import assess_snapshot_readiness, build_case_snapshot
+
+FINANCIAL_INPUT_CONTRACT_VERSION = "DATA_AI_FINANCIAL_INPUT_V1_1"
 
 
 def _json_value(value: Any) -> Any:
@@ -62,8 +64,9 @@ def _validate_vnd_amount(value: Any, field: str, *, required: bool = False) -> s
         amount = Decimal(str(value))
     except Exception as exc:
         raise ValueError(f"{field} must be a decimal VND amount") from exc
-    if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
-        raise ValueError(f"{field} must be a finite non-negative VND amount with at most two decimal places")
+    if (not amount.is_finite() or amount < 0 or amount >= Decimal("1000000000000000000")
+            or amount.as_tuple().exponent < -6):
+        raise ValueError(f"{field} must be a finite non-negative VND amount below 10^18 with at most six decimal places")
     return format(amount, "f")
 
 
@@ -240,6 +243,27 @@ def latest_review_map(db: Session, case_id, *, target_type: str | None = None) -
     return result
 
 
+
+def _review_is_current(review: Any, observed_updated_at: Any, observed_source_hash: Any) -> bool:
+    """A confirmation is valid only for the exact source-backed observation it reviewed."""
+    if review is None or observed_updated_at is None or not observed_source_hash:
+        return False
+    review_at = getattr(review, "created_at", None)
+    if review_at is None:
+        return False
+    try:
+        if isinstance(review_at, str):
+            review_at = datetime.fromisoformat(review_at.replace("Z", "+00:00"))
+        if isinstance(observed_updated_at, str):
+            observed_updated_at = datetime.fromisoformat(observed_updated_at.replace("Z", "+00:00"))
+        if review_at.tzinfo is None:
+            review_at = review_at.replace(tzinfo=timezone.utc)
+        if observed_updated_at.tzinfo is None:
+            observed_updated_at = observed_updated_at.replace(tzinfo=timezone.utc)
+        return review_at.astimezone(timezone.utc) >= observed_updated_at.astimezone(timezone.utc)
+    except (TypeError, ValueError, AttributeError):
+        return False
+
 def _six_month_window(case: models.Case) -> list[tuple[date, date]]:
     if not case.analysis_date:
         return []
@@ -279,6 +303,68 @@ def _document_is_trusted(doc: models.Document | None, db: Session) -> bool:
     manifest = db.query(models.EvidenceManifestEntry).filter_by(case_id=doc.case_id, document_id=doc.id, sha256=doc.sha256).first()
     return scan is not None and manifest is not None
 
+
+
+def _ambiguous_payroll_field_groups(db: Session, document_ids: set[UUID]) -> list[dict]:
+    """Find conflicting OCR values for payroll fields, including legacy candidates.
+
+    This is a readiness-time safety net: documents processed before the current
+    OCR ambiguity guard must not bypass it merely because their processing result
+    is idempotently cached.
+    """
+    if not document_ids:
+        return []
+    payroll_field_names = {
+        "gross_salary", "net_salary", "payment_date", "pay_period_start", "pay_period_end"
+    }
+    rows = (db.query(models.ExtractedField)
+            .filter(models.ExtractedField.document_id.in_(document_ids),
+                    models.ExtractedField.field_name.in_(payroll_field_names))
+            .all())
+    grouped: dict[tuple[UUID, int, str], dict[str, list[str]]] = {}
+    for row in rows:
+        page = getattr(row, "page_number", None)
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            continue
+        normalized = getattr(row, "normalized_value", None)
+        signature_value = normalized if normalized is not None else {"raw": getattr(row, "raw_value", None)}
+        signature = json.dumps(signature_value, ensure_ascii=False, sort_keys=True,
+                               default=str, separators=(",", ":"))
+        key = (row.document_id, page, row.field_name)
+        grouped.setdefault(key, {}).setdefault(signature, []).append(str(row.id))
+    conflicts = []
+    for (document_id, page, field_name), signatures in sorted(
+            grouped.items(), key=lambda item: (str(item[0][0]), item[0][1], item[0][2])):
+        if len(signatures) > 1:
+            conflicts.append({
+                "document_id": str(document_id),
+                "page_number": page,
+                "field_name": field_name,
+                "field_ids": sorted(field_id for ids in signatures.values() for field_id in ids),
+                "distinct_value_count": len(signatures),
+            })
+    return conflicts
+
+
+def _duplicate_review_is_resolved(candidate: Any, review: Any | None,
+                                  transaction_map: dict) -> bool:
+    """Check that a duplicate decision still matches the live same-case rows."""
+    if review is None:
+        return False
+    if review.decision_code == "NOT_DUPLICATE":
+        return not getattr(review, "resolved_duplicate_transaction_id", None)
+    if review.decision_code == "NEEDS_MORE_EVIDENCE":
+        return False
+    if review.decision_code != "CONFIRMED_DUPLICATE":
+        return False
+    selected_id = getattr(review, "resolved_duplicate_transaction_id", None)
+    selected = transaction_map.get(selected_id)
+    return bool(
+        selected_id in {candidate.left_transaction_id, candidate.right_transaction_id}
+        and selected is not None
+        and getattr(selected, "review_status", None) == "DUPLICATE"
+        and getattr(selected, "document_id", None) is not None
+    )
 
 def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     """Return a deterministic DATA-AI input-readiness view, not credit eligibility."""
@@ -348,6 +434,12 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
         blockers.append({"code": "SALARY_ACCOUNT_LIMIT_EXCEEDED", "maximum": 3})
 
     documents = {d.id: d for d in db.query(models.Document).filter_by(case_id=case.id).all()}
+    payroll_document_ids = {d.id for d in documents.values() if d.document_type == "PAYSLIP"}
+    ambiguous_payroll_fields = _ambiguous_payroll_field_groups(db, payroll_document_ids)
+    if ambiguous_payroll_fields:
+        blockers.append({"code": "PAYROLL_SOURCE_FIELDS_AMBIGUOUS",
+                         "conflicts": ambiguous_payroll_fields})
+
     pdf_statements = [d for d in documents.values() if d.document_type == "BANK_STATEMENT"
                       and __import__("pathlib").Path(d.original_filename).suffix.lower() == ".pdf"]
     csv_statements = [d for d in documents.values() if d.document_type == "BANK_STATEMENT"
@@ -445,7 +537,8 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
             missing_ledger_months.append(key)
             continue
         decision = ledger_reviews.get(str(ledger.id))
-        if decision is None or decision.decision_code != "CONFIRMED":
+        if (decision is None or decision.decision_code != "CONFIRMED"
+                or not _review_is_current(decision, ledger.observed_updated_at, ledger.observed_source_hash)):
             ledger_review_pending.append(key)
     if missing_ledger_months:
         blockers.append({"code": "OBSERVED_INCOME_LEDGER_MISSING", "months": missing_ledger_months})
@@ -491,6 +584,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     duplicate_candidates = db.query(models.TransactionDuplicateCandidate).filter_by(case_id=case.id).all()
     duplicate_ids = [row.id for row in duplicate_candidates]
     duplicate_reviews = {}
+    duplicate_transaction_map = {}
     if duplicate_ids:
         review_rows = (db.query(models.EvidenceReviewDecision)
                        .filter(models.EvidenceReviewDecision.case_id == case.id,
@@ -499,9 +593,16 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
                        .order_by(models.EvidenceReviewDecision.created_at.desc(), models.EvidenceReviewDecision.id.desc()).all())
         for review in review_rows:
             duplicate_reviews.setdefault(str(review.target_id), review)
+        candidate_transaction_ids = {transaction_id for candidate in duplicate_candidates
+                                     for transaction_id in (candidate.left_transaction_id,
+                                                             candidate.right_transaction_id)}
+        duplicate_transaction_map = {row.id: row for row in db.query(models.Transaction).filter(
+            models.Transaction.case_id == case.id,
+            models.Transaction.id.in_(candidate_transaction_ids)).all()}
     unresolved_duplicates = [str(candidate.id) for candidate in duplicate_candidates
-                             if (duplicate_reviews.get(str(candidate.id)) is None or
-                                 duplicate_reviews[str(candidate.id)].decision_code == "NEEDS_MORE_EVIDENCE")]
+                             if not _duplicate_review_is_resolved(
+                                 candidate, duplicate_reviews.get(str(candidate.id)),
+                                 duplicate_transaction_map)]
     if unresolved_duplicates:
         blockers.append({"code": "TRANSACTION_DUPLICATE_CANDIDATES_REQUIRE_MAKER_REVIEW",
                          "candidate_ids": sorted(unresolved_duplicates)})
@@ -602,13 +703,16 @@ def build_financial_input_payload(db: Session, case: models.Case, readiness: dic
             "currency": p.currency, "evidence_status": p.evidence_status,
             "source_anchor": _json_value(p.source_anchor)})
     tx_rows = [{"transaction_id": str(t.id), "document_id": str(t.document_id) if t.document_id else None,
-        "source_row": t.source_row, "transaction_date": t.transaction_date,
+        "source_row": t.source_row, "source_page": t.source_page,
+        "transaction_date": t.transaction_date.isoformat() if t.transaction_date else None,
         "amount_vnd_observed": format(t.amount_vnd, "f") if t.amount_vnd is not None else None,
         "direction": t.direction, "suggested_category": t.category,
         "classification_confidence": float(t.classification_confidence or 0),
         "review_status": t.review_status} for t in transactions]
     ledger_rows = [{"period_month": l.period_month.isoformat(),
         "observed_amount_vnd": format(l.observed_amount, "f") if l.observed_amount is not None else None,
+        "observed_updated_at": l.observed_updated_at.isoformat() if l.observed_updated_at else None,
+        "observed_source_sha256": l.observed_source_hash,
         "accepted_amount_vnd": format(l.accepted_amount, "f") if l.accepted_amount is not None else None,
         "month_status": l.month_status, "exclusion_reasons": l.exclusion_reasons} for l in ledgers]
     # Minimize direct identifiers in the Financial Engine contract. Source names,
@@ -650,15 +754,19 @@ def build_financial_input_payload(db: Session, case: models.Case, readiness: dic
         "right_transaction_id": str(row.right_transaction_id), "fingerprint_sha256": row.fingerprint_sha256,
         "match_reasons": row.match_reasons,
         "maker_decision": next((r.decision_code for r in reversed(evidence_reviews)
-                                  if r.target_type == "TRANSACTION_DUPLICATE" and r.target_id == row.id), None)}
+                                  if r.target_type == "TRANSACTION_DUPLICATE" and r.target_id == row.id), None),
+        "resolved_duplicate_transaction_id": next((str(r.resolved_duplicate_transaction_id)
+            for r in reversed(evidence_reviews) if r.target_type == "TRANSACTION_DUPLICATE"
+            and r.target_id == row.id and r.resolved_duplicate_transaction_id), None)}
         for row in duplicate_candidates]
     evidence_review_rows = [{"id": str(r.id), "target_type": r.target_type, "target_id": str(r.target_id),
         "decision_code": r.decision_code, "reviewer_role": r.reviewer_role,
+        "resolved_duplicate_transaction_id": str(r.resolved_duplicate_transaction_id) if r.resolved_duplicate_transaction_id else None,
         "evidence_refs": _json_value(r.evidence_refs),
         "created_at": r.created_at.isoformat()} for r in evidence_reviews]
 
     return {
-        "contract_version": "DATA_AI_FINANCIAL_INPUT_V1",
+        "contract_version": FINANCIAL_INPUT_CONTRACT_VERSION,
         "case_id": str(case.id),
         "external_case_id": case.external_case_id,
         "analysis_date": ((case.analysis_date.date() if isinstance(case.analysis_date, datetime)

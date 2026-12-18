@@ -23,7 +23,8 @@ def test_orm_has_database_uniqueness_for_retry_outputs():
     }
     assert "uq_extracted_fields_output_key" in indexes["extracted_fields"]
     assert "uq_processing_results_document_version" in indexes["processing_results"]
-    assert "uq_payroll_evidence_document" in indexes["payroll_evidence"]
+    assert "uq_payroll_evidence_output_key" in indexes["payroll_evidence"]
+    assert "uq_payroll_evidence_document" not in indexes["payroll_evidence"]
 
 
 def test_v19_migration_is_additive_and_does_not_delete_evidence():

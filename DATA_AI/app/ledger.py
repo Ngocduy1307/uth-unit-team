@@ -1,8 +1,18 @@
 """Evidence-ledger helpers. This module never decides eligible/accepted income."""
 from __future__ import annotations
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
+import hashlib
+import json
+
+
+def _as_date(value) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value)[:10])
 
 
 def payroll_transaction_match_score(payroll_amount: Decimal | None,
@@ -19,10 +29,44 @@ def payroll_transaction_match_score(payroll_amount: Decimal | None,
     return max(0.80, 1.0 - day_delta * 0.04), ["EXACT_AMOUNT", f"DATE_DELTA_DAYS:{day_delta}"]
 
 
+def _source_month_hash(rows) -> str | None:
+    """Fingerprint the exact transaction set behind one observed month."""
+    if not rows:
+        return None
+    payload = []
+    for tx in sorted(rows, key=lambda row: str(getattr(row, "id", ""))):
+        tx_date = _as_date(tx.transaction_date)
+        amount = Decimal(tx.amount_vnd)
+        payload.append({
+            "id": str(getattr(tx, "id", "")),
+            "document_id": str(getattr(tx, "document_id", "") or ""),
+            "source_row": getattr(tx, "source_row", None),
+            "source_page": getattr(tx, "source_page", None),
+            "transaction_date": tx_date.isoformat() if tx_date else None,
+            "amount_vnd": format(amount, "f"),
+            "direction": getattr(tx, "direction", None),
+            "category": getattr(tx, "category", None),
+            "description": getattr(tx, "description", "") or "",
+        })
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def rebuild_observed_income_ledger(db, case_id) -> int:
-    """Upsert monthly observed salary-candidate totals; accepted_amount remains NULL."""
+    """Rebuild observed monthly salary candidates; invalidate stale Maker review.
+
+    A month with no remaining source transactions is missing evidence (NULL),
+    not zero income. Reviewer-owned accepted/excluded values are never changed.
+    The source hash also invalidates review when source rows change but their sum
+    remains identical.
+    """
     from app import models
-    from sqlalchemy import func
+
+    # A case-level row lock serializes rebuilds triggered by different source
+    # documents or concurrent Maker duplicate decisions. It prevents two
+    # transactions from creating/updating the same (case, month) snapshot at
+    # the same time and makes the source hash + observed amount atomic.
+    db.query(models.Case).filter_by(id=case_id).with_for_update().first()
 
     rows = (db.query(models.Transaction).filter(
         models.Transaction.case_id == case_id,
@@ -33,62 +77,96 @@ def rebuild_observed_income_ledger(db, case_id) -> int:
         models.Transaction.amount_vnd.isnot(None),
     ).all())
     totals: dict[date, Decimal] = defaultdict(Decimal)
+    rows_by_month = defaultdict(list)
     for tx in rows:
         try:
-            parsed = date.fromisoformat(tx.transaction_date[:10])
+            parsed = _as_date(tx.transaction_date)
         except (TypeError, ValueError):
+            continue
+        if parsed is None:
             continue
         month = date(parsed.year, parsed.month, 1)
         totals[month] += Decimal(tx.amount_vnd)
+        rows_by_month[month].append(tx)
 
-    count = 0
-    for month, amount in totals.items():
-        ledger = db.query(models.IncomeLedgerMonth).filter_by(
-            case_id=case_id, period_month=month).first()
+    existing_rows = db.query(models.IncomeLedgerMonth).filter_by(case_id=case_id).all()
+    by_month = {row.period_month: row for row in existing_rows}
+    now = datetime.now(timezone.utc)
+    observed_month_count = 0
+
+    for month in sorted(set(by_month) | set(totals)):
+        ledger = by_month.get(month)
+        observed = totals.get(month)
+        source_hash = _source_month_hash(rows_by_month.get(month, []))
         if ledger is None:
-            ledger = models.IncomeLedgerMonth(case_id=case_id, period_month=month,
-                observed_amount=amount, accepted_amount=None, excluded_amount=None,
-                month_status="NEEDS_REVIEW", exclusion_reasons=[])
+            ledger = models.IncomeLedgerMonth(
+                case_id=case_id, period_month=month, observed_amount=observed,
+                accepted_amount=None, excluded_amount=None, month_status="NEEDS_REVIEW",
+                exclusion_reasons=[], observed_updated_at=now,
+                observed_source_hash=source_hash,
+            )
             db.add(ledger)
-        else:
-            ledger.observed_amount = amount
-            # Never overwrite a reviewer decision or manufacture an accepted amount.
+            if observed is not None:
+                observed_month_count += 1
+            continue
+
+        if observed is None:
+            # A removed/reclassified source must not leave an old number appearing current.
+            if ledger.observed_amount is not None or getattr(ledger, "observed_source_hash", None) is not None:
+                ledger.observed_amount = None
+                ledger.observed_source_hash = None
+                ledger.observed_updated_at = now
+                if ledger.accepted_amount is None:
+                    ledger.month_status = "NEEDS_REVIEW"
+            continue
+
+        source_changed = getattr(ledger, "observed_source_hash", None) != source_hash
+        amount_changed = ledger.observed_amount != observed
+        if amount_changed or source_changed:
+            ledger.observed_amount = observed
+            ledger.observed_source_hash = source_hash
+            ledger.observed_updated_at = now
             if ledger.accepted_amount is None:
                 ledger.month_status = "NEEDS_REVIEW"
-        count += 1
-    return count
+        elif ledger.observed_updated_at is None:
+            ledger.observed_updated_at = now
+        observed_month_count += 1
+
+    return observed_month_count
 
 
 def generate_payroll_match_candidates(db, case_id) -> int:
     """Suggest exact-amount payroll-to-credit matches; no match is auto-accepted."""
     from app import models
-    from datetime import date as date_type
-
     payroll_items = db.query(models.PayrollEvidence).filter_by(case_id=case_id).all()
     transactions = db.query(models.Transaction).filter_by(case_id=case_id, direction="CREDIT").all()
+    existing_pairs = set(db.query(models.EarningMatchCandidate.payroll_evidence_id,
+                                  models.EarningMatchCandidate.transaction_id)
+                         .filter(models.EarningMatchCandidate.payroll_evidence_id.in_([p.id for p in payroll_items]))
+                         .all()) if payroll_items else set()
     created = 0
     for payroll in payroll_items:
         payroll_date = payroll.payment_date or payroll.pay_period_end
-        payroll_amount = payroll.net_amount or payroll.gross_amount
+        payroll_amount = payroll.net_amount if payroll.net_amount is not None else payroll.gross_amount
         if payroll_date is None or payroll_amount is None:
             continue
         for tx in transactions:
             if tx.amount_vnd is None or not tx.transaction_date:
                 continue
             try:
-                tx_date = date_type.fromisoformat(tx.transaction_date[:10])
+                tx_date = _as_date(tx.transaction_date)
             except ValueError:
                 continue
             score, reasons = payroll_transaction_match_score(
                 Decimal(payroll_amount), payroll_date, Decimal(tx.amount_vnd), tx_date)
             if score <= 0:
                 continue
-            exists = db.query(models.EarningMatchCandidate).filter_by(
-                payroll_evidence_id=payroll.id, transaction_id=tx.id).first()
-            if exists:
+            pair = (payroll.id, tx.id)
+            if pair in existing_pairs:
                 continue
             db.add(models.EarningMatchCandidate(case_id=case_id,
                 payroll_evidence_id=payroll.id, transaction_id=tx.id,
                 similarity_score=score, match_reasons=reasons, review_status="SUGGESTED"))
+            existing_pairs.add(pair)
             created += 1
     return created
