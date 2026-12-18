@@ -1,3 +1,4 @@
+import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import {
     approveDossier,
@@ -8,8 +9,9 @@ import {
 } from "../services/api.js?v=20261214c";
 
 let allDossiers = [];
-let showAllStatuses = false;
+
 let activeReviewDossierId = null;
+let reviewReady = false;
 
 window.addEventListener("DOMContentLoaded", async () => {
     if (window.lucide) {
@@ -21,13 +23,23 @@ window.addEventListener("DOMContentLoaded", async () => {
         return;
     }
 
-    document.getElementById("toggleFilterBtn")?.addEventListener("click", () => {
-        showAllStatuses = !showAllStatuses;
-        document.getElementById("toggleFilterBtn").textContent = showAllStatuses
-            ? "Pending Only"
-            : "View All";
-        renderQueue();
+    document.getElementById("viewAllBtn")?.addEventListener("click", () => {
+        window.location.href = "./customer-cases.html";
     });
+
+    document.getElementById("openCaseDetailsBtn")?.addEventListener("click", () => {
+        if (!reviewReady) return;
+        const params = new URLSearchParams({ id: activeReviewDossierId });
+        window.location.href = `./case-details.html?${params}`;
+    });
+
+    try {
+        const user = await getCurrentUser();
+        document.querySelector(".user-info strong").textContent =
+            user?.employeeId || user?.fullName || "Checker";
+    } catch (error) {
+        console.error("User API error:", error);
+    }
 
     document.getElementById("refreshQueueBtn")?.addEventListener("click", () => {
         loadDossiers();
@@ -108,20 +120,24 @@ async function loadDossiers() {
     try {
         setQueueStatus("Đang tải danh sách hồ sơ từ Backend...");
         allDossiers = await fetchAllDossiers();
+        if (!Array.isArray(allDossiers)) {
+            throw new Error("Invalid dossier response.");
+        }
         updateStatisticsFromDossiers(allDossiers);
         renderQueue();
-        const pendingCount = allDossiers.filter(d => d.status === "PENDING_APPROVAL").length;
+        const pendingCount = allDossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW"].includes(d.status)).length;
         setQueueStatus(`Đã tải ${allDossiers.length} hồ sơ (${pendingCount} hồ sơ đang chờ duyệt).`);
     } catch (err) {
+        document.getElementById("reviewQueue").replaceChildren();
         setQueueStatus(`Không thể tải danh sách hồ sơ: ${err.message}`);
     }
 }
 
 function updateStatisticsFromDossiers(dossiers) {
-    const pendingReview = dossiers.filter(d => d.status === "PENDING_APPROVAL").length;
-    const inReview = dossiers.filter(d => d.status === "DRAFT").length;
-    const changesRequested = dossiers.filter(d => d.status === "REJECTED").length;
-    const completedCases = dossiers.filter(d => d.status === "APPROVED").length;
+    const pendingReview = dossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW"].includes(d.status)).length;
+    const inReview = dossiers.filter(d => d.status === "IN_REVIEW").length;
+    const changesRequested = dossiers.filter(d => ["REJECTED", "CHANGES_REQUESTED"].includes(d.status)).length;
+    const completedCases = dossiers.filter(d => ["APPROVED", "COMPLETED", "COMPLETE"].includes(d.status)).length;
 
     renderStatistics({
         pendingReview,
@@ -138,17 +154,16 @@ function renderQueue() {
     }
     tbody.replaceChildren();
 
-    const filtered = showAllStatuses
-        ? allDossiers
-        : allDossiers.filter(d => d.status === "PENDING_APPROVAL");
+    const filtered = allDossiers
+        .filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW", "IN_REVIEW"].includes(d.status))
+        .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
+        .slice(0, 3);
 
     if (!filtered.length) {
         const row = tbody.insertRow();
         const cell = row.insertCell();
         cell.colSpan = 4;
-        cell.textContent = showAllStatuses
-            ? "Chưa có hồ sơ nào trong hệ thống."
-            : "Không có hồ sơ nào đang chờ duyệt (PENDING_APPROVAL).";
+        cell.textContent = "No cases waiting for review.";
         return;
     }
 
@@ -162,7 +177,7 @@ function renderQueue() {
         small.textContent = `${d.applicantName || "N/A"} · ${formatMoney(d.declaredMonthlyIncome)}`;
         caseCell.append(strong, small);
 
-        row.insertCell().textContent = d.makerId || "maker01";
+        row.insertCell().textContent = d.makerId || "--";
 
         const statusCell = row.insertCell();
         const badgeInfo = mapStatusBadge(d.status);
@@ -183,6 +198,18 @@ function renderQueue() {
 
 async function openReviewDetail(dossierId) {
     activeReviewDossierId = dossierId;
+    reviewReady = false;
+    document.getElementById("approveDossierBtn").disabled = true;
+    document.getElementById("rejectDossierBtn").disabled = true;
+    document.getElementById("checkerCommentInput").disabled = true;
+    document.getElementById("checkerCommentInput").value = "";
+    for (const id of ["reviewMetaGrid", "reviewIncomeSources", "reviewReconciliationRows", "reviewTransactions"]) {
+        document.getElementById(id).replaceChildren();
+    }
+    for (const id of ["reviewDialogSubtitle", "reviewEligibleIncome", "reviewVerifiedMonths", "reviewDmnGate", "reviewReconciliationSummary"]) {
+        document.getElementById(id).textContent = "--";
+    }
+    document.getElementById("reviewDialogTitle").textContent = "Loading dossier...";
     setActionMessage("Đang tải chi tiết hồ sơ...");
     const dialog = document.getElementById("reviewDetailDialog");
     dialog.showModal();
@@ -311,6 +338,7 @@ async function openReviewDetail(dossierId) {
         const commentInput = document.getElementById("checkerCommentInput");
         commentInput.value = d.checkerComment || "";
         const isPending = d.status === "PENDING_APPROVAL";
+        reviewReady = true;
         commentInput.disabled = !isPending;
         document.getElementById("approveDossierBtn").disabled = !isPending;
         document.getElementById("rejectDossierBtn").disabled = !isPending;
@@ -325,7 +353,7 @@ async function openReviewDetail(dossierId) {
 }
 
 async function handleApprove() {
-    if (!activeReviewDossierId) {
+    if (!activeReviewDossierId || !reviewReady) {
         return;
     }
     const comment = document.getElementById("checkerCommentInput").value.trim();
@@ -347,7 +375,7 @@ async function handleApprove() {
 }
 
 async function handleReject() {
-    if (!activeReviewDossierId) {
+    if (!activeReviewDossierId || !reviewReady) {
         return;
     }
     const comment = document.getElementById("checkerCommentInput").value.trim();

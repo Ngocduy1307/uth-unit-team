@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>User Management | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
+    <link rel="stylesheet" href="./user-management.css">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./admin-sidebar.js" defer></script>
+    <script type="module" src="./user-management.js?v=20261216-api"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <style>.um-content { background: transparent !important; } .um-content[hidden], .um-tab-panel[hidden] { display: none !important; }</style>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside id="admin-sidebar"></aside>
+
+        <main class="main-content">
+
+            <!-- ================= HEADER ================= -->
+
+            <header class="header">
+
+                <h1>User Management</h1>
+
+                <div class="header-actions">
+
+                    <button class="notification"
+                            type="button"
+                            aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
+
+                    <div class="user-profile">
+
+                        <div class="avatar">
+                            <i data-lucide="user-round"></i>
+                        </div>
+
+                        <div class="user-info">
+                            <strong id="adminName">Admin</strong>
+                            <span>Administrator</span>
+                        </div>
+
+                        <i data-lucide="chevron-down"></i>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <!-- ================= MAIN CONTENT ================= -->
+
+            <div class="um-content" id="userWorkspace" hidden>
+
+                <div class="um-heading">
+
+                    <p>
+                        View staff references and bank codes recorded in dossiers. Account administration requires a staff API.
+                    </p>
+
+                    <span class="um-demo-label" id="dataSource">
+                        Dossier API
+                    </span>
+
+                </div>
+
+                <!-- ================= STATISTICS ================= -->
+
+                <section class="um-statistics">
+
+                    <article class="um-stat-card um-total">
+
+                        <div class="um-stat-icon">
+                            <i data-lucide="users"></i>
+                        </div>
+
+                        <strong id="totalStaff">--</strong>
+                        <span>Referenced Staff IDs</span>
+
+                    </article>
+
+                    <article class="um-stat-card um-active">
+
+                        <div class="um-stat-icon">
+                            <i data-lucide="user-check"></i>
+                        </div>
+
+                        <strong id="activeStaff">--</strong>
+                        <span>Active Accounts (Unknown)</span>
+
+                    </article>
+
+                    <article class="um-stat-card um-makers">
+
+                        <div class="um-stat-icon">
+                            <i data-lucide="file-pen"></i>
+                        </div>
+
+                        <strong id="totalMakers">--</strong>
+                        <span>Referenced Maker IDs</span>
+
+                    </article>
+
+                    <article class="um-stat-card um-checkers">
+
+                        <div class="um-stat-icon">
+                            <i data-lucide="clipboard-check"></i>
+                        </div>
+
+                        <strong id="totalCheckers">--</strong>
+                        <span>Referenced Checker IDs</span>
+
+                    </article>
+
+                </section>
+
+                <!-- ================= MAIN PANEL ================= -->
+
+                <section class="um-panel">
+
+                    <!-- TABS -->
+
+                    <div class="um-tabs">
+
+                        <button class="um-tab active"
+                                type="button"
+                                data-tab="staff"
+                                aria-pressed="true">
+
+                            <i data-lucide="users"></i>
+                            Staff Users
+
+                        </button>
+
+                        <button class="um-tab"
+                                type="button"
+                                data-tab="roles"
+                                aria-pressed="false">
+
+                            <i data-lucide="shield-check"></i>
+                            Roles & Permissions
+
+                        </button>
+
+                        <button class="um-tab"
+                                type="button"
+                                data-tab="organizations"
+                                aria-pressed="false">
+
+                            <i data-lucide="building-2"></i>
+                            Organizations
+
+                        </button>
+
+                    </div>
+
+                    <!-- ================= STAFF USERS ================= -->
+
+                    <section id="staffPanel" class="um-tab-panel">
+
+                        <div class="um-panel-heading">
+
+                            <div>
+
+                                <h2>Staff Users</h2>
+
+                                <p>
+                                    Read-only assignment references, not a registered account directory.
+                                </p>
+
+                            </div>
+
+                            <button id="addStaffBtn" disabled title="Staff creation API unavailable"
+                                    class="um-primary-btn"
+                                    type="button">
+
+                                <i data-lucide="plus"></i>
+                                Add Staff
+
+                            </button>
+
+                        </div>
+
+                        <!-- SEARCH & FILTER -->
+
+                        <div class="um-filter-bar">
+
+                            <div class="um-search">
+
+                                <i data-lucide="search"></i>
+
+                                <input type="search"
+                                       id="searchInput"
+                                       aria-label="Search staff references"
+                                       placeholder="Search staff reference...">
+
+                            </div>
+
+                            <select id="roleFilter"
+                                    aria-label="Filter by role">
+
+                                <option value="All">All Roles</option>
+                                <option value="Maker">Maker</option>
+                                <option value="Checker">Checker</option>
+
+                            </select>
+
+                            <select id="statusFilter" disabled
+                                    aria-label="Filter by status">
+
+                                <option value="All">All Statuses</option>
+                                <option value="Unknown">Unknown</option>
+
+                            </select>
+
+                            <button id="resetFilter"
+                                    class="um-secondary-btn"
+                                    type="button">
+
+                                <i data-lucide="rotate-ccw"></i>
+                                Reset
+
+                            </button>
+
+                        </div>
+
+                        <button type="button" id="refreshStaff" class="um-secondary-btn"><i data-lucide="refresh-cw"></i> Refresh</button>
+                        <p id="staffMessage"
+                           class="um-success-message"
+                           role="status"
+                           hidden>
+                        </p>
+
+                        <!-- STAFF TABLE -->
+
+                        <div class="um-table-wrapper">
+
+                            <table class="um-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Staff Reference ID</th>
+                                        <th>Full Name</th>
+                                        <th>Role</th>
+                                        <th>Case Bank Codes</th>
+                                        <th>Account Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="userTableBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                        <!-- PAGINATION -->
+
+                        <div class="um-footer">
+
+                            <span id="resultCount">
+                                Staff directory unavailable
+                            </span>
+
+                            <div class="um-pagination">
+
+                                <button id="prevPage"
+                                        type="button"
+                                        aria-label="Previous page"
+                                        disabled>
+
+                                    <i data-lucide="chevron-left"></i>
+
+                                </button>
+
+                                <span id="pageNumber">1 / 1</span>
+
+                                <button id="nextPage"
+                                        type="button"
+                                        aria-label="Next page"
+                                        disabled>
+
+                                    <i data-lucide="chevron-right"></i>
+
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- ================= ROLES & PERMISSIONS ================= -->
+
+                    <section id="rolesPanel"
+                             class="um-tab-panel"
+                             hidden>
+
+                        <div class="um-panel-heading">
+
+                            <div>
+
+                                <h2>Roles & Permissions</h2>
+
+                                <p>
+                                    View role responsibilities and selected permissions declared in the financial controller.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <div class="um-role-grid"
+                             id="roleCards">
+                        </div>
+
+                        <h3 class="um-section-title">
+                            Permission Matrix
+                        </h3>
+
+                        <p class="um-note">
+                            Selected endpoint role restrictions from the supplied FinancialController. This is not a complete permission registry.
+                        </p>
+
+                        <div class="um-table-wrapper">
+
+                            <table class="um-table um-permission-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Permission</th>
+                                        <th>Maker</th>
+                                        <th>Checker</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="permissionTableBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                    <!-- ================= ORGANIZATIONS ================= -->
+
+                    <section id="organizationsPanel"
+                             class="um-tab-panel"
+                             hidden>
+
+                        <div class="um-panel-heading">
+
+                            <div>
+
+                                <h2>Organizations</h2>
+
+                                <p>
+                                    Bank codes recorded on returned dossiers. Organization names and branches require a dedicated directory API.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <div class="um-table-wrapper">
+
+                            <table class="um-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Bank Code</th>
+                                        <th>Organization</th>
+                                        <th>Branch Code</th>
+                                        <th>Branch Name</th>
+                                        <th>Referenced Staff IDs</th>
+                                        <th>Directory Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="organizationTableBody"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- ================= STAFF DETAILS DIALOG ================= -->
+
+    <dialog id="userDialog"
+            class="um-dialog"
+            aria-labelledby="dialogTitle">
+
+        <div class="um-dialog-header">
+
+            <h2 id="dialogTitle">Staff Reference Details</h2>
+
+            <button id="closeDialog"
+                    type="button"
+                    aria-label="Close details">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <div id="userDetails"></div>
+
+        <p class="um-note">
+            Dossier assignment reference only. Account identity, branch and account status are not verified.
+        </p>
+
+        <div class="um-dialog-footer">
+
+            <button id="doneDialog"
+                    class="um-primary-btn"
+                    type="button">
+
+                Close
+
+            </button>
+
+        </div>
+
+    </dialog>
+
+</body>
+</html>

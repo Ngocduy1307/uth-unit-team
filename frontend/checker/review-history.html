@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review History | FinSight AI</title>
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="./review-history.css?v=2">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js?v=20261216-final" defer></script>
+    <script type="module" src="./review-history.js?v=2"></script>
+</head>
+<body>
+<div class="app-layout">
+    <aside id="checker-sidebar"></aside>
+    <main class="main-content">
+        <header class="workflow-header">
+            <h1>Review History</h1>
+            <div class="workflow-user">
+                <div class="wf-avatar"><i data-lucide="user-round"></i></div>
+                <div><strong id="checkerName">Checker</strong><small>Checker</small></div>
+            </div>
+        </header>
+        <div class="workflow-content">
+
+            <div class="wf-top"><h2>Recorded Reviews</h2><button id="refreshBtn" class="wf-btn" disabled><i data-lucide="refresh-cw"></i> Refresh</button></div>
+            <div class="wf-message" id="pageMessage" role="status" aria-live="polite">Loading review history...</div>
+            <div class="wf-stats">
+                <div class="wf-stat"><span>Recorded Cases</span><strong id="totalReviewed">—</strong></div>
+                <div class="wf-stat green"><span>Approved</span><strong id="approvedCount">—</strong></div>
+                <div class="wf-stat red"><span>Rejected</span><strong id="rejectedCount">—</strong></div>
+                <div class="wf-stat purple"><span>Returned</span><strong id="returnedCount">—</strong></div>
+            </div>
+            <section class="wf-card">
+                <div class="wf-filters">
+                    <div class="wf-field wide"><label for="searchInput">Search</label><input id="searchInput" type="search" placeholder="Case ID, customer, checker..." disabled></div>
+                    <div class="wf-field"><label for="statusFilter">Status</label><select id="statusFilter" disabled><option value="">All statuses</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="RETURNED">Returned / Changes Requested</option></select></div>
+                    <div class="wf-field"><label for="fromDate">Reviewed from</label><input id="fromDate" type="date" disabled></div>
+                    <div class="wf-field"><label for="toDate">Reviewed to</label><input id="toDate" type="date" disabled></div>
+                    <button id="clearFilters" class="wf-btn" disabled>Clear</button>
+                </div>
+            </section>
+            <section class="wf-card">
+                <h2><i data-lucide="history"></i> Review History</h2>
+                <div class="wf-table-wrap">
+                    <table class="wf-table">
+                        <thead><tr><th>Case / Customer</th><th>Version</th><th>Checker</th><th>Reviewed At</th><th>Status</th><th>Comment</th><th>Action</th></tr></thead>
+                        <tbody id="historyRows"><tr><td colspan="7" class="wf-empty">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+                <p id="resultCount" class="wf-note" aria-live="polite"></p>
+                <p class="wf-note">Shows the latest recorded review fields on each dossier. Historical versions and previous decision events are not provided by the current API.</p>
+            </section>
+
+        </div>
+    </main>
+</div>
+</body>
+</html>

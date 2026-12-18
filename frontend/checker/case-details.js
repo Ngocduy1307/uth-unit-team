@@ -1,0 +1,290 @@
+import { apiRequest } from "../services/api.js";
+import { getCurrentUser } from "../services/checker-api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+
+const $ = id => document.getElementById(id);
+const select = $("caseSelect");
+const refresh = $("refreshBtn");
+const placeholder = "—";
+let requestNumber = 0;
+let cases = [];
+let listLoading = false;
+
+const fields = [
+    "caseId", "caseCustomer", "caseVersion", "caseStatus",
+    "customerName", "customerId", "applicationId", "bankCode",
+    "loanAmount", "loanTerm", "loanProduct", "declaredIncome",
+    "submittedBy", "submittedDate", "assignedChecker",
+    "submissionVersion", "totalDocuments", "acceptedDocuments",
+    "pendingDocuments", "flaggedDocuments"
+];
+
+function setText(id, value) {
+    const element = $(id);
+    if (element) element.textContent = value == null || value === "" ? placeholder : String(value);
+}
+
+function currency(value) {
+    if (value == null || value === "" || !Number.isFinite(Number(value))) return placeholder;
+    return new Intl.NumberFormat("en-US").format(Number(value)) + " VND";
+}
+
+function date(value) {
+    if (!value) return placeholder;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? placeholder :
+        new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(parsed);
+}
+
+function statusLabel(value) {
+    const labels = {
+        PENDING_APPROVAL: "Pending Approval",
+        PENDING_REVIEW: "Pending Review",
+        IN_REVIEW: "In Review",
+        CHANGES_REQUESTED: "Changes Requested",
+        RETURNED: "Returned",
+        APPROVED: "Approved",
+        REJECTED: "Rejected",
+        SUBMITTED: "Submitted",
+        DRAFT: "Draft"
+    };
+    return value ? labels[value] || value : placeholder;
+}
+
+function setMessage(message, error = false) {
+    $("emptyState").hidden = !message;
+    $("emptyState").classList.toggle("error", error);
+    setText("emptyMessage", message);
+}
+
+function readSelection() {
+    const params = new URLSearchParams(location.search);
+    if (params.has("id")) return { id: params.get("id"), version: params.get("version") };
+    try {
+        return JSON.parse(sessionStorage.getItem("checkerSelectedCase")) || {};
+    } catch {
+        return {};
+    }
+}
+
+function writeSelection(item) {
+    try {
+        const url = new URL(location.href);
+        if (item) {
+            url.searchParams.set("id", item.id);
+            if (item.version != null) url.searchParams.set("version", String(item.version));
+            else url.searchParams.delete("version");
+            sessionStorage.setItem("checkerSelectedCase", JSON.stringify({
+                id: item.id,
+                version: item.version == null ? null : String(item.version)
+            }));
+        } else {
+            url.searchParams.delete("id");
+            url.searchParams.delete("version");
+            sessionStorage.removeItem("checkerSelectedCase");
+        }
+        history.replaceState(null, "", url);
+    } catch (error) {
+        console.warn("Cannot update case context", error);
+    }
+}
+
+function clearDetails() {
+    fields.forEach(id => setText(id, placeholder));
+    $("caseStatus").className = "status-badge";
+    const link = $("startReview");
+    link.removeAttribute("href");
+    link.setAttribute("aria-disabled", "true");
+    link.tabIndex = -1;
+    $("detailsStep").classList.remove("completed");
+    setText("detailsStepStatus", "Not selected");
+    setText("documentMessage", "Select a case to load documents.");
+}
+
+function renderDossier(item) {
+    const version = item.version == null ? placeholder : "V" + item.version;
+    setText("caseId", item.externalCaseId || item.id);
+    setText("caseCustomer", item.applicantName);
+    setText("caseVersion", version);
+    setText("caseStatus", statusLabel(item.status));
+    const status = String(item.status || "");
+    const style = ({
+        PENDING_APPROVAL: "status-pending",
+        PENDING_REVIEW: "status-pending",
+        SUBMITTED: "status-pending",
+        IN_REVIEW: "status-review",
+        CHANGES_REQUESTED: "status-returned",
+        RETURNED: "status-returned",
+        APPROVED: "status-approved",
+        REJECTED: "status-rejected"
+    })[status] || "";
+    $("caseStatus").className = `status-badge ${style}`;
+    setText("customerName", item.applicantName);
+    setText("customerId", item.applicantId);
+    setText("applicationId", item.applicationId);
+    setText("bankCode", item.bankCode);
+    setText("loanAmount", currency(item.requestedAmount));
+    setText("loanTerm", item.requestedTenorMonths == null ? placeholder : item.requestedTenorMonths + " months");
+    setText("loanProduct", item.loanProduct);
+    setText("declaredIncome", currency(item.declaredMonthlyIncome));
+    setText("submittedBy", item.makerId);
+    setText("submittedDate", date(item.submittedAt));
+    setText("assignedChecker", item.checkerId);
+    setText("submissionVersion", version);
+    $("detailsStep").classList.add("completed");
+    setText("detailsStepStatus", "Opened");
+
+    // This link only navigates; it does not modify the dossier status.
+    const query = new URLSearchParams({ id: item.id });
+    if (item.version != null) query.set("version", String(item.version));
+    const link = $("startReview");
+    link.href = "./document-review.html?" + query.toString();
+    link.removeAttribute("aria-disabled");
+    link.removeAttribute("tabindex");
+}
+
+function normalizeVersion(value) {
+    return value == null || value === "" ? null : String(value).replace(/^v/i, "");
+}
+
+async function loadCase(id, expectedVersion = null) {
+    const ticket = ++requestNumber;
+    clearDetails();
+    // Clear stale context while loading or on failure.
+    writeSelection(null);
+    if (!id) {
+        setMessage(cases.length ? "Select a case to view its details." : "No submitted cases available.");
+        return;
+    }
+    setMessage("Loading case details...");
+    try {
+        const item = await apiRequest("/dossiers/" + encodeURIComponent(id));
+        if (ticket !== requestNumber) return;
+        if (!item || item.id !== id) throw new Error("Invalid dossier response.");
+        if (item.status === "DRAFT") throw new Error("This case has not been submitted.");
+        if (expectedVersion != null && normalizeVersion(expectedVersion) !== normalizeVersion(item.version)) {
+            select.value = "";
+            setMessage("The case version has changed. Select the case again to view the current version.", true);
+            return;
+        }
+        renderDossier(item);
+        writeSelection(item);
+        setMessage("");
+        setText("documentMessage", "Loading documents...");
+        try {
+            const base = "/dossiers/" + encodeURIComponent(id);
+            const [docs, evidence] = await Promise.allSettled([
+                apiRequest(base + "/documents"),
+                apiRequest(base + "/evidences?latestOnly=true")
+            ]);
+
+            if (ticket !== requestNumber) return;
+
+            const messages = [];
+
+            if (docs.status === "fulfilled" && Array.isArray(docs.value)) {
+                setText("totalDocuments", docs.value.length);
+                messages.push("Uploaded documents: " + docs.value.length);
+            } else {
+                setText("totalDocuments", "—");
+                messages.push("Unable to load documents.");
+                if (docs.status === "rejected") console.error(docs.reason);
+            }
+
+            if (evidence.status === "fulfilled" && Array.isArray(evidence.value)) {
+                const records = evidence.value;
+                const count = status => records.filter(
+                    item => String(item?.status || "").toUpperCase() === status
+                ).length;
+
+                messages.push(
+                    "Latest evidence records: " + records.length,
+                    "Received: " + count("RECEIVED"),
+                    "Extracted: " + count("EXTRACTED"),
+                    "Failed: " + count("FAILED")
+                );
+            } else {
+                messages.push("Unable to load evidence.");
+                if (evidence.status === "rejected") console.error(evidence.reason);
+            }
+
+            setText("acceptedDocuments", "—");
+            setText("pendingDocuments", "—");
+            setText("flaggedDocuments", "—");
+
+            messages.push("Checker review counts are unavailable.");
+            setText("documentMessage", messages.join(" · "));
+        } catch (error) {
+            if (ticket !== requestNumber) return;
+            console.error("Cannot load documents:", error);
+            setText("documentMessage", "Unable to load documents. Use Refresh to try again.");
+        }
+    } catch (error) {
+        if (ticket !== requestNumber) return;
+        console.error("Cannot load case:", error);
+        setMessage("Unable to load this case: " + error.message, true);
+    } finally {
+        window.lucide?.createIcons();
+    }
+}
+
+async function loadCases() {
+    if (listLoading) return;
+    listLoading = true;
+    const previous = readSelection();
+    const ticket = ++requestNumber;
+    select.disabled = true;
+    refresh.disabled = true;
+    clearDetails();
+    setMessage("Loading cases...");
+    try {
+        const data = await apiRequest("/dossiers");
+        if (ticket !== requestNumber) return;
+        if (!Array.isArray(data)) throw new Error("Invalid dossier list response.");
+        cases = data.filter(item => item && item.id && item.status !== "DRAFT");
+        select.replaceChildren(new Option("Select a case", ""));
+        for (const item of cases) {
+            const label = [item.externalCaseId || item.id, item.applicantName, statusLabel(item.status)].filter(Boolean).join(" · ");
+            select.add(new Option(label, item.id));
+        }
+        select.disabled = !cases.length;
+        if (previous.id && cases.some(item => item.id === previous.id)) {
+            select.value = previous.id;
+            await loadCase(previous.id, previous.version);
+        } else {
+            writeSelection(null);
+            setMessage(cases.length ? "Select a case to view its details." : "No submitted cases available.");
+        }
+    } catch (error) {
+        console.error("Cannot load case list:", error);
+        cases = [];
+        select.replaceChildren(new Option("Select a case", ""));
+        setMessage("Unable to load cases: " + error.message, true);
+        writeSelection(null);
+    } finally {
+        listLoading = false;
+        refresh.disabled = false;
+        window.lucide?.createIcons();
+    }
+}
+
+async function initialize() {
+    try {
+        if (!(await requireRole("checker"))) return;
+    } catch (error) {
+        setMessage("Unable to verify the current session. Please sign in again.", true);
+        return;
+    }
+    // The logged-in employee is separate from the dossier's assigned Checker.
+    getCurrentUser().then(user => {
+        setText("checkerName", user?.employeeId || "Checker");
+    }).catch(error => {
+        console.error("Cannot load profile", error);
+        setText("checkerName", "Checker");
+    });
+    select.addEventListener("change", () => loadCase(select.value));
+    refresh.addEventListener("click", loadCases);
+    await loadCases();
+}
+
+initialize();

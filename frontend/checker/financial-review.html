@@ -1,0 +1,543 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Financial Review | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./financial-review.css?v=9">
+
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="./checker-sidebar.js?v=9" defer></script>
+    <script type="module" src="./financial-review.js?v=9"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+
+<body>
+<div class="app-layout">
+
+    <!-- ================= SIDEBAR ================= -->
+
+    <aside id="checker-sidebar" class="checker-sidebar">
+
+        <div class="checker-brand">
+            <img src="../assets/logo.svg" alt="">
+            FinSight AI
+        </div>
+
+        <nav aria-label="Checker navigation">
+
+            <a href="./dashboard.html">
+                <i data-lucide="house"></i>
+                Dashboard
+            </a>
+
+            <a href="./customer-cases.html">
+                <i data-lucide="list-checks"></i>
+                Review Queue
+            </a>
+
+            <a href="./case-details.html">
+                <i data-lucide="file-text"></i>
+                Case Details
+            </a>
+
+            <a href="./document-review.html">
+                <i data-lucide="clipboard-check"></i>
+                Document Review
+            </a>
+
+            <a href="./financial-review.html"
+               aria-current="page">
+                <i data-lucide="wallet"></i>
+                Financial Review
+            </a>
+
+            <a href="./affordability-analysis.html">
+                <i data-lucide="calculator"></i>
+                Affordability Analysis
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <!-- ================= MAIN CONTENT ================= -->
+
+    <main class="main-content">
+
+        <header class="fr-header">
+
+            <h1>Financial Review</h1>
+
+            <div class="fr-profile">
+                <i data-lucide="circle-user-round"></i>
+                <span id="checkerName">Checker</span>
+            </div>
+
+        </header>
+
+        <div class="fr-content">
+
+            <div class="fr-heading">
+
+                <div>
+                    <h2>Financial Information</h2>
+                    <p>Review income, expenses and liabilities.</p>
+                </div>
+
+                <button id="refreshBtn"
+                        class="fr-button"
+                        type="button">
+                    <i data-lucide="refresh-cw"></i>
+                    Refresh
+                </button>
+
+            </div>
+
+            <!-- ================= MESSAGE ================= -->
+
+            <div id="pageMessage"
+                 class="fr-message"
+                 role="status">
+                Loading financial information...
+            </div>
+
+            <!-- ================= CASE SELECTOR ================= -->
+
+            <div class="fr-panel"
+                 style="padding: 16px; margin-bottom: 18px;">
+
+                <div style="display: flex;
+                            align-items: center;
+                            gap: 16px;">
+
+                    <label for="caseSelect"
+                           style="font-size: 14px;
+                                  font-weight: 600;">
+                        Case
+                    </label>
+
+                    <select id="caseSelect"
+                            style="flex: 1;
+                                   min-width: 0;
+                                   padding: 10px 12px;
+                                   border: 1px solid #e6e9f1;
+                                   border-radius: 8px;
+                                   background: #fff;
+                                   color: #202b43;
+                                   font: inherit;">
+
+                        <option value="">
+                            Select a case
+                        </option>
+
+                    </select>
+
+                    <a href="./customer-cases.html"
+                       class="fr-button">
+                        Review Queue
+                    </a>
+
+                </div>
+
+            </div>
+
+            <!-- ================= WORKSPACE ================= -->
+
+            <section id="financialWorkspace">
+
+                <!-- CASE INFORMATION -->
+
+                <div class="fr-case">
+
+                    <div>
+                        <span class="fr-label">Case ID</span>
+                        <strong id="caseId">—</strong>
+                    </div>
+
+                    <div>
+                        <span class="fr-label">Customer</span>
+                        <strong id="customerName">—</strong>
+                    </div>
+
+                    <div>
+                        <span class="fr-label">Version</span>
+                        <strong id="caseVersion">—</strong>
+                    </div>
+
+                    <div>
+                        <span class="fr-label">Status</span>
+                        <span id="caseStatus">—</span>
+                    </div>
+
+                </div>
+
+                <!-- SUMMARY CARDS -->
+
+                <div class="fr-summary">
+
+                    <article class="fr-stat">
+                        <span>Declared Income</span>
+                        <strong id="declaredIncome">—</strong>
+                        <small>VND / month</small>
+                    </article>
+
+                    <article class="fr-stat">
+                        <span>Eligible Income</span>
+                        <strong id="eligibleIncome">—</strong>
+                        <small>VND / month</small>
+                    </article>
+
+                    <article class="fr-stat">
+                        <span>Living Expenses</span>
+                        <strong id="livingExpenses">—</strong>
+                        <small>VND / month</small>
+                    </article>
+
+                </div>
+
+                <!-- ================= FINANCIAL TABS ================= -->
+
+                <section class="fr-panel">
+
+                    <nav class="fr-tabs"
+                         aria-label="Financial sections">
+
+                        <button class="fr-tab active"
+                                data-tab="income"
+                                type="button">
+                            <i data-lucide="wallet"></i>
+                            Income
+                        </button>
+
+                        <button class="fr-tab"
+                                data-tab="reconciliation"
+                                type="button">
+                            <i data-lucide="arrow-left-right"></i>
+                            Reconciliation
+                        </button>
+
+                        <button class="fr-tab"
+                                data-tab="expenses"
+                                type="button">
+                            <i data-lucide="receipt"></i>
+                            Expenses
+                        </button>
+
+                        <button class="fr-tab"
+                                data-tab="liabilities"
+                                type="button">
+                            <i data-lucide="landmark"></i>
+                            Liabilities
+                        </button>
+
+                    </nav>
+
+                    <!-- ================= INCOME ================= -->
+
+                    <div id="income" class="fr-tab-content">
+
+                        <h3>Income Sources</h3>
+
+                        <div id="incomeGate"
+                             class="fr-message">
+                            No income information available.
+                        </div>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Income Source</th>
+                                        <th>Monthly Amount</th>
+                                        <th>Evidence</th>
+                                        <th>Status</th>
+                                        <th>Note</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="incomeBody">
+                                    <tr>
+                                        <td colspan="5"
+                                            class="empty-cell">
+                                            No income sources available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ================= RECONCILIATION ================= -->
+
+                    <div id="reconciliation"
+                         class="fr-tab-content"
+                         hidden>
+
+                        <h3>Payroll & Bank Credits</h3>
+
+                        <div id="matchingStatus"
+                             class="fr-message">
+                            No reconciliation data available.
+                        </div>
+
+                        <div class="fr-mini-summary">
+
+                            <div>
+                                <span>Total Payroll</span>
+                                <strong id="totalPayroll">—</strong>
+                            </div>
+
+                            <div>
+                                <span>Total Bank Credits</span>
+                                <strong id="totalBankCredits">—</strong>
+                            </div>
+
+                        </div>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Month</th>
+                                        <th>Payroll</th>
+                                        <th>Bank Credits</th>
+                                        <th>Difference</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="reconciliationBody">
+                                    <tr>
+                                        <td colspan="4"
+                                            class="empty-cell">
+                                            No reconciliation data available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                        <p class="fr-hint">
+                            Monthly totals are for comparison only.
+                            Equal amounts do not confirm a match.
+                        </p>
+
+                        <!-- PAYROLL -->
+
+                        <h3 class="fr-section-title">
+                            Payroll Records
+                        </h3>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Period</th>
+                                        <th>Employer</th>
+                                        <th>Pay Date</th>
+                                        <th>Net Salary</th>
+                                        <th>Source</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="payrollBody">
+                                    <tr>
+                                        <td colspan="5"
+                                            class="empty-cell">
+                                            No payroll records available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                        <!-- BANK CREDITS -->
+
+                        <h3 class="fr-section-title">
+                            Bank Credit Transactions
+                        </h3>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Description</th>
+                                        <th>Amount</th>
+                                        <th>Category</th>
+                                        <th>Acceptance</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="bankCreditsBody">
+                                    <tr>
+                                        <td colspan="5"
+                                            class="empty-cell">
+                                            No bank credits available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                        <!-- CANDIDATE MATCHING -->
+
+                        <h3 class="fr-section-title">
+                            Candidate Matching
+                        </h3>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Payroll Record</th>
+                                        <th>Bank Transaction</th>
+                                        <th>Match Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="matchingBody">
+                                    <tr>
+                                        <td colspan="3"
+                                            class="empty-cell">
+                                            No matching results available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ================= EXPENSES ================= -->
+
+                    <div id="expenses"
+                         class="fr-tab-content"
+                         hidden>
+
+                        <h3>Living Expenses</h3>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Expense Type</th>
+                                        <th>Monthly Amount</th>
+                                        <th>Source</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="expensesBody">
+                                    <tr>
+                                        <td colspan="3"
+                                            class="empty-cell">
+                                            No expense data available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                        <p class="fr-hint">
+                            Declared expenses are not necessarily
+                            the final policy-approved expense amount.
+                        </p>
+
+                    </div>
+
+                    <!-- ================= LIABILITIES ================= -->
+
+                    <div id="liabilities"
+                         class="fr-tab-content"
+                         hidden>
+
+                        <h3>Existing Liabilities</h3>
+
+                        <div class="fr-table-wrap">
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Institution</th>
+                                        <th>Type</th>
+                                        <th>Monthly Payment</th>
+                                        <th>Balance</th>
+                                        <th>Remaining Term</th>
+                                        <th>Included in DTI</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="liabilitiesBody">
+                                    <tr>
+                                        <td colspan="6"
+                                            class="empty-cell">
+                                            No liability data available.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                <!-- ================= ACTIONS ================= -->
+
+                <div class="fr-actions">
+
+                    <a id="backToDocuments"
+                       class="fr-button"
+                       href="./document-review.html">
+
+                        <i data-lucide="arrow-left"></i>
+                        Document Review
+
+                    </a>
+
+                    <button id="nextAnalysis"
+                            class="fr-button primary"
+                            type="button"
+                            disabled>
+
+                        Affordability Analysis
+                        <i data-lucide="arrow-right"></i>
+
+                    </button>
+
+                </div>
+
+                <p class="fr-hint">
+                    Read-only Checker workspace.
+                    Navigation does not confirm financial review.
+                </p>
+
+            </section>
+
+        </div>
+
+    </main>
+
+</div>
+</body>
+</html>

@@ -3,178 +3,237 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
     <title>Maker Dashboard | FinSight AI</title>
 
     <link rel="stylesheet" href="./dashboard.css">
-
-    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script type="module" src="./dashboard.js?v=20261214c"></script>
     <link rel="stylesheet" href="./maker-sidebar.css">
+
+    <script defer
+        src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js">
+    </script>
+
     <script defer src="./maker-sidebar.js?v=20261214c"></script>
+    <script type="module" src="./dashboard.js?v=20261214c"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
+
 <body>
 
-    <div class="app-layout">
+<div class="app-layout">
 
-        <!-- SIDEBAR -->
-        <aside id="maker-sidebar" class="sidebar"></aside>
+    <!-- SIDEBAR -->
+    <aside id="maker-sidebar" class="sidebar"></aside>
 
-        <!-- MAIN CONTENT -->
-        <main class="main-content">
+    <main class="main-content">
 
-            <!-- HEADER -->
-            <header class="header">
+        <!-- HEADER -->
+        <header class="header">
 
-                <div class="header-actions">
+            <h1>Dashboard</h1>
 
-                    <button class="notification" type="button" aria-label="Notifications">
-                        <i data-lucide="bell"></i>
-                    </button>
+            <div class="header-actions">
 
-                    <div class="user-profile">
+                <button class="notification"
+                        id="notificationBtn"
+                        type="button"
+                        aria-label="Notifications">
 
-                        <div class="avatar">
-                            <i data-lucide="user-round"></i>
-                        </div>
+                    <i data-lucide="bell"></i>
 
-                        <div class="user-info">
-                            <strong>MAK001</strong>
-                            <span>Maker</span>
-                        </div>
+                    <span id="notificationCount"
+                          class="notification-count"
+                          hidden>
+                        0
+                    </span>
 
-                        <i data-lucide="chevron-down"></i>
+                </button>
 
+                <div class="user-profile">
+
+                    <div class="avatar">
+                        <i data-lucide="user-round"></i>
                     </div>
+
+                    <div class="user-info">
+                        <strong>MAK001</strong>
+                        <span>Maker</span>
+                    </div>
+
+                    <i data-lucide="chevron-down"></i>
 
                 </div>
 
-            </header>
-
-            <div class="dashboard-content">
-
-                <!-- STATISTICS -->
-                <section class="statistics" aria-label="Case statistics">
-
-                    <div class="stat-card total">
-                        <i data-lucide="folder-open"></i>
-                        <div>
-                            <h3>Total Cases</h3>
-                            <p id="totalCases">--</p>
-                        </div>
-                    </div>
-
-                    <div class="stat-card progress">
-                        <i data-lucide="circle-dashed"></i>
-                        <div>
-                            <h3>In Progress</h3>
-                            <p id="inProgress">--</p>
-                        </div>
-                    </div>
-
-                    <div class="stat-card pending">
-                        <i data-lucide="clock"></i>
-                        <div>
-                            <h3>Pending Review</h3>
-                            <p id="pendingReview">--</p>
-                        </div>
-                    </div>
-
-                    <div class="stat-card completed">
-                        <i data-lucide="circle-check"></i>
-                        <div>
-                            <h3>Completed Cases</h3>
-                            <p id="completedCases">--</p>
-                        </div>
-                    </div>
-
-                </section>
-
-                <!-- MY TASKS -->
-                <section class="panel tasks-panel">
-
-                    <div class="panel-header">
-                        <h2>My Tasks</h2>
-                        <button class="view-all" type="button">View All</button>
-                    </div>
-
-                    <div class="task-row">
-                        <span>Review uploaded documents</span>
-                        <span class="status pending-status">Pending</span>
-                    </div>
-
-                    <div class="task-row">
-                        <span>Verify income information</span>
-                        <span class="status pending-status">Pending</span>
-                    </div>
-
-                    <div class="task-row">
-                        <span>Complete expense analysis</span>
-                        <span class="status progress-status">In Progress</span>
-                    </div>
-
-                </section>
-
-                <!-- RECENT CASES -->
-                <section class="panel cases-panel">
-
-                    <div class="panel-header">
-                        <h2>Recent Cases</h2>
-                    </div>
-
-                    <div class="table-wrapper">
-                        <table>
-
-                            <thead>
-                                <tr>
-                                    <th>Case ID</th>
-                                    <th>Customer</th>
-                                    <th>Application Type</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-
-                                <tr>
-                                    <td>CASE-027</td>
-                                    <td>Nguyen Van A</td>
-                                    <td>Personal Loan</td>
-                                    <td>
-                                        <span class="status complete-status">Complete</span>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>CASE-026</td>
-                                    <td>Tran Thi B</td>
-                                    <td>Installment Loan</td>
-                                    <td>
-                                        <span class="status progress-status">In Progress</span>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td>CASE-025</td>
-                                    <td>Le Van C</td>
-                                    <td>Personal Loan</td>
-                                    <td>
-                                        <span class="status pending-status">Pending</span>
-                                    </td>
-                                </tr>
-
-                            </tbody>
-
-                        </table>
-                    </div>
-
-                </section>
-
             </div>
 
-        </main>
+        </header>
+
+        <div class="dashboard-content">
+
+            <!-- API MESSAGE -->
+            <p id="dashboardNotice"
+               class="dashboard-notice"
+               role="status"
+               hidden>
+            </p>
+
+            <!-- STATISTICS -->
+            <section class="statistics"
+                     aria-label="Case statistics">
+
+                <div class="stat-card total">
+                    <i data-lucide="folder-open"></i>
+                    <div>
+                        <h3>Total Cases</h3>
+                        <p id="totalCases">--</p>
+                    </div>
+                </div>
+
+                <div class="stat-card progress">
+                    <i data-lucide="circle-dashed"></i>
+                    <div>
+                        <h3>In Progress</h3>
+                        <p id="inProgress">--</p>
+                    </div>
+                </div>
+
+                <div class="stat-card pending">
+                    <i data-lucide="clock"></i>
+                    <div>
+                        <h3>Pending Review</h3>
+                        <p id="pendingReview">--</p>
+                    </div>
+                </div>
+
+                <div class="stat-card completed">
+                    <i data-lucide="circle-check"></i>
+                    <div>
+                        <h3>Completed Cases</h3>
+                        <p id="completedCases">--</p>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- SUPPLEMENT NOTIFICATION -->
+            <section class="supplement-banner"
+                     id="supplementBanner"
+                     hidden>
+
+                <div class="supplement-message">
+
+                    <i data-lucide="mail"></i>
+
+                    <strong id="supplementMessage"></strong>
+
+                </div>
+
+                <button type="button"
+                        class="view-request"
+                        id="viewRequestBtn">
+                    View Request
+                </button>
+
+            </section>
+
+            <!-- MY TASKS -->
+            <section class="panel tasks-panel">
+
+                <div class="panel-header">
+
+                    <h2>My Tasks</h2>
+
+                    <a class="view-all"
+                       href="./customer-cases.html">
+                        View All
+                    </a>
+
+                </div>
+
+                <div id="taskList">
+                    <p class="empty-message">
+                        Loading tasks...
+                    </p>
+                </div>
+
+            </section>
+
+            <!-- RECENT CASES -->
+            <section class="panel cases-panel">
+
+                <div class="panel-header">
+                    <h2>Recent Cases</h2>
+                </div>
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Case ID</th>
+                                <th>Customer</th>
+                                <th>Application Type</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="recentCaseRows">
+                            <tr>
+                                <td colspan="4"
+                                    class="empty-message">
+                                    Loading cases...
+                                </td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- SUPPLEMENT REQUEST DIALOG -->
+<dialog id="requestDialog" class="request-dialog">
+
+    <div class="dialog-header">
+
+        <h2>Supplement Requests</h2>
+
+        <button type="button"
+                id="closeRequestIcon"
+                class="close-icon"
+                aria-label="Close">
+            &times;
+        </button>
 
     </div>
+
+    <p class="dialog-description">
+        Review cases that require additional documents.
+    </p>
+
+    <div id="requestList"></div>
+
+    <div class="dialog-footer">
+
+        <button type="button"
+                class="secondary-button"
+                id="closeRequestBtn">
+            Close
+        </button>
+
+    </div>
+
+</dialog>
 
 </body>
 </html>

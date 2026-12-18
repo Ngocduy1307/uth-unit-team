@@ -1,571 +1,671 @@
 
-if (window.lucide) {
-  window.lucide.createIcons();
+import { apiRequest } from "../services/api.js";
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { getTabAuth } from "../auth-config.js?v=20261214c";
+
+let busy = false;
+let mutation = 0;
+const editable = () => current && ["DRAFT", "REJECTED"].includes(current.status);
+const types = { salary: "PAYSLIP", bank: "BANK_STATEMENT", supporting: "OTHER" };
+
+function controls() {
+    for (const id of ["browse", "files", "category"]) {
+        $(id).disabled = busy || !editable();
+    }
+    $("back").disabled = busy;
+    $("save").disabled = busy;
+    $("submit").disabled = busy || !current?.files?.length;
 }
 
-// =========================
-// MOCK CASE DATA
-// =========================
-
-const cases = [
-  {
-    id: "CASE-005",
-    name: "Nguyen Van A",
-    date: "24/11/2026"
-  },
-  {
-    id: "CASE-004",
-    name: "Tran Thi B",
-    date: "24/11/2026"
-  },
-  {
-    id: "CASE-003",
-    name: "Le Van C",
-    date: "23/11/2026",
-    files: [
-      {
-        name: "salary-november.pdf",
-        category: "salary",
-        ocrStatus: "Completed"
-      }
-    ]
-  },
-  {
-    id: "CASE-002",
-    name: "Pham Minh D",
-    date: "22/11/2026"
-  },
-].map((item) => ({
-  files: [],
-  submitted: false,
-  ...item
-}));
-
-// =========================
-// DOM ELEMENTS
-// =========================
-
-const byId = (id) => document.getElementById(id);
-
-const queue = byId("queue");
-const detail = byId("detail");
-const rows = byId("case-rows");
-const filter = byId("filter");
-const notice = byId("notice");
-const category = byId("category");
-const input = byId("files");
-const dropZone = byId("drop-zone");
-const list = byId("file-list");
-const submit = byId("submit");
-
-let current;
-
-// =========================
-// CASE STATUS
-// =========================
-
-function status(item) {
-  if (item.submitted) return "Submitted";
-
-  return item.files.length
-    ? "Incomplete"
-    : "Not Uploaded";
+async function documents(id) {
+    const data = await apiRequest(`${path(id)}/documents`);
+    if (!Array.isArray(data)) throw new Error("Invalid document list");
+    return data;
 }
 
-// =========================
-// RENDER UPLOAD QUEUE
-// =========================
-
-function renderQueue() {
-  const waiting = cases.filter(
-    (item) => !item.submitted
-  ).length;
-
-  byId("count").textContent =
-    String(waiting).padStart(2, "0");
-
-  const visible = cases.filter(
-    (item) =>
-      !filter.value ||
-      status(item) === filter.value
-  );
-
-  byId("empty-queue").hidden =
-    visible.length > 0;
-
-  rows.replaceChildren();
-
-  for (const item of visible) {
-    const row = rows.insertRow();
-
-    const customer = document.createElement("small");
-    customer.textContent = item.name;
-
-    row.insertCell().append(item.id, customer);
-    row.insertCell().textContent = item.date;
-
-    const badge = document.createElement("span");
-
-    badge.className =
-      "badge " +
-      status(item).toLowerCase().replaceAll(" ", "-");
-
-    badge.textContent = status(item);
-
-    row.insertCell().append(badge);
-
-    const action = document.createElement("button");
-
-    action.textContent = item.submitted
-      ? "View"
-      : "Upload";
-
-    action.setAttribute(
-      "aria-label",
-      action.textContent + " " + item.id
-    );
-
-    action.addEventListener("click", () => {
-      openCase(item);
+// Only associate OCR when an exact storage path uniquely matches.
+async function loadFiles(id) {
+    const docs = await documents(id);
+    let evidence = [];
+    try { evidence = await evidences(id); } catch (error) {
+        console.warn("Evidence unavailable", error);
+    }
+    return docs.map(doc => {
+        const matches = evidence.filter(e => doc.storagePath &&
+            e.storagePath === doc.storagePath && e.isLatest !== false);
+        return { ...doc, fileType: doc.documentType,
+            fileSizeBytes: doc.fileSize,
+            ocrStatus: matches.length === 1 ? matches[0].ocrStatus : "Unknown" };
     });
-
-    row.insertCell().append(action);
-  }
 }
 
-// =========================
-// OPEN CASE
-// =========================
-
-function openCase(item) {
-  current = item;
-
-  notice.textContent = "";
-  category.selectedIndex = 0;
-
-  byId("case-title").textContent =
-    item.id + " – " + item.name;
-
-  byId("case-date").textContent =
-    "Created on " + item.date;
-
-  byId("browse").disabled = item.submitted;
-  category.disabled = item.submitted;
-
-  queue.hidden = true;
-  detail.hidden = false;
-
-  renderFiles();
-}
-
-// =========================
-// CREATE OCR BADGE
-// =========================
-
-function createOCRBadge(ocrStatus) {
-  const badge = document.createElement("span");
-
-  badge.className =
-    "ocr-badge " + ocrStatus.toLowerCase();
-
-  if (ocrStatus === "Processing") {
-    const spinner = document.createElement("span");
-
-    spinner.className = "ocr-spinner";
-    spinner.setAttribute("aria-hidden", "true");
-
-    badge.append(spinner);
-  }
-
-  badge.append(ocrStatus);
-
-  return badge;
-}
-
-// =========================
-// RENDER UPLOADED FILES
-// =========================
-
-function renderFiles() {
-  if (!current) return;
-
-  byId("file-count").textContent =
-    "Uploaded Files (" + current.files.length + ")";
-
-  byId("empty-files").hidden =
-    current.files.length > 0;
-
-  list.replaceChildren();
-
-  current.files.forEach((file, index) => {
-    const row = document.createElement("li");
-
-    const info = document.createElement("div");
-    info.className = "file-info";
-
-    // File name
-    const name = document.createElement("span");
-    name.className = "file-name";
-    name.textContent = file.name;
-
-    // Document category
-    const kind = [...category.options].find(
-      (option) => option.value === file.category
-    );
-
-    const categoryLabel =
-      document.createElement("small");
-
-    categoryLabel.className = "file-category";
-
-    categoryLabel.textContent =
-      kind ? kind.textContent : file.category;
-
-    // OCR status
-    const ocr = document.createElement("div");
-    ocr.className = "file-ocr";
-
-    ocr.append(
-      "OCR Status:",
-      createOCRBadge(file.ocrStatus || "Pending")
-    );
-
-    info.append(name, categoryLabel, ocr);
-    row.append(info);
-
-    // File actions
-    const actions = document.createElement("div");
-    actions.className = "file-actions";
-
-    if (!current.submitted) {
-
-      // Retry OCR when failed
-      if (file.ocrStatus === "Failed") {
-        const retry = document.createElement("button");
-
-        retry.textContent = "Retry OCR";
-        retry.className = "retry-ocr";
-
-        retry.addEventListener("click", () => {
-          startOCR(current, file);
-        });
-
-        actions.append(retry);
-      }
-
-      // Remove file
-      const remove = document.createElement("button");
-
-      remove.textContent = "Remove";
-
-      remove.setAttribute(
-        "aria-label",
-        "Remove " + file.name
-      );
-
-      remove.addEventListener("click", () => {
-        current.files.splice(index, 1);
-        renderFiles();
-      });
-
-      actions.append(remove);
+async function uploadFiles(files) {
+    if (busy || !editable() || !files.length) return;
+    const id = current.id;
+    const type = types[$("category").value];
+    if (!type) return;
+    if (current.files.length + files.length > 10) {
+        notice("Maximum 10 files per case (UI limit).");
+        return;
     }
-
-    row.append(actions);
-    list.append(row);
-  });
-
-  updateChecklist();
-  renderOCRSummary();
-}
-
-// =========================
-// DOCUMENT CHECKLIST
-// =========================
-
-function updateChecklist() {
-  const categories = new Set(
-    current.files.map((file) => file.category)
-  );
-
-  for (const key of ["salary", "bank", "supporting"]) {
-    const indicator = byId(key + "-status");
-
-    const present = categories.has(key);
-
-    indicator.textContent = present
-      ? "Added"
-      : key === "supporting"
-        ? "If required"
-        : "Missing";
-
-    indicator.className = present
-      ? "ready"
-      : key === "supporting"
-        ? ""
-        : "missing";
-  }
-
-  // Check OCR status of all uploaded documents
-  const allCompleted =
-    current.files.length > 0 &&
-    current.files.every(
-      (file) => file.ocrStatus === "Completed"
-    );
-
-  // Enable submit only when:
-  // 1. Salary slips are added
-  // 2. Bank statements are added
-  // 3. OCR processing is completed
-  // 4. Case has not been submitted
-
-  submit.disabled =
-    current.submitted ||
-    !categories.has("salary") ||
-    !categories.has("bank") ||
-    !allCompleted;
-}
-
-// =========================
-// OCR SUMMARY
-// =========================
-
-function renderOCRSummary() {
-  if (!current) return;
-
-  const files = current.files;
-
-  const total = files.length;
-
-  const pending = files.filter(
-    (file) => file.ocrStatus === "Pending"
-  ).length;
-
-  const processing = files.filter(
-    (file) => file.ocrStatus === "Processing"
-  ).length;
-
-  const completed = files.filter(
-    (file) => file.ocrStatus === "Completed"
-  ).length;
-
-  const failed = files.filter(
-    (file) => file.ocrStatus === "Failed"
-  ).length;
-
-  byId("ocr-total").textContent = total;
-  byId("ocr-pending").textContent = pending;
-  byId("ocr-processing").textContent = processing;
-  byId("ocr-completed").textContent = completed;
-  byId("ocr-failed").textContent = failed;
-
-  const progress = total
-    ? Math.round((completed / total) * 100)
-    : 0;
-
-  byId("ocr-progress-bar").style.width =
-    progress + "%";
-
-  byId("ocr-progress-text").textContent = total
-    ? `${completed}/${total} documents completed (${progress}%)`
-    : "No documents to process";
-}
-
-// =========================
-// SIMULATE OCR PROCESSING
-// =========================
-
-function startOCR(item, file) {
-  if (
-    !item.files.includes(file) ||
-    item.submitted
-  ) {
-    return;
-  }
-
-  file.ocrStatus = "Pending";
-
-  refreshCase(item);
-
-  // Simulate waiting for OCR
-  setTimeout(() => {
-    if (!item.files.includes(file)) return;
-
-    file.ocrStatus = "Processing";
-
-    refreshCase(item);
-
-    // Simulate OCR extraction
-    setTimeout(() => {
-      if (!item.files.includes(file)) return;
-
-      // Demo failed state:
-      // A filename containing "fail"
-      // will simulate an OCR failure.
-
-      const shouldFail =
-        file.name.toLowerCase().includes("fail") &&
-        !file.failedOnce;
-
-      if (shouldFail) {
-        file.ocrStatus = "Failed";
-        file.failedOnce = true;
-      } else {
-        file.ocrStatus = "Completed";
-      }
-
-      refreshCase(item);
-
-    }, 2500);
-
-  }, 800);
-}
-
-// Refresh only the currently opened case
-function refreshCase(item) {
-  if (current === item) {
+    busy = true;
+    mutation++;
+    controls();
     renderFiles();
-  } else if (!queue.hidden) {
-    renderQueue();
-  }
+    const errors = [];
+    let uploaded = 0;
+    try {
+        for (const file of files) {
+            if (!/\.(pdf|jpe?g|png|csv)$/i.test(file.name) ||
+                !file.size || file.size > 20 * 1048576) {
+                errors.push(`${file.name}: invalid type or size`);
+                continue;
+            }
+            const body = new FormData();
+            body.append("file", file);
+            try {
+                await apiRequest(`${path(id)}/documents?documentType=${encodeURIComponent(type)}`, {
+                    method: "POST", body
+                });
+                uploaded++;
+            } catch (error) { errors.push(`${file.name}: ${error.message}`); }
+        }
+        current.files = await loadFiles(id);
+        notice(`${uploaded} file(s) uploaded. ${errors.join("; ")}`);
+    } catch (error) {
+        notice(`${uploaded} upload(s) accepted; refresh failed: ${error.message}`);
+    } finally {
+        busy = false;
+        $("files").value = "";
+        renderFiles();
+        controls();
+    }
 }
 
-// =========================
-// ADD FILES
-// =========================
+async function removeDocument(file) {
+    if (busy || !editable() || !confirm(`Delete ${file.fileName}?`)) return;
+    busy = true;
+    mutation++;
+    controls();
+    renderFiles();
+    try {
+        await apiRequest(`${path(current.id)}/documents/${encodeURIComponent(file.id)}`, {
+            method: "DELETE"
+        });
+        current.files = current.files.filter(f => f.id !== file.id);
+        notice("Document deleted.");
+        current.files = await loadFiles(current.id);
+    } catch (error) { notice(error.message); }
+    finally { busy = false; renderFiles(); controls(); }
+}
 
-function addFiles(files) {
-  if (!current || current.submitted) return;
+// ================= DOM & STATE =================
 
-  const skipped = [];
+const $ = id => document.getElementById(id);
 
-  for (const file of files) {
-    const supported =
-      /\.(pdf|jpe?g|png|csv)$/i.test(file.name);
+let cases = [];
+let current = null;
+let generation = 0;
+let timer;
 
-    const duplicate = current.files.some(
-      (entry) =>
-        entry.name === file.name &&
-        entry.category === category.value
+const icons = () => window.lucide?.createIcons();
+
+const notice = message => {
+    $("notice").textContent = message;
+};
+
+const path = id =>
+    `/dossiers/${encodeURIComponent(id)}`;
+
+const date = value =>
+    value && !isNaN(new Date(value))
+        ? new Date(value).toLocaleDateString("vi-VN")
+        : "—";
+
+const node = (tag, text, cls) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+
+    if (cls) el.className = cls;
+
+    return el;
+};
+
+const badge = (text, cls = "badge") =>
+    node(
+        "span",
+        text,
+        `${cls} ${text.toLowerCase().replaceAll(" ", "-")}`
     );
 
-    if (!supported || file.size === 0 || duplicate) {
-      skipped.push(file.name);
-      continue;
-    }
+// ================= DOCUMENT CATEGORY =================
 
-    const newFile = {
-      name: file.name,
-      category: category.value,
-      size: file.size,
-      ocrStatus: "Pending"
+function categoryOf(type) {
+
+    // Confirm remaining fileType values with Backend
+    const categories = {
+        SALARY_CONFIRMATION: "salary",
+        PAYSLIP: "salary",
+        BANK_STATEMENT: "bank",
+        LABOR_CONTRACT: "supporting",
+        OTHER: "supporting"
     };
 
-    current.files.push(newFile);
-
-    // Start simulated OCR automatically
-    startOCR(current, newFile);
-  }
-
-  notice.textContent = skipped.length
-    ? "Skipped unsupported, empty or duplicate files: " +
-      skipped.join(", ")
-    : "";
-
-  renderFiles();
+    return categories[type] || "";
 }
 
-// =========================
-// BACK TO QUEUE
-// =========================
+// ================= CASE STATUS =================
 
-function backToQueue(message) {
-  current = undefined;
+function state(item) {
 
-  detail.hidden = true;
-  queue.hidden = false;
+    if (item.error || !item.files) {
+        return "Unknown";
+    }
 
-  notice.textContent = message;
-
-  renderQueue();
-
-  filter.focus();
+    if (item.status === "REJECTED") return "Needs Supplement";
+    if (!["DRAFT", "REJECTED"].includes(item.status)) return "Submitted";
+    return item.files.length ? "Incomplete" : "Not Uploaded";
 }
 
-// =========================
-// EVENT LISTENERS
-// =========================
+// ================= EVIDENCE API =================
 
-filter.addEventListener("change", renderQueue);
+async function evidences(id) {
 
-byId("browse").addEventListener("click", () => {
-  input.click();
-});
+    const data = await apiRequest(
+        `${path(id)}/evidences`
+    );
 
-input.addEventListener("change", () => {
-  addFiles(input.files);
-  input.value = "";
-});
+    if (!Array.isArray(data)) {
+        throw new Error("Invalid evidence list");
+    }
 
-// Drag and drop
-dropZone.addEventListener("dragover", (event) => {
-  event.preventDefault();
-
-  if (current && !current.submitted) {
-    dropZone.classList.add("dragging");
-  }
-});
-
-dropZone.addEventListener("dragleave", () => {
-  dropZone.classList.remove("dragging");
-});
-
-dropZone.addEventListener("drop", (event) => {
-  event.preventDefault();
-
-  dropZone.classList.remove("dragging");
-
-  addFiles(event.dataTransfer.files);
-});
-
-// Save & Exit
-byId("save").addEventListener("click", () => {
-  backToQueue(
-    "Draft kept until you refresh this page."
-  );
-});
-
-// Submit Document
-submit.addEventListener("click", () => {
-  if (!current || submit.disabled) return;
-
-  current.submitted = true;
-
-  backToQueue(
-    "Documents submitted successfully in demo mode. " +
-    "No files were sent to the server."
-  );
-});
-
-// =========================
-// INITIAL RENDER
-// =========================
-
-renderQueue();
-
-// Open a case directly from URL
-const requestedCaseId = new URLSearchParams(
-  window.location.search
-).get("caseId");
-
-if (requestedCaseId) {
-  const requestedCase = cases.find(
-    (item) => item.id === requestedCaseId
-  );
-
-  if (requestedCase) {
-    openCase(requestedCase);
-  } else {
-    notice.textContent = "Requested case was not found.";
-  }
+    return data;
 }
+
+// ================= UPLOAD QUEUE =================
+
+function renderQueue() {
+
+    $("count").textContent = String(
+        cases.filter(c => !c.error && c.files).length
+    ).padStart(2, "0");
+
+    const keyword = $("search")
+        .value.trim().toLowerCase();
+
+    const filter = $("filter").value;
+
+    const visible = cases.filter(c => {
+
+        const searchable = `
+            ${c.applicationId || ""}
+            ${c.applicantName || ""}
+            ${c.applicantId || ""}
+            ${c.id}
+        `.toLowerCase();
+
+        return searchable.includes(keyword)
+            && (!filter || state(c) === filter);
+    });
+
+    $("case-rows").replaceChildren();
+
+    $("empty-queue").hidden = visible.length > 0;
+
+    for (const c of visible) {
+
+        const row = $("case-rows").insertRow();
+
+        row.insertCell().append(
+            node("strong", c.applicationId || c.id),
+            node("small", c.applicantName || "—")
+        );
+
+        row.insertCell().textContent =
+            date(c.createdAt);
+
+        row.insertCell().append(
+            badge(state(c))
+        );
+
+        const button = node(
+            "button",
+            "View Documents"
+        );
+
+        button.type = "button";
+
+        button.onclick = () => openCase(c.id);
+
+        row.insertCell().append(button);
+    }
+
+    icons();
+}
+
+// ================= LOAD CASES FROM API =================
+
+async function loadQueue() {
+
+    const token = ++generation;
+
+    notice("Loading editable cases...");
+
+    $("empty-queue").hidden = true;
+
+    try {
+
+        // Temporary workaround:
+        // GET /dossiers without status returns [].
+        const lists = await Promise.all(["DRAFT", "REJECTED"].map(status =>
+            apiRequest(`/dossiers?status=${status}`)));
+        const data = [...new Map(lists.flat().map(c => [c.id, c])).values()];
+
+        if (!Array.isArray(data)) {
+            throw new Error("Invalid dossier list");
+        }
+
+        const loaded = await Promise.all(
+            data.map(async c => {
+
+                try {
+
+                    return {
+                        ...c,
+                        files: await documents(c.id)
+                    };
+
+                } catch (error) {
+
+                    return {
+                        ...c,
+                        files: null,
+                        error: error.message
+                    };
+                }
+            })
+        );
+
+        if (token !== generation) return;
+
+        cases = loaded;
+
+        renderQueue();
+
+        notice(
+            cases.some(c => c.error)
+                ? "Some document lists could not be loaded. Open a case to retry."
+                : "Showing draft and rejected cases."
+        );
+
+    } catch (error) {
+
+        if (token === generation) {
+            notice(
+                "Cannot load cases: " + error.message
+            );
+        }
+    }
+}
+
+// ================= UPLOADED FILES =================
+
+function renderFiles() {
+
+    if (!current) return;
+
+    const files = current.files;
+
+    $("file-count").textContent =
+        `Uploaded Files (${files.length})`;
+
+    $("empty-files").hidden = files.length > 0;
+
+    $("file-list").replaceChildren();
+
+    for (const f of files) {
+
+        const row = node("li", "");
+
+        const icon = node(
+            "i",
+            "",
+            "file-icon"
+        );
+
+        icon.dataset.lucide = "file-text";
+
+        const info = node(
+            "div",
+            "",
+            "file-info"
+        );
+
+        info.append(
+            node(
+                "div",
+                f.fileName || "Unnamed file",
+                "file-name"
+            )
+        );
+
+        const fileSize = f.fileSizeBytes != null
+            ? ` · ${(f.fileSizeBytes / 1048576).toFixed(1)} MiB`
+            : "";
+
+        const version = f.version != null
+            ? ` · v${f.version}`
+            : "";
+
+        const previousVersion = f.isLatest === false
+            ? " · Previous version"
+            : "";
+
+        info.append(
+            node(
+                "small",
+                `${f.fileType || "Unknown type"}${fileSize}${version}${previousVersion}`
+            )
+        );
+
+        const ocr = node(
+            "div",
+            "OCR: ",
+            "file-ocr"
+        );
+
+        ocr.append(
+            badge(
+                f.ocrStatus || "Unknown",
+                "ocr-badge"
+            )
+        );
+
+        info.append(ocr);
+
+        row.append(icon, info);
+        if (editable()) {
+            const actions = node("div", "", "file-actions");
+            const remove = node("button", "Delete", "remove-file");
+            remove.type = "button";
+            remove.disabled = busy;
+            remove.onclick = () => removeDocument(f);
+            actions.append(remove);
+            row.append(actions);
+        }
+
+        $("file-list").append(row);
+    }
+
+    updateChecklist();
+    renderOCRSummary();
+
+    const status = state(current);
+
+    $("case-status").textContent = status;
+
+    $("case-status").className =
+        badge(status).className;
+
+    icons();
+}
+
+// ================= DOCUMENT CHECKLIST =================
+
+function updateChecklist() {
+
+    if (!current) return;
+
+    const latest = current.files.filter(
+        f => f.isLatest !== false
+    );
+
+    for (const key of [
+        "salary",
+        "bank",
+        "supporting"
+    ]) {
+
+        const present = latest.some(
+            f => categoryOf(f.fileType) === key
+        );
+
+        const el = $(`${key}-status`);
+
+        el.textContent = present
+            ? "Added"
+            : key === "supporting"
+                ? "If required"
+                : "Missing";
+
+        el.className = present
+            ? "ready"
+            : key === "supporting"
+                ? ""
+                : "missing";
+    }
+
+    // TODO: Confirm document submission workflow with BE.
+    controls();
+}
+
+// ================= OCR SUMMARY =================
+
+function renderOCRSummary() {
+
+    if (!current) return;
+
+    const files = current.files;
+
+    $("ocr-total").textContent = files.length;
+
+    const count = status =>
+        files.filter(
+            f => String(f.ocrStatus || "")
+                .toUpperCase() === status
+        ).length;
+
+    const states = [
+        "PENDING",
+        "PROCESSING",
+        "COMPLETED",
+        "FAILED"
+    ];
+
+    for (const status of states) {
+
+        $(`ocr-${status.toLowerCase()}`)
+            .textContent = count(status);
+    }
+
+    const completed = count("COMPLETED");
+
+    const unknown = files.length -
+        states.reduce(
+            (total, status) => total + count(status),
+            0
+        );
+
+    const progress = files.length
+        ? Math.round(completed / files.length * 100)
+        : 0;
+
+    $("ocr-progress-bar").style.width =
+        `${progress}%`;
+
+    $("ocr-progress-text").textContent =
+        files.length
+            ? `${completed}/${files.length} completed (${progress}%)`
+                + (unknown
+                    ? ` · ${unknown} other/unknown`
+                    : "")
+            : "No documents to process";
+}
+
+// ================= OPEN CASE DETAIL =================
+
+async function openCase(id) {
+
+    clearTimeout(timer);
+
+    const token = ++generation;
+
+    notice("Loading case...");
+
+    try {
+
+        const [dossier, files] = await Promise.all([
+            apiRequest(path(id)),
+            loadFiles(id)
+        ]);
+
+        if (token !== generation) return;
+
+        if (!dossier?.id) {
+            throw new Error("Invalid dossier");
+        }
+
+        current = {
+            ...dossier,
+            files
+        };
+
+        $("case-title").textContent =
+            `${dossier.applicationId || dossier.id} – ${dossier.applicantName || "—"}`;
+
+        $("case-date").textContent =
+            "Created Date: " + date(dossier.createdAt);
+
+        $("queue").hidden = true;
+
+        $("detail").hidden = false;
+
+        // TODO: Integrate Checker Feedback API.
+        $("checker-feedback").hidden = !dossier.checkerComment;
+        $("feedback-message").textContent = dossier.checkerComment || "";
+
+        $("supplement-confirmation").hidden = true;
+
+        renderFiles();
+
+        notice(
+            "Files are saved on upload. OCR is unknown unless matching evidence is available."
+        );
+
+        scheduleRefresh(token, id);
+
+    } catch (error) {
+
+        if (token === generation) {
+
+            notice(
+                "Cannot open case: " + error.message
+            );
+        }
+    }
+}
+
+// ================= AUTO REFRESH OCR =================
+
+function scheduleRefresh(token, id) {
+
+    timer = setTimeout(async () => {
+
+        if (token !== generation) return;
+
+        try {
+
+            const revision = mutation;
+            const files = await loadFiles(id);
+
+            if (token !== generation) return;
+            if (!busy && revision === mutation) { current.files = files; renderFiles(); }
+
+        } catch (error) {
+
+            if (token === generation) {
+
+                notice(
+                    "Cannot refresh OCR: " + error.message
+                );
+            }
+        }
+
+        if (token === generation) {
+
+            scheduleRefresh(token, id);
+        }
+
+    }, 10000);
+}
+
+// ================= BACK TO QUEUE =================
+
+function backToQueue() {
+
+    clearTimeout(timer);
+
+    current = null;
+
+    $("detail").hidden = true;
+
+    $("queue").hidden = false;
+
+    const url = new URL(location.href);
+
+    url.searchParams.delete("caseId");
+
+    url.searchParams.delete("dossierId");
+
+    history.replaceState(null, "", url);
+
+    loadQueue();
+}
+
+// ================= EVENTS =================
+
+$("search").addEventListener(
+    "input",
+    renderQueue
+);
+
+$("filter").addEventListener(
+    "change",
+    renderQueue
+);
+
+$("back").onclick = backToQueue;
+
+$("save").onclick = backToQueue;
+
+// ================= UPLOAD EVENTS =================
+$("browse").onclick = () => $("files").click();
+$("files").onchange = () => uploadFiles(Array.from($("files").files));
+$("drop-zone").ondragover = event => {
+    event.preventDefault();
+    if (!busy && editable()) $("drop-zone").classList.add("dragging");
+};
+$("drop-zone").ondragleave = () => $("drop-zone").classList.remove("dragging");
+$("drop-zone").ondrop = event => {
+    event.preventDefault();
+    $("drop-zone").classList.remove("dragging");
+    uploadFiles(Array.from(event.dataTransfer.files));
+};
+// This is navigation only, not dossier submission.
+$("submit").textContent = "Continue to Document Review";
+$("submit").onclick = () => {
+    if (current && !busy) location.href = `./document-review.html?caseId=${encodeURIComponent(current.id)}`;
+};
+
+async function init() {
+    if (!await requireRole("maker")) return;
+    const account = document.querySelector(".upload-account strong");
+    if (account) account.textContent = getTabAuth()?.employeeId || "Maker";
+    controls();
+    const params = new URLSearchParams(location.search);
+    const id = params.get("dossierId") || params.get("caseId");
+    if (id) await openCase(id);
+    else await loadQueue();
+    icons();
+}
+init();

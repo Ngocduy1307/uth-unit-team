@@ -1,39 +1,236 @@
-const cases = [
- {id:'CASE-025',name:'Le Van C',status:'Needs Supplement',income:18000000,loan:100000000,term:24},
- {id:'CASE-024',name:'Nguyen Van A',status:'Complete',income:25000000,loan:150000000,term:36},
- {id:'CASE-023',name:'Tran Thi B',status:'In Progress',income:15000000,loan:80000000,term:24},
- {id:'CASE-022',name:'Pham Thi D',status:'Pending',income:20000000,loan:120000000,term:36}
-];
-const rows=document.querySelector('#caseRows');
-const search=document.querySelector('#search');
-const statusFilter=document.querySelector('#status');
-const dialog=document.querySelector('#caseDialog');
-const uploadLink=document.querySelector('#uploadLink');
-const money=n=>n.toLocaleString('vi-VN')+' VND';
-function renderCases(){
- const keyword=search.value.trim().toLowerCase();
- const filtered=cases.filter(c=>(c.id+' '+c.name).toLowerCase().includes(keyword)&&(statusFilter.value==='All Statuses'||c.status===statusFilter.value));
- rows.replaceChildren();
- for(const c of filtered){
-  const tr=document.createElement('tr');
-  for(const value of [c.id,c.name]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
-  const statusCell=document.createElement('td');const pill=document.createElement('span');pill.className='pill '+c.status.toLowerCase().replaceAll(' ','-');pill.textContent=c.status;statusCell.append(pill);tr.append(statusCell);
-  const actionCell=document.createElement('td');const button=document.createElement('button');button.className='action'+(c.status==='Needs Supplement'?' request':'');button.textContent=c.status==='Needs Supplement'?'View request':'View';button.addEventListener('click',()=>openCase(c));actionCell.append(button);tr.append(actionCell);rows.append(tr);
- }
- if(!filtered.length){const tr=rows.insertRow();const td=tr.insertCell();td.colSpan=4;td.textContent='No cases found.';}
+import { apiRequest } from '../services/api.js';
+
+const $ = id => document.getElementById(id);
+
+const labels = {
+    DRAFT: 'Draft',
+    NEEDS_SUPPLEMENT:'Needs Supplement', 
+    COMPLETED:'Completed', 
+    COMPLETE:'Completed', 
+    IN_PROGRESS:'In Progress', 
+    PENDING_REVIEW:'Pending Review', 
+    NOT_UPLOADED:'Not Uploaded', 
+    REOPENED:'Reopened', 
+    CHANGES_REQUESTED:'Changes Requested'
+};
+
+const actions = {
+    Draft: 'Continue',
+    'Needs Supplement':'View Request',
+    Completed:'View Result',
+    'In Progress':'Continue',
+    'Pending Review':'View',
+    'Not Uploaded':'Upload',
+    Reopened:'Continue',
+    'Changes Requested':'Revise'
+};
+
+const status = v => labels[String(v ?? '').trim().toUpperCase().replace(/[\s-]+/g,'_')] || v || 'Unknown';
+
+const money = v => v == null || v === '' ? 'Not available' : Number(v).toLocaleString('vi-VN')+' VND';
+
+const date = v => {if(!v)return '—'; 
+    const d=new Date(v);
+    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('vi-VN');
+};
+
+let cases=[], page=1, loading=false, error='', request=0;
+
+const pageSize=7;
+
+function button(text,fn,cls=''){
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=text;
+    b.className=cls;
+    b.addEventListener('click',fn);
+    return b;
 }
-function openCase(c){
- const needs=c.status==='Needs Supplement';
- document.querySelector('#dialogTitle').textContent=needs?'Supplement Request':'Case Details';
- document.querySelector('#dialogSubtitle').textContent=c.id+' · '+c.status;
- const body=document.querySelector('#dialogBody');body.replaceChildren();
- const details=document.createElement('div');details.className='details';
- for(const [label,value] of [['Customer',c.name],['Case owner','Maker01'],['Monthly income',money(c.income)],['Loan amount',money(c.loan)],['Loan term',c.term+' months'],['Status',c.status]]){const item=document.createElement('div');const caption=document.createElement('small');caption.textContent=label;const text=document.createElement('strong');text.textContent=value;item.append(caption,text);details.append(item);}
- body.append(details);
- if(needs){const request=document.createElement('section');request.className='request-box';const heading=document.createElement('strong');heading.textContent="Checker's request";const p=document.createElement('p');p.textContent='Please provide the latest 3 months of bank statements and updated proof of income.';request.append(heading,p);body.append(request);}
- uploadLink.hidden=!needs;uploadLink.href='document-upload.html?caseId='+encodeURIComponent(c.id);
- dialog.showModal();
+
+function message(text,cls=''){
+    const r=$('caseRows').insertRow();
+    const c=r.insertCell();
+    c.colSpan=5;
+    c.className='table-message '+cls;
+    c.textContent=text;
 }
-search.addEventListener('input',renderCases);statusFilter.addEventListener('change',renderCases);
-for(const id of ['closeIcon','closeDialog'])document.querySelector('#'+id).addEventListener('click',()=>dialog.close());
-renderCases();
+
+function filters(){
+    const old=$('status').value;
+    const values=[...new Set([...Object.values(labels),...cases.map(c=>status(c.status))])];
+    $('status').replaceChildren(new Option('All Statuses'),...values.map(v=>new Option(v)));
+    if(values.includes(old))$('status').value=old;
+}
+
+async function load(){
+    loading=true;
+    error='';
+    render();
+    try{const data = await apiRequest('/dossiers?status=DRAFT');
+        if(!Array.isArray(data))
+            throw new Error('Unexpected API response');
+        cases=data.slice().sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+        filters();
+        page=1;
+    }
+    catch(e){cases=[];error=e.message;}
+    finally{
+        loading=false;
+        render();
+    }
+}
+
+function render(){
+    const rows=$('caseRows');
+    rows.replaceChildren();
+    $('pages').replaceChildren();
+    $('retry').hidden=!error;
+    $('summary').textContent='';
+    if(loading){
+        message('Loading customer cases...');
+        return;
+    }
+    if(error){
+        message('Unable to load customer cases: '+error,'error');
+        return;
+    }
+    const q=$('search').value.trim().toLowerCase();
+    const selected=$('status').value;
+    const filtered=cases.filter(c=>[c.id,c.applicationId,c.applicantName].join(' ').toLowerCase().includes(q)&&(selected==='All Statuses'||status(c.status)===selected));
+    const count=filtered.length;
+    const max=Math.max(1,Math.ceil(count/pageSize));
+    page=Math.min(page,max);
+    const start=(page-1)*pageSize;
+    for(const c of filtered.slice(start,start+pageSize)){
+        const r=rows.insertRow();
+        for (const v of [
+            c.applicationId ?? '—',
+            c.applicantName ?? '—',
+            date(c.createdAt)
+        ])
+            r.insertCell().textContent = v;
+        const s=status(c.status);
+        const pill=document.createElement('span');
+        pill.className='pill '+s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+        pill.textContent=s;
+        r.insertCell().append(pill);
+        const b=button(actions[s]||'View',()=>openCase(c),'action');
+        b.disabled=c.id==null;
+        r.insertCell().append(b);
+    }
+    if(!count)
+        message('No cases found.');
+    $('summary').textContent=`Showing ${count?start+1:0} – ${Math.min(start+pageSize,count)} of ${count} cases`;
+    const prev=button('‹',()=>{page--;render();});
+    prev.disabled=page===1;
+    prev.setAttribute('aria-label','Previous page');
+    const current=button(String(page),()=>{},'page-active');
+    current.disabled=true;
+    current.setAttribute('aria-current','page');
+    const next=button('›',()=>{page++;render();});
+    next.disabled=page===max;
+    next.setAttribute('aria-label','Next page');
+    $('pages').append(prev,current,next);
+}
+
+function link(text,path,id){
+    const a=document.createElement('a');
+    a.className='primary';
+    a.textContent=text;
+    a.href=path+'?caseId='+encodeURIComponent(id);
+    $('dialogLinks').append(a);
+}
+
+function note(text){
+    const p=document.createElement('p');
+    p.className='request-box';
+    p.textContent=text;
+    $('dialogBody').append(p);
+}
+
+async function openCase(item){
+    const id=item.id;
+    if (['Draft', 'Not Uploaded'].includes(status(item.status))) {
+        location.href='document-upload.html?caseId='+encodeURIComponent(id);
+        return;
+    }
+    const token=++request;
+    $('dialogTitle').textContent='Case Details';
+    $('dialogSubtitle').textContent=id;
+    $('dialogBody').textContent='Loading case details...';
+    $('dialogLinks').replaceChildren();
+    $('caseDialog').showModal();
+    try{const c=await apiRequest('/dossiers/'+encodeURIComponent(id));
+        if(token!==request||!$('caseDialog').open)
+            return;
+        if(!c||typeof c!=='object'||Array.isArray(c))
+            throw new Error('Invalid case details');
+        const s=status(c.status);
+        $('dialogTitle').textContent=s==='Needs Supplement'?'Supplement Request':s==='Completed'?'Assessment Result':'Case Details';
+        $('dialogSubtitle').textContent=id+' · '+s;
+        $('dialogBody').replaceChildren();
+        const details=document.createElement('div');
+        details.className='details';
+        for(const [label,value] of [['Customer',c.applicantName],
+            ['Application ID',c.applicationId],
+            ['Case owner',c.makerId],
+            ['Created date',date(c.createdAt)],
+            ['Loan product',c.loanProduct],
+            ['Loan amount',money(c.requestedAmount)],
+            ['Loan term',c.requestedTenorMonths==null?null:c.requestedTenorMonths+' months'],
+            ['Monthly living expenses',money(c.monthlyDeclaredLivingExpense)],
+            ['Status',s]]){
+                const box=document.createElement('div');
+                const small=document.createElement('small');
+                small.textContent=label;
+                const strong=document.createElement('strong');
+                strong.textContent=value??'Not available';
+                box.append(small,strong);details.append(box);
+            }
+            $('dialogBody').append(details);
+            if(s==='Needs Supplement'){
+                note('Checker request details are not available from this API.');
+                link('Upload Documents','document-upload.html',id);
+            }
+            else if(s==='Completed'){
+                try{const result=await apiRequest(
+                    '/dossiers/'+encodeURIComponent(id)+'/snapshots/latest');
+                    if(token!==request||!$('caseDialog').open)
+                        return;
+                    if(result==null){
+                        note('No assessment result available.');
+                        return;
+                    }
+                    const h=document.createElement('h3');
+                    h.textContent='Latest assessment result';
+                    const pre=document.createElement('pre');
+                    pre.style.whiteSpace='pre-wrap';
+                    pre.style.overflowWrap='anywhere';
+                    pre.textContent=JSON.stringify(result,null,2);
+                    $('dialogBody').append(h,pre);
+                }catch(e){
+                    if(token===request&&$('caseDialog').open)
+                        note('Unable to load assessment result: '+e.message);
+                    }
+                }
+                else if(['In Progress','Reopened','Changes Requested'].includes(s)){
+                    note('Select the processing step. Current workflow step is not available.');
+                    link('Document Review','document-review.html',id);
+                    link('Income Analysis','income-analysis.html',id);
+                    link('Review & Submit','review-submit.html',id);
+                }
+            }
+            catch(e){
+                if(token===request&&$('caseDialog').open)
+                    $('dialogBody').textContent='Unable to load case details: '+e.message;
+                }
+}
+$('search').addEventListener('input',()=>{page=1;render();});
+$('status').addEventListener('change',()=>{page=1;render();});
+$('retry').addEventListener('click',load);
+for(const id of ['closeIcon','closeDialog'])
+    $(id).addEventListener('click',()=>{$('caseDialog').close();});
+$('caseDialog').addEventListener('close',()=>request++);
+filters();
+window.lucide?.createIcons();
+load();

@@ -1,158 +1,104 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Review &amp; Submit | FinSight AI</title>
-        <link rel="stylesheet" href="./maker-sidebar.css?v=20261216">
-        <link rel="stylesheet" href="./income-analysis.css?v=20261216">
-        <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-        <script defer src="./maker-sidebar.js?v=20261216"></script>
-        <script type="module" src="./review-submit.js?v=20261216"></script>
-    </head>
-    <body>
-        <aside id="maker-sidebar" class="sidebar"></aside>
-        <main>
-            <header class="topbar">
-                <h1>Review &amp; Submit</h1>
-                <div class="topbar-right">
-                    <span id="dossierStatusBadge" class="badge dossier-status-badge" hidden>DRAFT</span>
-                    <button class="btn-submit-approval" type="button" id="submitForApprovalBtn" disabled>Gửi duyệt (Submit for Review)</button>
-                    <div class="upload-account">
-                        <i data-lucide="bell" aria-hidden="true"></i>
-                        <span class="upload-account-avatar" aria-hidden="true">
-                            <i data-lucide="user-round"></i>
-                        </span>
-                        <div>
-                            <strong>MAK001</strong>
-                            <small>Maker</small>
-                        </div>
-                        <i data-lucide="chevron-down" aria-hidden="true"></i>
-                    </div>
-                </div>
-            </header>
-            <div class="content">
-                <section class="panel case-picker">
-                    <label for="dossierSelect">Hồ sơ (Dossier)</label>
-                    <select id="dossierSelect"></select>
-                    <button class="btn-secondary" type="button" id="refreshDossiersBtn">Làm mới</button>
-                    <span id="checkerFeedbackMsg" class="checker-feedback" hidden></span>
-                </section>
-                <div id="submitStatusMsg" class="norm-status" role="status"></div>
-                <div class="metrics">
-                    <section class="metric blue">
-                        <i data-lucide="wallet"></i>
-                        <div>
-                            <strong>Eligible Monthly Income</strong>
-                            <b id="eligibleIncome">0đ</b>
-                            <small id="dmnGateText">Chưa có dữ liệu</small>
-                        </div>
-                    </section>
-                    <section class="metric purple">
-                        <i data-lucide="calendar"></i>
-                        <div>
-                            <strong>Months Verified &amp; Loan Request</strong>
-                            <b id="verifiedMonths">0/6</b>
-                            <small id="loanSummary">-</small>
-                        </div>
-                    </section>
-                </div>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review &amp; Submit | FinSight AI</title>
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./review-submit.css">
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script type="module" src="./review-submit.js"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+<body>
+    <aside id="maker-sidebar" class="sidebar"></aside>
+    <main class="review-main">
+        <header class="topbar">
+            <h1>Review &amp; Submit</h1>
+            <div class="account">
+                <i data-lucide="bell" aria-hidden="true"></i>
+                <span class="avatar"><i data-lucide="user-round" aria-hidden="true"></i></span>
+                <div class="user-info"><strong id="userName">MAK001</strong><small>Maker</small></div>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
+            </div>
+        </header>
+
+        <div class="review-content">
+            <section class="panel case-bar" aria-label="Case selection">
+                <label for="caseSelect">Case</label>
+                <select id="caseSelect"><option value="">Loading cases...</option></select>
+                <div class="case-divider" aria-hidden="true"></div>
+                <div class="version-wrap"><span>Analysis Version:</span><span class="version-pill" id="analysisVersion">Not available</span></div>
+            </section>
+
+            <p id="pageNotice" class="page-notice" role="status">Loading case information...</p>
+
+            <div class="top-grid">
                 <section class="panel">
-                    <div class="section-head">
-                        <h2><i data-lucide="layers"></i> Tổng hợp nguồn thu nhập (KAN-239)</h2>
-                        <a class="text-button" id="editIncomeLink" href="./income-analysis.html">Chỉnh sửa tại Income Analysis →</a>
-                    </div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Nguồn thu</th>
-                                    <th>Thu nhập / tháng</th>
-                                    <th>Chứng từ</th>
-                                    <th>Trạng thái</th>
-                                    <th>Ghi chú</th>
-                                </tr>
-                            </thead>
-                            <tbody id="reviewSourcesRows">
-                                <tr><td colspan="5">Đang tải dữ liệu...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <h2><i data-lucide="user-round"></i> Case Information</h2>
+                    <dl class="detail-list">
+                        <div><dt>Customer</dt><dd id="customerName">—</dd></div>
+                        <div><dt>Customer ID</dt><dd id="customerId">—</dd></div>
+                        <div><dt>Application Type</dt><dd id="loanProduct">—</dd></div>
+                        <div><dt>Requested Amount</dt><dd id="loanAmount">—</dd></div>
+                        <div><dt>Loan Term</dt><dd id="loanTerm">—</dd></div>
+                        <div><dt>Created Date</dt><dd id="createdDate">—</dd></div>
+                    </dl>
                 </section>
+
                 <section class="panel">
-                    <h2><i data-lucide="file-spreadsheet"></i> Đối chiếu Payroll &amp; Bank Credits (KAN-240)</h2>
-                    <div id="reconciliationSummary" class="norm-summary" hidden></div>
-                    <div class="reconciliation-grid">
-                        <div class="reconciliation-card">
-                            <h3>Payroll (Bảng lương)</h3>
-                            <div class="table-wrap">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Kỳ lương</th>
-                                            <th>Đơn vị</th>
-                                            <th>Thực nhận (VND)</th>
-                                            <th>Nguồn</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="payrollRows">
-                                        <tr><td colspan="4">Chưa có dữ liệu Payroll.</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        <div class="reconciliation-card">
-                            <h3>Bank Credits (Báo có Sao kê)</h3>
-                            <div class="table-wrap">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Ngày</th>
-                                            <th>Số tiền (VND)</th>
-                                            <th>Phân loại</th>
-                                            <th>Nội dung</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="bankCreditsRows">
-                                        <tr><td colspan="4">Chưa có giao dịch Bank Credits.</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-                <section class="panel">
-                    <div class="section-head">
-                        <h2><i data-lucide="paperclip"></i> Tài liệu đính kèm hồ sơ</h2>
-                        <a class="text-button" href="./document-upload.html">Quản lý tài liệu tại Document Upload →</a>
-                    </div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Loại tài liệu</th>
-                                    <th>Tên file</th>
-                                    <th>Dung lượng</th>
-                                    <th>Người tải lên</th>
-                                    <th>Thời gian</th>
-                                </tr>
-                            </thead>
-                            <tbody id="documentsRows">
-                                <tr><td colspan="5">Chưa có tài liệu đính kèm.</td></tr>
-                            </tbody>
-                        </table>
+                    <h2><i data-lucide="layers-3"></i> Analysis Summary <span class="muted-title">(Provisional)</span></h2>
+                    <div class="metrics">
+                        <div class="metric blue"><i data-lucide="wallet"></i><div><span>Eligible Income</span><strong id="eligibleIncome">Not available</strong></div></div>
+                        <div class="metric lilac"><i data-lucide="shopping-basket"></i><div><span>Living Expenses</span><strong id="livingExpenses">Not available</strong></div></div>
+                        <div class="metric violet"><i data-lucide="database"></i><div><span>Existing Debt</span><strong id="existingDebt">Not available</strong></div></div>
+                        <div class="metric blue"><i data-lucide="calendar-days"></i><div><span>Proposed Payment</span><strong id="proposedPayment">Not available</strong></div></div>
+                        <div class="metric green"><i data-lucide="badge-dollar-sign"></i><div><span>Residual Cash</span><strong id="residualCash">Not available</strong></div></div>
+                        <div class="metric yellow"><i data-lucide="percent"></i><div><span>DSR / DTI</span><strong id="dsrValue">Not available</strong></div></div>
                     </div>
                 </section>
             </div>
-        </main>
-        <dialog id="submitConfirmDialog">
-            <h2>Xác nhận gửi duyệt hồ sơ</h2>
-            <p id="submitConfirmMessage">Sau khi gửi duyệt sang Checker, hồ sơ sẽ bị khóa chỉnh sửa cho đến khi Checker phản hồi.</p>
-            <div id="submitConfirmError" class="norm-status error"></div>
-            <div class="actions">
-                <button type="button" id="cancelSubmitConfirmBtn">Hủy</button>
-                <button class="btn-submit-approval" type="button" id="confirmSubmitBtn">Xác nhận gửi duyệt</button>
+
+            <div class="middle-grid">
+                <section class="panel checklist-panel">
+                    <h2><i data-lucide="clipboard-check"></i> Completion Checklist</h2>
+                    <div class="checklist">
+                        <a id="documentLink" href="./document-review.html" class="check-row"><i id="documentIcon" data-lucide="circle-alert"></i><strong>Document Review</strong><span id="documentState" class="state amber">Not checked</span><i data-lucide="chevron-right"></i></a>
+                        <a id="incomeLink" href="./income-analysis.html" class="check-row"><i id="incomeIcon" data-lucide="circle-alert"></i><strong>Income Analysis</strong><span id="incomeState" class="state amber">Not checked</span><i data-lucide="chevron-right"></i></a>
+                        <a id="expenseLink" href="./expenses-liabilities.html" class="check-row"><i id="expenseIcon" data-lucide="circle-alert"></i><strong>Expenses &amp; Liabilities</strong><span id="expenseState" class="state amber">Not checked</span><i data-lucide="chevron-right"></i></a>
+                        <a id="affordabilityLink" href="./affordability-analysis.html" class="check-row"><i id="affordabilityIcon" data-lucide="clock-3"></i><strong>Affordability Analysis</strong><span id="affordabilityState" class="state violet">Provisional</span><i data-lucide="chevron-right"></i></a>
+                    </div>
+                </section>
+                <div class="right-stack">
+                    <section class="panel">
+                        <h2><i data-lucide="shield-check"></i> Stress Summary <span class="muted-title">(Provisional)</span></h2>
+                        <div class="stress-bar">
+                            <div><i data-lucide="badge-dollar-sign"></i><span><b>Worst Residual Cash</b><strong id="worstResidual">Not available</strong><small>Backend stress scenarios</small></span></div>
+                            <div><i data-lucide="percent"></i><span><b>Maximum DSR</b><strong id="maxDsr">Not available</strong><small>Backend stress scenarios</small></span></div>
+                        </div>
+                    </section>
+                    <section class="panel policy-panel">
+                        <h2><i data-lucide="shield-check"></i> Policy Assessment</h2>
+                        <div id="policyMessage" class="policy-message amber"><i data-lucide="triangle-alert"></i><div><strong id="policyTitle">Awaiting analysis</strong><p id="policyText">A verified financial assessment is not available for this case.</p></div></div>
+                    </section>
+                </div>
             </div>
-        </dialog>
-    </body>
+
+            <div id="warningBox" class="warning-box" role="alert"><i data-lucide="triangle-alert"></i><span id="warningText">Select a case to review.</span></div>
+
+            <section class="panel notes-panel">
+                <h2><i data-lucide="square-pen"></i> Maker Notes <span class="muted-title">(Optional)</span></h2>
+                <textarea id="makerNotes" rows="3" maxlength="500" placeholder="Enter your notes for the Checker (e.g., additional information, handling remarks...)"></textarea>
+                <small id="noteCounter">0 / 500</small>
+                <p class="notes-disclaimer">Notes are saved in this browser only. The current Backend submit API does not accept Maker notes.</p>
+            </section>
+
+            <footer class="form-actions">
+                <button type="button" id="saveDraft" class="secondary-btn" disabled>Save Draft</button>
+                <button type="button" id="submitCase" class="primary-btn" disabled><i data-lucide="arrow-right"></i> Submit to Checker</button>
+            </footer>
+        </div>
+    </main>
+</body>
 </html>

@@ -1,158 +1,242 @@
+
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Document Upload | FinSight AI</title>
-  <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./document-upload.css">
-  <script defer src="./document-upload.js"></script>
-  <link rel="stylesheet" href="./maker-sidebar.css">
-  <script defer src="./maker-sidebar.js"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Document Upload | FinSight AI</title>
+
+    <link rel="stylesheet" href="./maker-sidebar.css">
+    <link rel="stylesheet" href="./document-upload.css">
+
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script defer src="./maker-sidebar.js"></script>
+    <script type="module" src="./document-upload.js"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
+
 <body>
-  <aside id="maker-sidebar" class="sidebar"></aside>
-  <main>
-    <header class="topbar">
-      <h1>Document Upload</h1>
-      <div class="upload-account">
-        <i data-lucide="bell" aria-hidden="true"></i>
+    <div class="app-layout">
+        <aside id="maker-sidebar" class="sidebar"></aside>
 
-        <span class="upload-account-avatar" aria-hidden="true">
-            <i data-lucide="user-round"></i>
-        </span>
+        <main>
+            <header class="topbar">
+                <h1>Document Upload</h1>
 
-        <div>
-            <strong>MAK001</strong>
-            <small>Maker</small>
-        </div>
+                <div class="upload-account">
+                    <i data-lucide="bell"></i>
 
-        <i data-lucide="chevron-down" aria-hidden="true"></i>
-        </div>
-    </header>
+                    <span class="upload-account-avatar">
+                        <i data-lucide="user-round"></i>
+                    </span>
 
-    <div class="content">
-      <p id="notice" role="status"></p>
+                    <div>
+                        <strong>MAK001</strong>
+                        <small>Maker</small>
+                    </div>
 
-      <section id="queue" aria-label="Upload queue">
-        <div class="banner">
-          <strong id="count">04</strong>
-          <small>Cases awaiting documents</small>
-        </div>
-        <div class="panel">
-          <h2>Upload Queue</h2>
-          <select id="filter" aria-label="Filter by status">
-            <option value="">All Statuses</option>
-            <option>Not Uploaded</option>
-            <option>Incomplete</option>
-            <option>Submitted</option>
-          </select>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Case ID / Customer</th>
-                  <th scope="col">Created Date</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody id="case-rows"></tbody>
-            </table>
-          </div>
-          <p id="empty-queue" hidden>No cases match this status.</p>
-        </div>
-      </section>
+                    <i data-lucide="chevron-down"></i>
+                </div>
+            </header>
 
-      <section id="detail" aria-labelledby="case-title" hidden>
-        <div class="banner">
-          <strong id="case-title"></strong>
-          <small id="case-date"></small>
-        </div>
+            <div class="content">
+                <p id="notice" role="status"></p>
 
-        <div class="columns">
-          <section class="panel">
-            <h2>Upload center</h2>
-            <label for="category">Document type</label>
-            <select id="category">
-              <option value="salary">Salary Slips</option>
-              <option value="bank">Bank Statements</option>
-              <option value="supporting">Supporting Documents</option>
-            </select>
-            <div id="drop-zone" class="drop-zone">
-              <span class="upload-icon" aria-hidden="true">⇧</span>
-              <strong>Drag &amp; drop files here</strong>
-              <small>or browse from your computer</small>
-              <button type="button" id="browse" class="primary">Browse Files</button>
-              <input id="files" type="file" accept=".pdf,.jpg,.jpeg,.png,.csv" multiple hidden>
-              <small>PDF, JPG, PNG, CSV</small>
+                <!-- UPLOAD QUEUE -->
+                <section id="queue">
+                    <div class="banner queue-banner">
+                        <i data-lucide="upload"></i>
+                        <strong id="count">00</strong>
+                        <span>Cases awaiting documents.</span>
+                    </div>
+
+                    <div class="panel">
+                        <h2>Upload Queue</h2>
+
+                        <div class="filters">
+                            <label class="search-box">
+                                <i data-lucide="search"></i>
+                                <input id="search"
+                                    aria-label="Search cases"
+                                    placeholder="Search by Case ID or Customer...">
+                            </label>
+
+                            <select id="filter" aria-label="Filter by status">
+                                <option value="">All Statuses</option>
+                                <option>Not Uploaded</option>
+                                <option>Incomplete</option>
+                                <option>Needs Supplement</option>
+                                <option>Submitted</option>
+                            </select>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Case ID / Customer</th>
+                                        <th>Created Date</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="case-rows"></tbody>
+                            </table>
+                        </div>
+
+                        <p id="empty-queue" hidden>
+                            No cases found.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- UPLOAD DETAIL -->
+                <section id="detail" hidden>
+
+                    <div class="banner case-banner">
+                        <button id="back" class="back-button">
+                            <i data-lucide="arrow-left"></i>
+                            Back to Queue
+                        </button>
+
+                        <div class="case-info">
+                            <strong id="case-title"></strong>
+
+                            <div class="case-meta">
+                                <small id="case-date"></small>
+                                <span>Status:</span>
+                                <span id="case-status" class="badge"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CHECKER FEEDBACK -->
+                    <div id="checker-feedback" class="feedback" hidden>
+                        <i data-lucide="triangle-alert"></i>
+
+                        <div>
+                            <strong>Checker Feedback</strong>
+                            <p id="feedback-message"></p>
+                        </div>
+                    </div>
+
+                    <div class="columns">
+
+                        <!-- UPLOAD CENTER -->
+                        <section class="panel">
+                            <h2>Upload Center</h2>
+
+                            <label for="category">Document type</label>
+
+                            <select id="category">
+                                <option value="salary">Salary Slips</option>
+                                <option value="bank">Bank Statements</option>
+                                <option value="supporting">Supporting Documents</option>
+                            </select>
+
+                            <div id="drop-zone" class="drop-zone">
+                                <i class="upload-icon"
+                                    data-lucide="cloud-upload"></i>
+
+                                <strong>Drag &amp; drop files here</strong>
+                                <small>or browse from your device</small>
+
+                                <button type="button" id="browse" class="primary">
+                                    Browse Files
+                                </button>
+
+                                <input id="files" type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png,.xlsx,.csv"
+                                    multiple hidden>
+                                <small>PDF · JPG · PNG · XLSX · CSV</small>
+                            </div>
+
+                            <div class="upload-limit">
+                                20 MiB/file &nbsp; | &nbsp; Max 10 files
+                            </div>
+                        </section>
+
+                        <!-- UPLOADED FILES -->
+                        <section class="panel">
+                            <h2 id="file-count">Uploaded Files (0)</h2>
+
+                            <p id="empty-files">
+                                No documents uploaded yet.
+                            </p>
+
+                            <ul id="file-list"></ul>
+
+                            <div class="ocr-summary">
+                                <div class="ocr-heading">
+                                    <strong>OCR Processing</strong>
+                                    <small id="ocr-progress-text">
+                                        No documents to process
+                                    </small>
+                                </div>
+
+                                <div class="ocr-progress">
+                                    <div id="ocr-progress-bar"></div>
+                                </div>
+
+                                <div class="ocr-stats">
+                                    <span>Total: <b id="ocr-total">0</b></span>
+                                    <span>Pending: <b id="ocr-pending">0</b></span>
+                                    <span>Processing: <b id="ocr-processing">0</b></span>
+                                    <span>Completed: <b id="ocr-completed">0</b></span>
+                                    <span>Failed: <b id="ocr-failed">0</b></span>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- DOCUMENT CHECKLIST -->
+                    <section class="panel checklist">
+                        <h2>Document Checklist</h2>
+
+                        <div>
+                            <span>
+                                <strong>Salary Slips</strong>
+                                <small>Recent salary slips (e.g., last 3 months).</small>
+                            </span>
+
+                            <span id="salary-status" class="missing">Missing</span>
+                        </div>
+
+                        <div>
+                            <span>
+                                <strong>Bank Statements</strong>
+                                <small>Latest 6 full months.</small>
+                            </span>
+
+                            <span id="bank-status" class="missing">Missing</span>
+                        </div>
+
+                        <div>
+                            <span>
+                                <strong>Supporting Documents (if required)</strong>
+                                <small>Loan contracts, credit card statements, etc.</small>
+                            </span>
+
+                            <span id="supporting-status">If required</span>
+                        </div>
+
+                        <label id="supplement-confirmation" class="confirmation" hidden>
+                            <input type="checkbox" id="confirm-supplement">
+                            I confirm that the requested documents have been added.
+                        </label>
+                    </section>
+
+                    <footer>
+                        <button type="button" id="save">Save &amp; Exit</button>
+
+                        <button type="button" id="submit" class="primary" disabled>
+                            Submit Documents
+                        </button>
+                    </footer>
+
+                </section>
             </div>
-            <h2 id="file-count">Uploaded Files (0)</h2>
-            <p id="empty-files">No documents uploaded yet</p>
-            <ul id="file-list"></ul>
-          </section>
-
-          <section class="panel checklist">
-            <h2>Document Checklist</h2>
-            <div>
-              <span><strong>Salary Slips</strong><small>Salary evidence</small></span>
-              <span id="salary-status" class="missing">Missing</span>
-            </div>
-            <div>
-              <span><strong>Bank Statements</strong><small>Latest 6 full months</small></span>
-              <span id="bank-status" class="missing">Missing</span>
-            </div>
-            <div>
-              <span><strong>Supporting Documents</strong><small>Additional evidence</small></span>
-              <span id="supporting-status">If required</span>
-            </div>
-            <p>Add salary slips and bank statements before submitting.</p>
-            <!-- OCR Processing Summary -->
-            <div class="ocr-summary">
-              <h2>OCR Processing</h2>
-
-              <div class="ocr-summary-row">
-                <span>Total documents</span>
-                <strong id="ocr-total">0</strong>
-              </div>
-
-              <div class="ocr-summary-row">
-                <span>Pending</span>
-                <strong id="ocr-pending">0</strong>
-              </div>
-
-              <div class="ocr-summary-row">
-                <span>Processing</span>
-                <strong id="ocr-processing">0</strong>
-              </div>
-
-              <div class="ocr-summary-row">
-                <span>Completed</span>
-                <strong id="ocr-completed">0</strong>
-              </div>
-
-              <div class="ocr-summary-row">
-                <span>Failed</span>
-                <strong id="ocr-failed">0</strong>
-              </div>
-
-              <div class="ocr-progress">
-                <div id="ocr-progress-bar"></div>
-              </div>
-
-              <small id="ocr-progress-text">
-                No documents to process
-              </small>
-            </div>
-          </section>
-        </div>
-
-        <footer>
-          <button type="button" id="save">Save &amp; Exit</button>
-          <button type="button" id="submit" class="primary" disabled>Submit Document</button>
-        </footer>
-      </section>
+        </main>
     </div>
-  </main>
 </body>
 </html>

@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Affordability Analysis | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./checker-sidebar.css">
+    <link rel="stylesheet" href="./affordability-analysis.css?v=10">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./checker-sidebar.js?v=7" defer></script>
+    <script type="module" src="./affordability-analysis.js?v=12"></script>
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside id="checker-sidebar"></aside>
+
+    <main class="main-content">
+
+        <header class="aff-header">
+            <h1>Affordability Analysis</h1>
+
+            <div class="aff-user">
+                <i data-lucide="circle-user-round"></i>
+                <span id="checkerName">Checker</span>
+            </div>
+        </header>
+
+        <div class="aff-workspace">
+
+            <div class="aff-heading">
+                <div>
+                    <h2>Affordability Assessment</h2>
+                    <p>Review baseline and stress scenario results.</p>
+                </div>
+
+                <button id="refreshBtn" class="aff-btn">
+                    <i data-lucide="refresh-cw"></i>
+                    Refresh
+                </button>
+            </div>
+
+            <div id="pageMessage" class="aff-message" role="status">
+                Loading cases...
+            </div>
+
+            <!-- CASE SELECTION -->
+
+            <section class="aff-card aff-selector">
+                <label for="caseSelect">Case</label>
+
+                <select id="caseSelect">
+                    <option value="">Select a case</option>
+                </select>
+
+                <a href="./customer-cases.html" class="aff-btn">
+                    Review Queue
+                </a>
+            </section>
+
+            <!-- CASE INFORMATION -->
+
+            <section class="aff-card aff-case-info">
+
+                <div>
+                    <span>Case ID</span>
+                    <strong id="caseId">—</strong>
+                </div>
+
+                <div>
+                    <span>Customer</span>
+                    <strong id="customerName">—</strong>
+                </div>
+
+                <div>
+                    <span>Snapshot Version</span>
+                    <strong id="snapshotVersion">—</strong>
+                </div>
+
+                <div>
+                    <span>Status</span>
+                    <strong id="caseStatus">—</strong>
+                </div>
+
+            </section>
+
+            <!-- FINANCIAL INPUTS -->
+
+            <section class="aff-stats">
+
+                <article class="aff-stat income">
+                    <i data-lucide="wallet"></i>
+                    <span>Eligible Income (I)</span>
+                    <strong id="eligibleIncome">—</strong>
+                    <small>VND / month</small>
+                </article>
+
+                <article class="aff-stat expense">
+                    <i data-lucide="receipt"></i>
+                    <span>Living Expenses (E)</span>
+                    <strong id="livingExpenses">—</strong>
+                    <small>VND / month</small>
+                </article>
+
+                <article class="aff-stat debt">
+                    <i data-lucide="landmark"></i>
+                    <span>Existing Debt (D)</span>
+                    <strong id="existingDebt">—</strong>
+                    <small>VND / month</small>
+                </article>
+
+                <article class="aff-stat payment">
+                    <i data-lucide="credit-card"></i>
+                    <span>Proposed Payment (P)</span>
+                    <strong id="proposedPayment">—</strong>
+                    <small>VND / month</small>
+                </article>
+
+            </section>
+
+            <!-- SCENARIO COMPARISON -->
+
+            <section class="aff-card">
+
+                <h3>
+                    <i data-lucide="chart-no-axes-combined"></i>
+                    Scenario Comparison
+                </h3>
+
+                <div class="aff-table-wrap">
+
+                    <table class="aff-table">
+                        <thead>
+                            <tr>
+                                <th>Scenario</th>
+                                <th>Assumptions</th>
+                                <th>Residual (R)</th>
+                                <th>Debt Service Ratio (Q)</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td>Baseline</td>
+                                <td>Original conditions</td>
+                                <td id="baselineR">—</td>
+                                <td id="baselineQ">—</td>
+                            </tr>
+
+                            <tr>
+                                <td>Stress 1</td>
+                                <td>Income -20%</td>
+                                <td id="stress1R">—</td>
+                                <td id="stress1Q">—</td>
+                            </tr>
+
+                            <tr>
+                                <td>Stress 2</td>
+                                <td>Income -20%, Expenses +10%</td>
+                                <td id="stress2R">—</td>
+                                <td id="stress2Q">—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                </div>
+
+                <p class="aff-note">
+                    R = I − E − D − P
+                    &nbsp; | &nbsp;
+                    Q = (D + P) / I
+                </p>
+
+            </section>
+
+            <!-- MONTHLY ANALYSIS -->
+
+            <section class="aff-card">
+
+                <h3>
+                    <i data-lucide="calendar-days"></i>
+                    Monthly Analysis
+                </h3>
+
+                <div class="aff-tabs">
+                    <button class="active" data-scenario="baseline">
+                        Baseline
+                    </button>
+
+                    <button data-scenario="stress1">
+                        Stress 1
+                    </button>
+
+                    <button data-scenario="stress2">
+                        Stress 2
+                    </button>
+                </div>
+
+                <div class="aff-table-wrap">
+
+                    <table class="aff-table">
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th>Income</th>
+                                <th>Expenses</th>
+                                <th>Existing Debt</th>
+                                <th>Payment</th>
+                                <th>Residual (R)</th>
+                                <th>Ratio (Q)</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td colspan="7" id="monthlyMessage" class="aff-empty">
+                                    No monthly analysis available.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                </div>
+
+                <div class="aff-message warning">
+                    Worst cash flow month:
+                    <strong id="worstMonth">Unavailable</strong>
+                </div>
+
+            </section>
+
+            <!-- POLICY ASSESSMENT -->
+
+            <section class="aff-card">
+
+                <h3>
+                    <i data-lucide="shield-check"></i>
+                    Policy Assessment
+                </h3>
+
+                <div class="aff-policy-grid">
+
+                    <div>
+                        <span>Maximum DTI</span>
+                        <strong id="maxDti">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Minimum Residual</span>
+                        <strong id="minResidual">—</strong>
+                    </div>
+
+                    <div>
+                        <span>Backend Policy Status</span>
+                        <strong id="policyStatus">—</strong>
+                    </div>
+
+                </div>
+
+                <p id="policyNotes" class="aff-note">
+                    No assessment available.
+                </p>
+
+                <p id="calculationInfo" class="aff-note"></p>
+
+            </section>
+
+            <!-- ACTIONS -->
+
+            <div class="aff-actions">
+
+                <a id="financialLink"
+                   href="./financial-review.html"
+                   class="aff-btn">
+
+                    <i data-lucide="arrow-left"></i>
+                    Financial Review
+                </a>
+
+                <button class="aff-btn primary" disabled>
+                    Continue to Review &amp; Decision
+                    <i data-lucide="arrow-right"></i>
+                </button>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+</body>
+</html>

@@ -4,33 +4,44 @@ const API_BASE_URL = "http://localhost:8080/api/v1";
 
 export async function apiRequest(endpoint, options = {}) {
     const token = getTabToken();
+
+    const headers = new Headers({
+        "Accept": "application/json"
+    });
+
+    if (!(options.body instanceof FormData)) {
+        headers.set("Content-Type", "application/json");
+    }
+
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    new Headers(options.headers).forEach((value, key) => {
+        headers.set(key, value);
+    });
+
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
         credentials: "include",
-        headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...options.headers
-        }
+        headers
     });
 
-    let result = null;
-    try {
-        result = await response.json();
-    } catch {
-        result = null;
-    }
+    const result = await response.json().catch(() => null);
 
     if (!response.ok) {
-        const message = result?.message || `HTTP Error: ${response.status}`;
-        throw new Error(message);
+        throw new Error(
+            result?.message || `HTTP Error: ${response.status}`
+        );
     }
 
-    if (result && result.success === false) {
-        throw new Error(result.message || "API request failed");
+    if (result?.success === false) {
+        throw new Error(
+            result.message || "API request failed"
+        );
     }
 
-    return result ? (result.data ?? result) : null;
+    return result?.data ?? result;
 }
 
 export function fetchDossiersByStatus(status = "DRAFT") {
@@ -145,9 +156,17 @@ export function fetchBankCredits(dossierId, month = "", category = "") {
 export function fetchIncomeReconciliation(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income-sources/reconciliation`);
 }
+export function fetchObligations(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/obligations`);
+}
 
 export function fetchDossierDocuments(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/documents`);
 }
 
-
+export function createObligation(payload) {
+    return apiRequest("/obligations", {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
