@@ -56,7 +56,7 @@ async function uploadFiles(files) {
     let uploaded = 0;
     try {
         for (const file of files) {
-            if (!/\.(pdf|jpe?g|png|csv)$/i.test(file.name) ||
+            if (!/\.(pdf|jpe?g|png|xlsx|csv)$/i.test(file.name) ||
                 !file.size || file.size > 20 * 1048576) {
                 errors.push(`${file.name}: invalid type or size`);
                 continue;

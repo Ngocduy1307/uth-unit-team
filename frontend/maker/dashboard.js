@@ -111,9 +111,18 @@ function createStatus(status) {
 }
 
 function getCaseId(item) {
+    const applicationId = String(
+        item.applicationId || ""
+    ).trim();
 
-    return item.id ?? "Unknown";
+    if (
+        applicationId &&
+        applicationId.toLowerCase() !== "string"
+    ) {
+        return applicationId;
+    }
 
+    return item.id || "Unknown";
 }
 
 // ==============================
@@ -520,10 +529,12 @@ function openRequests(items = supplementCases) {
 
         const message = document.createElement("p");
 
-        message.textContent =
-            "Additional documents are required. " +
-            "Detailed request information is not " +
-            "available from the current API.";
+        const checkerComment = String(
+            item.checkerComment || ""
+        ).trim();
+
+        message.textContent = checkerComment
+            || "Checker requested additional documents. Please review the case and upload the required files.";
 
         content.append(heading, message);
 
