@@ -45,3 +45,4 @@ if (sidebar) {
   sidebar.replaceChildren(brand, nav);
   window.lucide?.createIcons();
 }
+import("../services/logout-menu.js");

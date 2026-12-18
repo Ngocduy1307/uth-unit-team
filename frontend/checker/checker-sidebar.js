@@ -149,3 +149,5 @@ if (document.readyState === "loading") {
 
     renderCheckerSidebar();
 }
+
+import("../services/logout-menu.js");

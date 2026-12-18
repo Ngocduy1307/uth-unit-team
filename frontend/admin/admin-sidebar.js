@@ -85,3 +85,5 @@ if (sidebar) {
 
     window.lucide?.createIcons();
 }
+
+import("../services/logout-menu.js");
