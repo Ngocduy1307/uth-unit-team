@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.unit.affordability.financial.dto.BankCreditsResponse;
+import vn.unit.affordability.financial.dto.CandidateMatchingResponse;
 import vn.unit.affordability.financial.dto.CreatePayrollRequest;
 import vn.unit.affordability.financial.dto.IncomeReconciliationResponse;
 import vn.unit.affordability.financial.dto.PayrollRecordResponse;
@@ -93,6 +94,17 @@ public class PayrollBankCreditsController {
         requireAnyRole(resolveActorRoles(actorRoles), READ_ROLES);
         return ResponseEntity.ok(ApiResponse.success(
                 payrollAndBankCreditsService.getReconciliation(dossierId)));
+    }
+
+    @GetMapping("/income-sources/matching")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
+    @Operation(summary = "Đối chiếu cặp Payroll và Bank Credits (Matched / Unmatched)")
+    public ResponseEntity<ApiResponse<CandidateMatchingResponse>> getCandidateMatching(
+            @PathVariable String dossierId,
+            @RequestHeader(value = "X-Actor-Roles", required = false) String actorRoles) {
+        requireAnyRole(resolveActorRoles(actorRoles), READ_ROLES);
+        return ResponseEntity.ok(ApiResponse.success(
+                payrollAndBankCreditsService.getCandidateMatching(dossierId)));
     }
 
     private String resolveActorId(String headerActorId) {

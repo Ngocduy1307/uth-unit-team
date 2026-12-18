@@ -3,21 +3,35 @@ package vn.unit.affordability.financial.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.AffordabilitySnapshotResponse;
 import vn.unit.affordability.financial.dto.CreateObligationRequest;
 import vn.unit.affordability.financial.dto.EvaluateAffordabilityRequest;
+import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
+import vn.unit.affordability.financial.dto.MonthlyAffordabilityBreakdownDto;
+import vn.unit.affordability.financial.dto.MonthlyIncomeBreakdownDto;
 import vn.unit.affordability.financial.dto.ObligationResponse;
+import vn.unit.affordability.financial.dto.RepaymentScheduleResponse;
 import vn.unit.affordability.financial.model.AffordabilitySnapshot;
+import vn.unit.affordability.financial.model.Expense;
 import vn.unit.affordability.financial.model.Obligation;
+import vn.unit.affordability.financial.model.RepaymentSchedule;
 import vn.unit.affordability.financial.repository.AffordabilitySnapshotRepository;
+import vn.unit.affordability.financial.repository.ExpenseRepository;
 import vn.unit.affordability.financial.repository.ObligationRepository;
+import vn.unit.affordability.financial.repository.RepaymentScheduleRepository;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,6 +42,9 @@ public class FinancialService {
     private final ObligationRepository obligationRepository;
     private final AffordabilitySnapshotRepository snapshotRepository;
     private final DossierRepository dossierRepository;
+    private final IncomeAggregationService incomeAggregationService;
+    private final ExpenseRepository expenseRepository;
+    private final RepaymentScheduleRepository repaymentScheduleRepository;
 
     @Transactional
     public ObligationResponse createObligation(CreateObligationRequest request) {
@@ -58,7 +75,8 @@ public class FinancialService {
 
     @Transactional
     public AffordabilitySnapshotResponse evaluate(EvaluateAffordabilityRequest request) {
-        requireDossierExists(request.getDossierId());
+        Dossier dossier = dossierRepository.findById(request.getDossierId())
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + request.getDossierId()));
 
         BigDecimal i = request.getEligibleNetIncome();
         BigDecimal declared = request.getDeclaredLivingExpenses();
@@ -109,6 +127,7 @@ public class FinancialService {
                 .id(UUID.randomUUID().toString())
                 .dossierId(request.getDossierId())
                 .snapshotVersion(nextVersion)
+                .dossierVersion(dossier.getVersion())
                 .formulaVersion("V1")
                 .eligibleNetIncome(i)
                 .declaredLivingExpenses(declared)
@@ -205,10 +224,22 @@ public class FinancialService {
     }
 
     private AffordabilitySnapshotResponse toSnapshotResponse(AffordabilitySnapshot s) {
+        List<RepaymentSchedule> schedules =
+                repaymentScheduleRepository.findByDossierIdOrderByDueDateAscInstallmentNumberAsc(s.getDossierId());
+        List<RepaymentScheduleResponse> scheduleResponses = schedules.stream()
+                .map(this::toRepaymentScheduleResponse)
+                .toList();
+        List<MonthlyAffordabilityBreakdownDto> monthlyBreakdown = buildMonthlyBreakdown(s, schedules);
+        MonthlyAffordabilityBreakdownDto worstMonth = monthlyBreakdown.stream()
+                .min(Comparator.comparing(MonthlyAffordabilityBreakdownDto::getResidual)
+                        .thenComparing(MonthlyAffordabilityBreakdownDto::getDti, Comparator.reverseOrder()))
+                .orElse(null);
+
         return AffordabilitySnapshotResponse.builder()
                 .id(s.getId())
                 .dossierId(s.getDossierId())
                 .snapshotVersion(s.getSnapshotVersion())
+                .dossierVersion(s.getDossierVersion())
                 .formulaVersion(s.getFormulaVersion())
                 .eligibleNetIncome(s.getEligibleNetIncome())
                 .declaredLivingExpenses(s.getDeclaredLivingExpenses())
@@ -231,6 +262,105 @@ public class FinancialService {
                 .policyNotes(s.getPolicyNotes())
                 .calculatedBy(s.getCalculatedBy())
                 .createdAt(s.getCreatedAt())
+                .monthlyBreakdown(monthlyBreakdown)
+                .worstMonth(worstMonth)
+                .repaymentSchedules(scheduleResponses)
+                .build();
+    }
+
+    private List<MonthlyAffordabilityBreakdownDto> buildMonthlyBreakdown(
+            AffordabilitySnapshot snapshot,
+            List<RepaymentSchedule> schedules) {
+        BigDecimal expenseSum = expenseRepository.findByDossierIdOrderByCreatedAtAsc(snapshot.getDossierId()).stream()
+                .map(Expense::getMonthlyEquivalent)
+                .filter(value -> value != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalExpenses = expenseSum.compareTo(BigDecimal.ZERO) > 0
+                ? expenseSum.setScale(2, RoundingMode.HALF_UP)
+                : snapshot.getEffectiveLivingExpenses().setScale(2, RoundingMode.HALF_UP);
+
+        Map<String, BigDecimal> scheduledByMonth = new HashMap<>();
+        for (RepaymentSchedule schedule : schedules) {
+            if (schedule.getDueDate() != null && schedule.getTotalDue() != null) {
+                String ym = YearMonth.from(schedule.getDueDate()).toString();
+                scheduledByMonth.merge(ym, schedule.getTotalDue(), BigDecimal::add);
+            }
+        }
+
+        IncomeSummaryResponse incomeSummary = incomeAggregationService.getIncomeSummary(snapshot.getDossierId());
+        List<MonthlyIncomeBreakdownDto> incomeMonths = incomeSummary != null && incomeSummary.getMonthlyBreakdown() != null
+                ? incomeSummary.getMonthlyBreakdown()
+                : List.of();
+
+        List<MonthlyAffordabilityBreakdownDto> breakdown = new ArrayList<>();
+        if (incomeMonths.isEmpty()) {
+            String currentMonth = YearMonth.now().toString();
+            breakdown.add(createMonthlyRow(
+                    currentMonth,
+                    snapshot.getEligibleNetIncome(),
+                    totalExpenses,
+                    scheduledByMonth.getOrDefault(currentMonth, BigDecimal.ZERO),
+                    snapshot
+            ));
+            return breakdown;
+        }
+
+        for (MonthlyIncomeBreakdownDto monthItem : incomeMonths) {
+            BigDecimal eligibleIncome = monthItem.getEligibleAmount() != null
+                    ? monthItem.getEligibleAmount()
+                    : snapshot.getEligibleNetIncome();
+            BigDecimal scheduledForMonth = scheduledByMonth.getOrDefault(monthItem.getMonth(), BigDecimal.ZERO);
+            breakdown.add(createMonthlyRow(
+                    monthItem.getMonth(),
+                    eligibleIncome,
+                    totalExpenses,
+                    scheduledForMonth,
+                    snapshot
+            ));
+        }
+        return breakdown;
+    }
+
+    private MonthlyAffordabilityBreakdownDto createMonthlyRow(
+            String month,
+            BigDecimal eligibleIncome,
+            BigDecimal totalExpenses,
+            BigDecimal scheduledForMonth,
+            AffordabilitySnapshot snapshot) {
+        BigDecimal baseDebt = scheduledForMonth.compareTo(BigDecimal.ZERO) > 0
+                ? scheduledForMonth
+                : snapshot.getExistingDebtService();
+        BigDecimal totalDebtPayments = baseDebt.add(snapshot.getProposedLoanPayment()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal normalizedIncome = eligibleIncome.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal dti = normalizedIncome.compareTo(BigDecimal.ZERO) > 0
+                ? totalDebtPayments.divide(normalizedIncome, 4, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+        BigDecimal residual = normalizedIncome.subtract(totalExpenses).subtract(totalDebtPayments)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        return MonthlyAffordabilityBreakdownDto.builder()
+                .month(month)
+                .eligibleIncome(normalizedIncome)
+                .totalExpenses(totalExpenses)
+                .totalDebtPayments(totalDebtPayments)
+                .dti(dti)
+                .residual(residual)
+                .build();
+    }
+
+    private RepaymentScheduleResponse toRepaymentScheduleResponse(RepaymentSchedule schedule) {
+        return RepaymentScheduleResponse.builder()
+                .id(schedule.getId())
+                .debtRecordId(schedule.getDebtRecordId())
+                .dossierId(schedule.getDossierId())
+                .installmentNumber(schedule.getInstallmentNumber())
+                .dueDate(schedule.getDueDate())
+                .principalDue(schedule.getPrincipalDue())
+                .interestDue(schedule.getInterestDue())
+                .totalDue(schedule.getTotalDue())
+                .status(schedule.getStatus())
+                .paidAt(schedule.getPaidAt())
+                .createdAt(schedule.getCreatedAt())
                 .build();
     }
 }

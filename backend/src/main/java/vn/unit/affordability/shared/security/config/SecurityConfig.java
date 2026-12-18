@@ -108,6 +108,7 @@ public class SecurityConfig {
                                 "/api/v1/dossiers/*/debts/*",
                                 "/api/v1/dossiers/*/payroll-deductions/*").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/dossiers/*/income/sources/*/status").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("MAKER", "CHECKER", "ADMIN")
                         .anyRequest().authenticated()
                 )
