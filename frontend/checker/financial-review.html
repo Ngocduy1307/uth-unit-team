@@ -10,12 +10,13 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./financial-review.css?v=9">
+    <link rel="stylesheet" href="./financial-review.css?v=20261219-header">
 
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="./checker-sidebar.js?v=9" defer></script>
     <script type="module" src="./financial-review.js?v=9"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 
 <body>
@@ -71,16 +72,8 @@
 
     <main class="main-content">
 
-        <header class="fr-header">
-
-            <h1>Financial Review</h1>
-
-            <div class="fr-profile">
-                <i data-lucide="circle-user-round"></i>
-                <span id="checkerName">Checker</span>
-            </div>
-
-        </header>
+        <header class="header checker-shared-header" id="checkerSharedHeader" data-title="Financial Review"></header>
+        <script src="./checker-header.js?v=1"></script>
 
         <div class="fr-content">
 

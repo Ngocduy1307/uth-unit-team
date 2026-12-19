@@ -21,36 +21,13 @@
     color-scheme: light;
 }
 
-.fr-header {
-    min-height: 72px;
-    padding: 16px 28px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--fr-white);
-    border-bottom: 1px solid var(--fr-border);
-}
 
-.fr-header h1 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--fr-text);
-}
 
-.fr-profile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    font-weight: 600;
-}
 
-.fr-profile svg {
-    width: 26px;
-    height: 26px;
-    color: var(--fr-primary);
-}
+
+
+
+
 
 .fr-content {
     padding: 28px;
@@ -430,9 +407,7 @@
         flex-wrap: wrap;
     }
 
-    .fr-header {
-        padding: 16px;
-    }
+    
 
     .fr-tabs {
         gap: 18px;

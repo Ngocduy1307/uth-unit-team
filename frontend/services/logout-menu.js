@@ -42,7 +42,13 @@ async function signOut(button) {
 function initializeLogout() {
     if (document.getElementById("sharedLogoutMenu")) return;
 
-    const profile = document.querySelector(".user-profile");
+    const profile =
+    document.querySelector("header .user-profile") ||
+    document.querySelector(
+        "header .upload-account, header .account, header .profile, " +
+        "header .fr-profile, header .aff-user, header .workflow-user, " +
+        "header .header-right .user-info"
+    );
 
     const menu = document.createElement("div");
     menu.id = "sharedLogoutMenu";
@@ -84,13 +90,11 @@ function initializeLogout() {
     let trigger = profile;
 
     if (!profile) {
-        trigger = document.createElement("button");
-        trigger.type = "button";
-        trigger.textContent = "Account";
-        document.querySelector(
-            "#maker-sidebar nav, #checker-sidebar nav, #admin-sidebar nav"
-        )?.append(trigger);
-    }
+    trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.textContent = "Account";
+    document.querySelector("header")?.append(trigger);
+}
 
     if (!trigger) return;
 

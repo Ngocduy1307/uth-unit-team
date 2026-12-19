@@ -9,12 +9,13 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./affordability-analysis.css?v=10">
+    <link rel="stylesheet" href="./affordability-analysis.css?v=20261219-header">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=7" defer></script>
     <script type="module" src="./affordability-analysis.js?v=12"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 
 <body>
@@ -25,14 +26,8 @@
 
     <main class="main-content">
 
-        <header class="aff-header">
-            <h1>Affordability Analysis</h1>
-
-            <div class="aff-user">
-                <i data-lucide="circle-user-round"></i>
-                <span id="checkerName">Checker</span>
-            </div>
-        </header>
+        <header class="header checker-shared-header" id="checkerSharedHeader" data-title="Affordability Analysis"></header>
+        <script src="./checker-header.js?v=1"></script>
 
         <div class="aff-workspace">
 

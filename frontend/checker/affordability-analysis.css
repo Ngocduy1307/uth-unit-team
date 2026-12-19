@@ -38,38 +38,13 @@ body {
 
 /* ================= HEADER ================= */
 
-.aff-header {
-    min-height: 72px;
-    padding: 18px 28px;
-    background: var(--aff-white);
-    border-bottom: 1px solid var(--aff-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
 
-.aff-header h1 {
-    margin: 0;
-    font-size: 23px;
-    font-weight: 700;
-    color: var(--aff-text);
-}
 
-.aff-user {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--aff-text);
-}
 
-.aff-user svg {
-    width: 23px;
-    height: 23px;
-    color: var(--aff-primary);
-}
+
+
+
+
 
 /* ================= WORKSPACE ================= */
 
@@ -543,13 +518,9 @@ body {
 
 @media (max-width: 768px) {
 
-    .aff-header {
-        padding: 16px;
-    }
+    
 
-    .aff-header h1 {
-        font-size: 19px;
-    }
+    
 
     .aff-workspace {
         padding: 16px;

@@ -3,12 +3,12 @@
 .workflow-content { padding: 24px; color: #253047; background: transparent; min-height: calc(100dvh - 80px); }
 .workflow-content *, .workflow-content *::before, .workflow-content *::after { box-sizing: border-box; }
 .workflow-content [hidden] { display: none !important; }
-.workflow-header { min-height: 80px; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #e0e3f0; background: rgba(255,255,255,.88); color: #253047; }
-.workflow-header h1 { margin: 0; font-size: 28px; font-weight: 700; }
-.workflow-user { display: flex; align-items: center; gap: 12px; }
-.workflow-user .wf-avatar { width: 40px; height: 40px; display: grid; place-items: center; background: #2997e7; color: white; border-radius: 50%; }
-.workflow-user strong, .workflow-user small { display: block; }
-.workflow-user small { color: #64748b; margin-top: 3px; }
+
+
+
+
+
+
 .wf-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 .wf-top h2 { margin: 0; font-size: 21px; }
 .wf-card { min-width: 0; padding: 24px; background: #fff; border: 1px solid #e9e7f0; border-radius: 12px; box-shadow: 0 3px 12px rgba(35,39,70,.055); margin-bottom: 18px; }
@@ -75,4 +75,4 @@
 .wf-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; margin: 16px 0; }
 .wf-check input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #6651bd; }
 @media(max-width: 1100px) { .wf-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .wf-grid { grid-template-columns: 1fr; } }
-@media(max-width: 760px) { .workflow-content { padding: 14px; } .workflow-header { padding: 14px; } .workflow-header h1 { font-size: 20px; } .wf-card { padding: 16px; } .wf-stats { gap: 10px; } .wf-info { grid-template-columns: 1fr; } }
+@media(max-width: 760px) { .workflow-content { padding: 14px; } .wf-card { padding: 16px; } .wf-stats { gap: 10px; } .wf-info { grid-template-columns: 1fr; } }

@@ -7,22 +7,18 @@
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
-    <link rel="stylesheet" href="./review-decision.css?v=2">
+    <link rel="stylesheet" href="./review-decision.css?v=20261219-header">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261216-final" defer></script>
     <script type="module" src="./review-decision.js?v=2"></script>
+    <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 <body>
 <div class="app-layout">
     <aside id="checker-sidebar"></aside>
     <main class="main-content">
-        <header class="workflow-header">
-            <h1>Review &amp; Decision</h1>
-            <div class="workflow-user">
-                <div class="wf-avatar"><i data-lucide="user-round"></i></div>
-                <div><strong id="checkerName">Checker</strong><small>Checker</small></div>
-            </div>
-        </header>
+        <header class="header checker-shared-header" id="checkerSharedHeader" data-title="Review &amp; Decision"></header>
+        <script src="./checker-header.js?v=1"></script>
         <div class="workflow-content">
 
             <div class="wf-top"><h2>Case Review</h2><button id="refreshBtn" class="wf-btn" disabled><i data-lucide="refresh-cw"></i> Refresh</button></div>
