@@ -8,11 +8,11 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./case-details.css?v=20261216-api">
+    <link rel="stylesheet" href="./case-details.css?v=20261222-review-detail">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js" defer></script>
-    <script type="module" src="./case-details.js?v=20261216-api"></script>
+    <script type="module" src="./case-details.js?v=20261222-review-detail"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
 
@@ -294,6 +294,36 @@
 
                         </div>
 
+                    </section>
+
+                    <!-- REVIEW DETAIL -->
+                    <section class="detail-panel">
+                        <div class="panel-heading">
+                            <i data-lucide="wallet"></i>
+                            <h3>Income Summary</h3>
+                        </div>
+                        <div class="submission-grid">
+                            <div class="info-item"><span>Eligible Monthly Income</span><strong id="eligibleIncome">—</strong></div>
+                            <div class="info-item"><span>Verified Months</span><strong id="verifiedMonths">—</strong></div>
+                            <div class="info-item"><span>Required Months</span><strong id="requiredMonths">—</strong></div>
+                            <div class="info-item"><span>Gate Status</span><strong id="incomeGate">—</strong></div>
+                        </div>
+                        <p id="incomeMessage" class="detail-note" role="status">Select a case to load its income summary.</p>
+                    </section>
+
+                    <!-- REVIEW HISTORY -->
+                    <section class="detail-panel">
+                        <div class="panel-heading">
+                            <i data-lucide="history"></i>
+                            <h3>Review History</h3>
+                        </div>
+                        <p id="historyMessage" class="detail-note" role="status" aria-live="polite">Select a case to load its review history.</p>
+                        <div class="detail-history-wrap">
+                            <table class="detail-history-table" id="historyTable" hidden>
+                                <thead><tr><th>Action</th><th>Actor</th><th>Role</th><th>Time</th><th>Note</th></tr></thead>
+                                <tbody id="historyRows"></tbody>
+                            </table>
+                        </div>
                     </section>
 
                     <!-- ACTION -->

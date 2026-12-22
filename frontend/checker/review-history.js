@@ -2,7 +2,6 @@ import { apiRequest } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
-
 const $ = id => document.getElementById(id);
 const EMPTY = "—";
 const value = v => v == null || v === "" ? EMPTY : String(v);
@@ -26,138 +25,147 @@ async function ready() {
         return false;
     }
 }
-function status(d) { return String(d?.status || "").trim().toUpperCase(); }
-function group(d) {
-    const s = status(d);
-    if (["PENDING_APPROVAL","PENDING_REVIEW","SUBMITTED"].includes(s)) return "pending";
-    if (s === "IN_REVIEW") return "review";
-    if (s === "APPROVED") return "approved";
-    if (s === "REJECTED") return "rejected";
-    if (["RETURNED","CHANGES_REQUESTED"].includes(s)) return "returned";
-    if (s === "DRAFT") return "draft";
+function caseId(d) { return d.externalCaseId || d.id || EMPTY; }
+function actionKey(event) { return String(event.action || "").trim().toUpperCase(); }
+// Only explicit event names count as decisions. Unknown actions remain visible,
+// never inferred from the current dossier status.
+const ACTION_GROUPS = {
+    approved: new Set(["APPROVE","APPROVED","DOSSIER_APPROVE","DOSSIER_APPROVED","APPROVE_DOSSIER"]),
+    rejected: new Set(["REJECT","REJECTED","DOSSIER_REJECT","DOSSIER_REJECTED","REJECT_DOSSIER"]),
+    returned: new Set(["RETURN","RETURNED","CHANGES_REQUESTED","REQUEST_CHANGES","DOSSIER_RETURNED","DOSSIER_CHANGES_REQUESTED","RETURN_FOR_CHANGES"]),
+    pending: new Set(["SUBMIT","SUBMITTED","DOSSIER_SUBMIT","DOSSIER_SUBMITTED","SUBMIT_DOSSIER"])
+};
+function group(event) {
+    const key = actionKey(event);
+    for (const [name, actions] of Object.entries(ACTION_GROUPS)) if (actions.has(key)) return name;
     return "other";
 }
-function statusLabel(d) {
-    const s = status(d);
-    return s ? s.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : EMPTY;
-}
-function badge(d) {
+function badge(event) {
     const el = document.createElement("span");
-    el.className = "wf-badge " + group(d);
-    el.textContent = statusLabel(d);
+    el.className = "wf-badge " + group(event);
+    el.textContent = value(event.action);
     return el;
 }
-function caseId(d) { return d?.externalCaseId || d?.id || EMPTY; }
-function version(d) { return d?.version == null ? EMPTY : "V" + d.version; }
 function date(v) {
-    if (!v || Number.isNaN(new Date(v).getTime())) return EMPTY;
-    return new Intl.DateTimeFormat("en-GB", { timeZone:"Asia/Ho_Chi_Minh", dateStyle:"short", timeStyle:"short" }).format(new Date(v));
+    if (!v || Number.isNaN(Date.parse(v))) return EMPTY;
+    return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"medium"}).format(new Date(v));
 }
 function dateKey(v) {
-    if (!v || Number.isNaN(new Date(v).getTime())) return "";
-    const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(v));
+    if (!v || Number.isNaN(Date.parse(v))) return "";
+    const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(v));
     const part = name => parts.find(p => p.type === name)?.value || "";
     return part("year")+"-"+part("month")+"-"+part("day");
 }
-function query(d) {
-    const p = new URLSearchParams({id:d.id});
-    if (d.version != null) p.set("version", String(d.version));
-    return p.toString();
-}
-function selected() {
-    const p = new URLSearchParams(location.search);
-    if (p.has("id")) return { id:p.get("id"), version:p.get("version") };
-    try { return JSON.parse(sessionStorage.getItem("checkerSelectedCase")) || {}; }
-    catch { return {}; }
-}
-function selectContext(d) {
-    try {
-        const u = new URL(location.href);
-        u.searchParams.delete("id"); u.searchParams.delete("version");
-        if (d) {
-            u.searchParams.set("id",d.id);
-            if (d.version != null) u.searchParams.set("version",String(d.version));
-            sessionStorage.setItem("checkerSelectedCase", JSON.stringify({id:d.id,version:d.version == null ? null : String(d.version)}));
-        } else sessionStorage.removeItem("checkerSelectedCase");
-        history.replaceState(null,"",u);
-    } catch (error) { console.warn("Case context not saved",error); }
-}
-const sameVersion = (a,b) => a != null && b != null && String(a).replace(/^v/i,"") === String(b).replace(/^v/i,"");
-async function dossiers() {
-    const data = await apiRequest("/dossiers");
-    if (!Array.isArray(data)) throw new Error("Invalid dossier list response");
-    return data.filter(d => d && typeof d.id === "string" && d.id);
-}
-function isRecorded(d) {
-    return Boolean(d?.reviewedAt) || ["approved","rejected","returned"].includes(group(d));
-}
-function sortReviewed(list) {
-    return [...list].sort((a,b) => (Date.parse(b.reviewedAt)||0)-(Date.parse(a.reviewedAt)||0));
-}
-function countGroups(list) {
-    const out = { pending:0,review:0,approved:0,rejected:0,returned:0,draft:0,other:0 };
-    for (const d of list) out[group(d)]++;
-    return out;
+function normalize(v) {
+    return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().trim();
 }
 function emptyRow(tbody, span, text) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td"); td.colSpan = span; td.className = "wf-empty"; td.textContent = text;
-    tr.append(td); tbody.replaceChildren(tr);
+    const tr=document.createElement("tr"),td=document.createElement("td");
+    td.colSpan=span;td.className="wf-empty";td.textContent=text;
+    tr.append(td);tbody.replaceChildren(tr);
 }
-function appendRow(tbody, cells) {
-    const tr = document.createElement("tr");
-    for (const cell of cells) {
-        const td = document.createElement("td");
-        if (cell instanceof Node) td.append(cell); else td.textContent = value(cell);
+function appendRow(tbody,cells) {
+    const tr=document.createElement("tr");
+    for(const cell of cells){
+        const td=document.createElement("td");
+        if(cell instanceof Node) td.append(cell); else td.textContent=value(cell);
         tr.append(td);
     }
     tbody.append(tr);
 }
 function caseCell(d) {
-    const el = document.createElement("div");
-    const first = document.createElement("strong"); first.textContent = caseId(d);
-    const second = document.createElement("div"); second.className = "wf-note"; second.textContent = value(d.applicantName);
-    el.append(first,second); return el;
+    const el=document.createElement("div");
+    const first=document.createElement("strong");first.textContent=caseId(d);
+    const second=document.createElement("div");second.className="wf-note";second.textContent=value(d.applicantName);
+    el.append(first,second);return el;
 }
-function caseLink(d, page="review-decision.html", label="View") {
-    const a = document.createElement("a"); a.href = "./"+page+"?"+query(d); a.textContent = label; return a;
+function caseLink(d) {
+    const a=document.createElement("a");
+    a.href="./case-details.html?"+new URLSearchParams({id:d.id});
+    a.textContent="View";
+    a.setAttribute("aria-label","View current case "+caseId(d));
+    return a;
 }
-window.lucide?.createIcons();
-
-
-// Page-specific logic
-let reviewed=[], loaded=false;
+async function loadEvents(){
+    const data=await apiRequest("/dossiers");
+    if(!Array.isArray(data)||data.some(d=>!d||typeof d.id!=="string"||!d.id)){
+        throw new Error("Invalid dossier list response");
+    }
+    const dossiers=[...new Map(data.map(d=>[d.id,d])).values()];
+    const rows=[], failures=[];
+    let index=0, finished=0;
+    // Bound concurrent requests and include all visible dossiers, including
+    // reopened cases whose current status is no longer approved/rejected.
+    async function worker(){
+        while(index<dossiers.length){
+            const d=dossiers[index++];
+            try{
+                const events=await apiRequest("/dossiers/"+encodeURIComponent(d.id)+"/review-history");
+                if(!Array.isArray(events)||events.some(e=>!e||typeof e!=="object"||Array.isArray(e))){
+                    throw new Error("Invalid history response");
+                }
+                for(const event of events) rows.push({d,event});
+            }catch(error){
+                failures.push(d.id);
+                console.warn("Unable to load review history",d.id,error);
+            }finally{
+                finished++;
+                message("Loading review history ("+finished+"/"+dossiers.length+" cases)...");
+            }
+        }
+    }
+    await Promise.all(Array.from({length:Math.min(5,dossiers.length)},()=>worker()));
+    rows.sort((a,b)=>(Date.parse(b.event.timestamp)||0)-(Date.parse(a.event.timestamp)||0));
+    return {rows,failures,total:dossiers.length};
+}
+let reviewed=[], loaded=false, partial=false, loading=false;
 const controls=["searchInput","statusFilter","fromDate","toDate","clearFilters"];
 const tbody=$("historyRows");
-function render() {
-    if(!loaded) return;
-    const q=$("searchInput").value.trim().toLowerCase(), filter=$("statusFilter").value;
-    const from=$("fromDate").value, to=$("toDate").value;
-    if(from && to && from>to){emptyRow(tbody,7,"Invalid date range.");put("resultCount","Start date must not exceed end date.");return;}
-    const results=reviewed.filter(d=>{
-        const text=[d.id,caseId(d),d.applicantName,d.checkerId,d.checkerComment].filter(Boolean).join(" ").toLowerCase();
-        const day=dateKey(d.reviewedAt);
-        return (!q||text.includes(q)) &&
-          (!filter||(filter==="RETURNED"?group(d)==="returned":status(d)===filter)) &&
-          (!from||(day&&day>=from)) && (!to||(day&&day<=to));
+function updateFilters(){
+    const select=$("statusFilter"),previous=select.value;
+    const actions=[...new Set(reviewed.map(({event})=>String(event.action??"").trim()))].sort();
+    select.replaceChildren(new Option("All events",""));
+    for(const action of actions) select.add(new Option(action||"Unspecified action",action?"action:"+action:"missing"));
+    if([...select.options].some(option=>option.value===previous)) select.value=previous;
+}
+function render(){
+    if(!loaded)return;
+    const q=normalize($("searchInput").value),filter=$("statusFilter").value;
+    const from=$("fromDate").value,to=$("toDate").value;
+    if(from&&to&&from>to){emptyRow(tbody,7,"Invalid date range.");put("resultCount","Start date must not exceed end date.");return;}
+    const results=reviewed.filter(({d,event})=>{
+        const searchable=normalize([d.id,caseId(d),d.applicantName,event.actorId,event.actorRole,event.action,event.note].filter(Boolean).join(" "));
+        const action=String(event.action??"").trim(),day=dateKey(event.timestamp);
+        return (!q||searchable.includes(q))&&(!filter||filter===(action?"action:"+action:"missing"))&&
+            (!from||(day&&day>=from))&&(!to||(day&&day<=to));
     });
     tbody.replaceChildren();
-    if(!results.length) emptyRow(tbody,7,"No recorded reviews found.");
-    else for(const d of results) appendRow(tbody,[caseCell(d),version(d),d.checkerId,date(d.reviewedAt),badge(d),d.checkerComment,caseLink(d,"review-decision.html","View")]);
-    put("resultCount","Showing "+results.length+" of "+reviewed.length+" recorded cases.");
+    if(!results.length)emptyRow(tbody,7,partial?"No matching events in the loaded histories. Some cases could not be loaded.":"No review events found.");
+    else for(const {d,event} of results)appendRow(tbody,[caseCell(d),event.actorId,event.actorRole,date(event.timestamp),badge(event),event.note,caseLink(d)]);
+    put("resultCount","Showing "+results.length+" of "+reviewed.length+" loaded events."+(partial?" Partial results.":""));
 }
-async function load() {
-    loaded=false; controls.forEach(id=>$(id).disabled=true); $("refreshBtn").disabled=true;
+async function load(){
+    if(loading)return;
+    loading=true;loaded=false;partial=false;reviewed=[];
+    controls.forEach(id=>$(id).disabled=true);$("refreshBtn").disabled=true;
     ["totalReviewed","approvedCount","rejectedCount","returnedCount"].forEach(id=>put(id,null));
-    put("resultCount",""); message("Loading review history..."); emptyRow(tbody,7,"Loading...");
+    put("resultCount","Loading...");message("Loading review history...");emptyRow(tbody,7,"Loading...");
     try{
-        reviewed=sortReviewed((await dossiers()).filter(isRecorded));
-        const c=countGroups(reviewed);
-        put("totalReviewed",reviewed.length);put("approvedCount",c.approved);put("rejectedCount",c.rejected);put("returnedCount",c.returned);
-        loaded=true; controls.forEach(id=>$(id).disabled=false);message("");render();
-    }catch(err){
-        reviewed=[];emptyRow(tbody,7,"Unable to load recorded reviews.");message("Unable to load review history: "+err.message,"error");
-    }finally{$("refreshBtn").disabled=false;}
+        const result=await loadEvents();
+        if(result.total&&result.failures.length===result.total)throw new Error("No dossier histories could be loaded. Refresh to retry.");
+        reviewed=result.rows;partial=result.failures.length>0;
+        put("totalReviewed",reviewed.length);
+        for(const [name,id] of [["approved","approvedCount"],["rejected","rejectedCount"],["returned","returnedCount"]]){
+            put(id,reviewed.filter(({event})=>group(event)===name).length);
+        }
+        updateFilters();loaded=true;controls.forEach(id=>$(id).disabled=false);
+        message(partial?"Partial data: "+result.failures.length+" of "+result.total+" case histories failed to load. Counts cover loaded events only. Refresh to retry.":"",partial?"error":"");
+        render();
+    }catch(error){
+        reviewed=[];emptyRow(tbody,7,"Unable to load review history.");
+        put("resultCount","Review history unavailable.");
+        message("Unable to load review history: "+error.message,"error");
+    }finally{loading=false;$("refreshBtn").disabled=false;}
 }
 async function init(){
     if(!await ready())return;
@@ -165,6 +173,7 @@ async function init(){
     $("searchInput").addEventListener("input",render);
     for(const id of ["statusFilter","fromDate","toDate"])$(id).addEventListener("change",render);
     $("clearFilters").addEventListener("click",()=>{for(const id of ["searchInput","statusFilter","fromDate","toDate"])$(id).value="";render();});
+    window.lucide?.createIcons();
     await load();
 }
 init();

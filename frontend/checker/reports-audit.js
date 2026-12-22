@@ -37,52 +37,10 @@ function group(d) {
     if (s === "DRAFT") return "draft";
     return "other";
 }
-function statusLabel(d) {
-    const s = status(d);
-    return s ? s.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : EMPTY;
-}
-function badge(d) {
-    const el = document.createElement("span");
-    el.className = "wf-badge " + group(d);
-    el.textContent = statusLabel(d);
-    return el;
-}
-function caseId(d) { return d?.externalCaseId || d?.id || EMPTY; }
-function version(d) { return d?.version == null ? EMPTY : "V" + d.version; }
 function date(v) {
-    if (!v || Number.isNaN(new Date(v).getTime())) return EMPTY;
-    return new Intl.DateTimeFormat("en-GB", { timeZone:"Asia/Ho_Chi_Minh", dateStyle:"short", timeStyle:"short" }).format(new Date(v));
+    if (!v || Number.isNaN(Date.parse(v))) return EMPTY;
+    return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"medium"}).format(new Date(v));
 }
-function dateKey(v) {
-    if (!v || Number.isNaN(new Date(v).getTime())) return "";
-    const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(v));
-    const part = name => parts.find(p => p.type === name)?.value || "";
-    return part("year")+"-"+part("month")+"-"+part("day");
-}
-function query(d) {
-    const p = new URLSearchParams({id:d.id});
-    if (d.version != null) p.set("version", String(d.version));
-    return p.toString();
-}
-function selected() {
-    const p = new URLSearchParams(location.search);
-    if (p.has("id")) return { id:p.get("id"), version:p.get("version") };
-    try { return JSON.parse(sessionStorage.getItem("checkerSelectedCase")) || {}; }
-    catch { return {}; }
-}
-function selectContext(d) {
-    try {
-        const u = new URL(location.href);
-        u.searchParams.delete("id"); u.searchParams.delete("version");
-        if (d) {
-            u.searchParams.set("id",d.id);
-            if (d.version != null) u.searchParams.set("version",String(d.version));
-            sessionStorage.setItem("checkerSelectedCase", JSON.stringify({id:d.id,version:d.version == null ? null : String(d.version)}));
-        } else sessionStorage.removeItem("checkerSelectedCase");
-        history.replaceState(null,"",u);
-    } catch (error) { console.warn("Case context not saved",error); }
-}
-const sameVersion = (a,b) => a != null && b != null && String(a).replace(/^v/i,"") === String(b).replace(/^v/i,"");
 async function dossiers() {
     const data = await apiRequest("/dossiers");
     if (!Array.isArray(data)) throw new Error("Invalid dossier list response");
@@ -90,9 +48,6 @@ async function dossiers() {
 }
 function isRecorded(d) {
     return Boolean(d?.reviewedAt) || ["approved","rejected","returned"].includes(group(d));
-}
-function sortReviewed(list) {
-    return [...list].sort((a,b) => (Date.parse(b.reviewedAt)||0)-(Date.parse(a.reviewedAt)||0));
 }
 function countGroups(list) {
     const out = { pending:0,review:0,approved:0,rejected:0,returned:0,draft:0,other:0 };
@@ -113,18 +68,6 @@ function appendRow(tbody, cells) {
     }
     tbody.append(tr);
 }
-function caseCell(d) {
-    const el = document.createElement("div");
-    const first = document.createElement("strong"); first.textContent = caseId(d);
-    const second = document.createElement("div"); second.className = "wf-note"; second.textContent = value(d.applicantName);
-    el.append(first,second); return el;
-}
-function caseLink(d, page="review-decision.html", label="View") {
-    const a = document.createElement("a"); a.href = "./"+page+"?"+query(d); a.textContent = label; return a;
-}
-window.lucide?.createIcons();
-
-
 // Page-specific logic
 const groups = [
     ["pending","Pending Review"],["review","In Review"],["approved","Approved"],
@@ -145,23 +88,21 @@ function renderBars(counts,total){
         track.append(bar);track.setAttribute("aria-hidden","true");item.append(line,track);holder.append(item);
     }
 }
-async function load(){
+async function loadSummary(){
     report=null;$("refreshBtn").disabled=true;$("exportBtn").disabled=true;
     for(const id of ["totalCases","pendingCount","inReviewCount","approvedCount","rejectedCount","returnedCount","draftCount","otherCount","recordedCount","lastRefreshed"])put(id,null);
-    message("Loading report...");$("statusBars").textContent="Loading...";emptyRow(tbody,5,"Loading...");
+    message("Loading report...");$("statusBars").textContent="Loading...";
     try{
-        const list=await dossiers(), counts=countGroups(list), reviewed=sortReviewed(list.filter(isRecorded));
+        const list=await dossiers(), counts=countGroups(list), reviewed=list.filter(isRecorded);
         const timestamp=new Date().toISOString();
         report={total:list.length,counts,recorded:reviewed.length,timestamp};
         put("totalCases",list.length);put("pendingCount",counts.pending);put("inReviewCount",counts.review);put("approvedCount",counts.approved);
         put("rejectedCount",counts.rejected);put("returnedCount",counts.returned);put("draftCount",counts.draft);put("otherCount",counts.other);put("recordedCount",reviewed.length);put("lastRefreshed",date(timestamp));
-        renderBars(counts,list.length);tbody.replaceChildren();
-        if(!reviewed.length)emptyRow(tbody,5,"No recorded review information.");
-        else for(const d of reviewed.slice(0,10))appendRow(tbody,[caseId(d),d.checkerId,date(d.reviewedAt),badge(d),caseLink(d,"review-decision.html","View")]);
+        renderBars(counts,list.length);
         message("");$("exportBtn").disabled=false;
     }catch(err){
-        report=null;$("statusBars").textContent="Report unavailable.";emptyRow(tbody,5,"Unable to load review information.");message("Unable to load report: "+err.message,"error");
-    }finally{$("refreshBtn").disabled=false;}
+        report=null;$("statusBars").textContent="Report unavailable.";message("Unable to load report: "+err.message,"error");
+    }
 }
 function exportSummary(){
     if(!report)return;
@@ -170,5 +111,104 @@ function exportSummary(){
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download="checker-report-"+report.timestamp.slice(0,10)+".csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function init(){if(!await ready())return;$("refreshBtn").addEventListener("click",load);$("exportBtn").addEventListener("click",exportSummary);await load();}
+// Audit logs are fetched independently of the dossier summary.
+const pageSize=20;
+const filterIds=["dossierFilter","actorFilter","actionFilter","fromDate","toDate"];
+let audit=null,auditLoading=false,filters={},currentPage=0,refreshing=false;
+function auditMessage(text,kind=""){
+    const el=$("auditMessage");el.textContent=text;el.hidden=!text;
+    el.className="wf-message wf-audit-message"+(kind?" "+kind:"");
+}
+function readFilters(){
+    return {
+        dossierId:$("dossierFilter").value.trim(),actorId:$("actorFilter").value.trim(),
+        action:$("actionFilter").value.trim(),fromDate:$("fromDate").value,toDate:$("toDate").value
+    };
+}
+function auditPath(page){
+    const params=new URLSearchParams({page:String(page),size:String(pageSize)});
+    for(const [key,v] of Object.entries(filters))if(v)params.set(key,v);
+    return "/audit-logs?"+params.toString();
+}
+function validateAudit(data){
+    if(!data||!Array.isArray(data.content)||data.content.some(x=>!x||typeof x!=="object"||Array.isArray(x)))throw Error("Invalid audit log response");
+    for(const key of ["page","size","totalElements","totalPages"])
+        if(!Number.isSafeInteger(data[key])||data[key]<0)throw Error("Invalid audit pagination");
+    if(data.size<1||data.content.length>data.size||typeof data.last!=="boolean")throw Error("Invalid audit pagination");
+    return data;
+}
+function renderAudit(){
+    for(const id of [...filterIds,"applyFilter","resetFilter"])$(id).disabled=auditLoading;
+    if(!audit||auditLoading){
+        emptyRow(tbody,8,auditLoading?"Loading audit logs...":"Audit logs unavailable.");
+        put("auditCount",auditLoading?"Loading...":"Data unavailable");
+        put("pageNumber",null);$("prevPage").disabled=true;$("nextPage").disabled=true;return;
+    }
+    tbody.replaceChildren();
+    if(!audit.content.length)emptyRow(tbody,8,"No audit logs found for these filters.");
+    for(const item of audit.content){
+        const button=document.createElement("button");
+        button.type="button";button.className="wf-btn";button.textContent="View";
+        button.setAttribute("aria-label","View audit event "+value(item.id));
+        button.addEventListener("click",()=>showDetails(item));
+        appendRow(tbody,[item.dossierId,date(item.createdAt),item.actorId,item.actorRole,item.action,item.entityName,item.fieldName,button]);
+    }
+    const start=audit.page*audit.size;
+    put("auditCount",audit.content.length?"Showing "+(start+1)+"–"+(start+audit.content.length)+" of "+audit.totalElements+" logs":"Showing 0 logs ("+audit.totalElements+" matching)");
+    put("pageNumber",(audit.page+1)+" / "+Math.max(1,audit.totalPages));
+    $("prevPage").disabled=audit.page===0;$("nextPage").disabled=audit.last||audit.page+1>=audit.totalPages;
+}
+function showDetails(item){
+    put("auditId",item.id);
+    const details=[
+        ["Dossier ID",item.dossierId],["Action",item.action],["Actor ID",item.actorId],["Role",item.actorRole],
+        ["Entity",item.entityName],["Entity ID",item.entityId],["Field",item.fieldName],["Timestamp",date(item.createdAt)],
+        ["Old value",item.oldValue,true],["New value",item.newValue,true],["Reason",item.reason,true]
+    ];
+    const holder=$("auditDetails");holder.replaceChildren();
+    for(const [label,v,long] of details){
+        const box=document.createElement("div");if(long)box.className="wf-long-detail";
+        const dt=document.createElement("dt"),dd=document.createElement("dd");
+        dt.textContent=label;dd.textContent=value(v);box.append(dt,dd);holder.append(box);
+    }
+    if(!$("auditDialog").open)$("auditDialog").showModal();
+}
+async function loadAudit(page=currentPage){
+    if(auditLoading)return;
+    auditLoading=true;audit=null;auditMessage("");renderAudit();
+    try{
+        let response=validateAudit(await apiRequest(auditPath(page)));
+        if(response.totalPages>0&&response.page>=response.totalPages)
+            response=validateAudit(await apiRequest(auditPath(response.totalPages-1)));
+        audit=response;currentPage=response.page;
+    }catch(error){
+        auditMessage("Unable to load audit logs: "+error.message,"error");
+    }finally{auditLoading=false;renderAudit();}
+}
+function applyFilters(){
+    if(auditLoading)return;
+    const next=readFilters();
+    if(next.fromDate&&next.toDate&&next.fromDate>next.toDate){
+        auditMessage("From date must not be later than To date.","error");return;
+    }
+    filters=next;currentPage=0;return loadAudit(0);
+}
+async function refreshAll(){
+    if(refreshing)return;
+    refreshing=true;$("refreshBtn").disabled=true;
+    try{await Promise.all([loadSummary(),loadAudit()]);}
+    finally{refreshing=false;$("refreshBtn").disabled=false;}
+}
+async function init(){
+    if(!await ready())return;
+    $("refreshBtn").addEventListener("click",refreshAll);
+    $("exportBtn").addEventListener("click",exportSummary);
+    $("auditFilters").addEventListener("submit",event=>{event.preventDefault();applyFilters();});
+    $("resetFilter").addEventListener("click",()=>{for(const id of filterIds)$(id).value="";applyFilters();});
+    $("prevPage").addEventListener("click",()=>{if(audit?.page>0)loadAudit(audit.page-1);});
+    $("nextPage").addEventListener("click",()=>{if(audit&&!audit.last&&audit.page+1<audit.totalPages)loadAudit(audit.page+1);});
+    $("closeAudit").addEventListener("click",()=>$("auditDialog").close());
+    window.lucide?.createIcons();
+    await refreshAll();
+}
 init();

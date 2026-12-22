@@ -16,7 +16,8 @@ const fields = [
     "loanAmount", "loanTerm", "loanProduct", "declaredIncome",
     "submittedBy", "submittedDate", "assignedChecker",
     "submissionVersion", "totalDocuments", "acceptedDocuments",
-    "pendingDocuments", "flaggedDocuments"
+    "pendingDocuments", "flaggedDocuments",
+    "eligibleIncome", "verifiedMonths", "requiredMonths", "incomeGate"
 ];
 
 function setText(id, value) {
@@ -99,6 +100,8 @@ function clearDetails() {
     $("detailsStep").classList.remove("completed");
     setText("detailsStepStatus", "Not selected");
     setText("documentMessage", "Select a case to load documents.");
+    setText("incomeMessage", "Select a case to load its income summary.");
+    resetHistory("Select a case to load its review history.");
 }
 
 function renderDossier(item) {
@@ -147,6 +150,64 @@ function normalizeVersion(value) {
     return value == null || value === "" ? null : String(value).replace(/^v/i, "");
 }
 
+function resetHistory(message) {
+    $("historyRows").replaceChildren();
+    $("historyTable").hidden = true;
+    setText("historyMessage", message);
+}
+function validHistory(events) {
+    return Array.isArray(events) && events.every(e => e && typeof e === "object" && !Array.isArray(e));
+}
+function historyDate(value) {
+    if (!value || !Number.isFinite(Date.parse(value))) return placeholder;
+    return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "medium"
+    }).format(new Date(value));
+}
+function renderHistory(events, source) {
+    if (!validHistory(events)) throw new Error("Invalid review history response");
+    resetHistory(events.length ? events.length + " recorded event(s) · " + source + "." : "No review history recorded.");
+    if (!events.length) return;
+    for (const event of [...events].sort((a,b) => (Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0))) {
+        const row = document.createElement("tr");
+        for (const v of [event.action, event.actorId, event.actorRole, historyDate(event.timestamp), event.note]) {
+            const cell = document.createElement("td");
+            cell.textContent = v == null || v === "" ? placeholder : String(v);
+            row.append(cell);
+        }
+        $("historyRows").append(row);
+    }
+    $("historyTable").hidden = false;
+}
+function renderIncome(summary, id) {
+    if (!summary || typeof summary !== "object" || Array.isArray(summary) || (summary.dossierId && summary.dossierId !== id)) {
+        setText("incomeMessage", "Income summary unavailable from review detail.");
+        return;
+    }
+    setText("eligibleIncome", currency(summary.eligibleMonthlyIncome));
+    setText("verifiedMonths", summary.verifiedMonths);
+    setText("requiredMonths", summary.requiredMonths);
+    setText("incomeGate", summary.dmnGateStatus);
+    setText("incomeMessage", summary.dmnGateMessage || "Income summary returned by the backend.");
+}
+async function loadHistory(base, reviewDetail, ticket) {
+    resetHistory("Loading review history...");
+    try {
+        const events = await apiRequest(base + "/review-history");
+        if (ticket !== requestNumber) return;
+        renderHistory(events, "Review history API");
+    } catch (error) {
+        if (ticket !== requestNumber) return;
+        if (validHistory(reviewDetail?.reviewHistory)) {
+            renderHistory(reviewDetail.reviewHistory, "Review detail API");
+            setText("historyMessage", "Dedicated history request unavailable. Showing review events from review detail.");
+        } else {
+            console.warn("Cannot load review history", error);
+            resetHistory("Unable to load review history. Use Refresh to try again.");
+        }
+    }
+}
+
 async function loadCase(id, expectedVersion = null) {
     const ticket = ++requestNumber;
     clearDetails();
@@ -158,7 +219,19 @@ async function loadCase(id, expectedVersion = null) {
     }
     setMessage("Loading case details...");
     try {
-        const item = await apiRequest("/dossiers/" + encodeURIComponent(id));
+        const base = "/dossiers/" + encodeURIComponent(id);
+        let reviewDetail = null, item;
+        try {
+            reviewDetail = await apiRequest(base + "/review-detail");
+            if (ticket !== requestNumber) return;
+            if (!reviewDetail?.dossier || reviewDetail.dossier.id !== id) throw new Error("Invalid review detail response.");
+            item = reviewDetail.dossier;
+        } catch (error) {
+            if (ticket !== requestNumber) return;
+            console.warn("Review detail unavailable; loading dossier directly", error);
+            reviewDetail = null;
+            item = await apiRequest(base);
+        }
         if (ticket !== requestNumber) return;
         if (!item || item.id !== id) throw new Error("Invalid dossier response.");
         if (item.status === "DRAFT") throw new Error("This case has not been submitted.");
@@ -170,9 +243,11 @@ async function loadCase(id, expectedVersion = null) {
         renderDossier(item);
         writeSelection(item);
         setMessage("");
+        renderIncome(reviewDetail?.incomeSummary, id);
+        if (!reviewDetail) setMessage("Review detail is unavailable. Showing basic case information.", true);
+        const historyRequest = loadHistory(base, reviewDetail, ticket);
         setText("documentMessage", "Loading documents...");
         try {
-            const base = "/dossiers/" + encodeURIComponent(id);
             const [docs, evidence] = await Promise.allSettled([
                 apiRequest(base + "/documents"),
                 apiRequest(base + "/evidences?latestOnly=true")
@@ -219,6 +294,7 @@ async function loadCase(id, expectedVersion = null) {
             console.error("Cannot load documents:", error);
             setText("documentMessage", "Unable to load documents. Use Refresh to try again.");
         }
+        await historyRequest;
     } catch (error) {
         if (ticket !== requestNumber) return;
         console.error("Cannot load case:", error);

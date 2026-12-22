@@ -7,10 +7,10 @@
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
-    <link rel="stylesheet" href="./reports-audit.css?v=20261219-header">
+    <link rel="stylesheet" href="./reports-audit.css?v=20261222-audit">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261216-final" defer></script>
-    <script type="module" src="./reports-audit.js?v=2"></script>
+    <script type="module" src="./reports-audit.js?v=20261222-audit"></script>
     <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 <body>
@@ -45,19 +45,43 @@
                 </section>
             </div>
             <section class="wf-card">
-                <h2><i data-lucide="shield-check"></i> Latest Recorded Review Information</h2>
-                <div class="wf-table-wrap">
+                <h2><i data-lucide="shield-check"></i> Audit Logs</h2>
+                <form id="auditFilters" class="wf-filters">
+                    <div class="wf-field"><label for="dossierFilter">Dossier ID</label><input id="dossierFilter" type="search" placeholder="Dossier ID" disabled></div>
+                    <div class="wf-field"><label for="actorFilter">Actor ID</label><input id="actorFilter" type="search" placeholder="Employee ID" disabled></div>
+                    <div class="wf-field"><label for="actionFilter">Action</label><input id="actionFilter" type="search" placeholder="Exact action code" disabled></div>
+                    <div class="wf-field"><label for="fromDate">From date</label><input id="fromDate" type="date" disabled></div>
+                    <div class="wf-field"><label for="toDate">To date</label><input id="toDate" type="date" disabled></div>
+                    <button id="applyFilter" type="submit" class="wf-btn primary" disabled>Apply</button>
+                    <button id="resetFilter" type="button" class="wf-btn" disabled>Reset</button>
+                </form>
+                <p class="wf-message wf-audit-message" id="auditMessage" role="status" aria-live="polite" hidden></p>
+                <div class="wf-table-wrap wf-audit-table">
                     <table class="wf-table">
-                        <thead><tr><th>Case ID</th><th>Checker</th><th>Reviewed At</th><th>Current Status</th><th>Action</th></tr></thead>
-                        <tbody id="auditRows"><tr><td colspan="5" class="wf-empty">Loading...</td></tr></tbody>
+                        <thead><tr><th>Dossier ID</th><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>Field</th><th>Details</th></tr></thead>
+                        <tbody id="auditRows"><tr><td colspan="8" class="wf-empty">Loading...</td></tr></tbody>
                     </table>
                 </div>
-                <p class="wf-note">This is a dossier summary, not a complete audit trail. A dedicated audit-event API is required for immutable event history, actors, changes, and timestamps.</p>
+                <div class="wf-actions">
+                    <p id="auditCount" class="wf-note" aria-live="polite"></p>
+                    <div>
+                        <button id="prevPage" type="button" class="wf-btn" disabled>Previous</button>
+                        <span id="pageNumber" class="wf-page-number">—</span>
+                        <button id="nextPage" type="button" class="wf-btn" disabled>Next</button>
+                    </div>
+                </div>
+                <p class="wf-note">Audit events returned by the backend for your authenticated account. Filters and pagination are applied by the server.</p>
                 <div class="wf-links"><a class="wf-btn" href="./review-history.html">View Review History</a></div>
             </section>
 
         </div>
     </main>
 </div>
+<dialog id="auditDialog" class="wf-confirm wf-audit-dialog" aria-labelledby="auditTitle">
+    <h2 id="auditTitle">Audit Event Details</h2>
+    <p id="auditId" class="wf-note"></p>
+    <dl id="auditDetails" class="wf-info"></dl>
+    <div class="wf-actions"><button type="button" id="closeAudit" class="wf-btn">Close</button></div>
+</dialog>
 </body>
 </html>

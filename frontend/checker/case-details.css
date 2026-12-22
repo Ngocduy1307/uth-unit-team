@@ -143,3 +143,13 @@
     .review-step::after { display: none; }
     .info-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Review history */
+.detail-history-wrap { overflow-x: auto; }
+.detail-history-table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; margin-top: 16px; }
+.detail-history-table th { background: #ece5f9; color: #334155; white-space: nowrap; font-weight: 600; }
+.detail-history-table th, .detail-history-table td { padding: 12px; vertical-align: top; }
+.detail-history-table td { border-bottom: 1px solid #eeedf4; overflow-wrap: anywhere; }
+.detail-history-table td:nth-child(4) { white-space: nowrap; }
+.detail-history-table td:last-child { white-space: pre-wrap; min-width: 140px; }
