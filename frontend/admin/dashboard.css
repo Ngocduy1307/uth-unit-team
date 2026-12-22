@@ -426,3 +426,12 @@
         width: 100%;
     }
 }
+
+/* Live dashboard states */
+.admin-demo-label { white-space: normal; overflow-wrap: anywhere; }
+.admin-demo-label[data-state="success"] { background: #e0f4eb; color: #166534; }
+.admin-demo-label[data-state="error"] { background: #fee2e2; color: #991b1b; }
+.health-status[data-state="up"] { background: #e0f4eb; color: #166534; }
+.health-status[data-state="down"] { background: #fee2e2; color: #991b1b; }
+.admin-stat-card small { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-source-note { color: #64748b; font-size: 12px; margin: 12px 0 0; overflow-wrap: anywhere; }

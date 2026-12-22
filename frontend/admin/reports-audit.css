@@ -661,3 +661,12 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Audit API data states */
+.ra-demo-label[data-live="true"] { background: #e0f4eb; color: #166534; }
+.ra-role-admin { background: #e0f2fe; color: #0369a1; }
+.ra-content button:disabled { opacity: .5; cursor: not-allowed; }
+.ra-detail-item strong, #dialogDescription { overflow-wrap: anywhere; white-space: pre-wrap; }
+.ra-filter-bar .ra-search { min-width: 170px; }
+.ra-detail-item.ra-long-value { grid-column: 1 / -1; }
+#refreshReport { margin-bottom: 12px; }

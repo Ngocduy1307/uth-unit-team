@@ -1,195 +1,318 @@
-// Read-only dossier assignment references. No staff directory or account mutation API assumed.
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { apiRequest } from "../services/api.js?v=20261214c";
+
 const $ = id => document.getElementById(id);
 const unknown = "Unavailable";
 const pageSize = 5;
-let staff = [], banks = [], currentPage = 1, loaded = false, loading = false;
+const endpoint = "/admin/users";
 const roles = [
-    {name:"Maker",icon:"file-pen",description:"Prepare dossiers and financial analysis."},
-    {name:"Checker",icon:"clipboard-check",description:"Review submitted dossiers and analysis."}
+    { key: "MAKER", name: "Maker", icon: "file-pen", description: "Prepare dossiers and supporting analysis." },
+    { key: "CHECKER", name: "Checker", icon: "clipboard-check", description: "Review submitted dossiers and analysis." },
+    { key: "ADMIN", name: "Admin", icon: "shield-check", description: "Manage staff accounts and system operations." }
 ];
-// Only role restrictions explicitly shown in the supplied FinancialController.
-// Access is still enforced by the backend, including any further checks.
 const permissions = [
-    ["Read dossier obligations",true,true],
-    ["Read affordability snapshots",true,true],
-    ["Read latest affordability snapshot",true,true],
-    ["Create an obligation",true,false],
-    ["Evaluate affordability",true,false]
+    ["Read dossier obligations", true, true, true],
+    ["Read affordability snapshots", true, true, true],
+    ["Read latest affordability snapshot", true, true, true],
+    ["Create an obligation", true, false, true],
+    ["Evaluate affordability", true, false, true],
+    ["Manage staff accounts", false, false, true]
 ];
-const normalize = v => String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().trim();
-function makeReferences(dossiers) {
-    const references = new Map(), organizations = new Map(), seen = new Set();
-    for (const d of dossiers) {
-        if (!d || !d.id || seen.has(String(d.id))) continue;
-        seen.add(String(d.id));
-        const code = d.bankCode == null ? "" : String(d.bankCode).trim();
-        if (code && !organizations.has(code)) organizations.set(code,{code,ids:new Set()});
-        for (const [role,raw] of [["Maker",d.makerId],["Checker",d.checkerId]]) {
-            if (raw == null || !String(raw).trim()) continue;
-            const id = String(raw).trim();
-            const key = JSON.stringify([role,id]);
-            if (!references.has(key)) references.set(key,{id,role,codes:new Set(),count:0});
-            const item = references.get(key);
-            item.count++;
-            if (code) {
-                item.codes.add(code);
-                organizations.get(code).ids.add(id);
-            }
-        }
-    }
-    return {
-        staff:[...references.values()].sort((a,b)=>a.role.localeCompare(b.role)||a.id.localeCompare(b.id)),
-        banks:[...organizations.values()].sort((a,b)=>a.code.localeCompare(b.code))
-    };
-}
-function cell(row,value,cls) {
+let staff = [], banks = [], currentPage = 1, loaded = false, loading = false;
+let orgStatus = "loading", editing = null, saving = false, currentUser = null;
+
+const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
+const roleKey = item => String(item.role ?? "").toUpperCase();
+const roleName = key => roles.find(r => r.key === key)?.name || key || unknown;
+const statusName = item => item.isActive === true ? "Active" : item.isActive === false ? "Inactive" : "Unknown";
+const path = item => endpoint + "/" + encodeURIComponent(item.id);
+const isSelf = item => Boolean(currentUser && ((currentUser.id && currentUser.id === item.id) || (currentUser.employeeId && currentUser.employeeId === item.employeeId)));
+const icons = () => window.lucide?.createIcons();
+function cell(row, value, cls) {
     const td = row.insertCell();
-    if(cls) td.className=cls;
-    if(value instanceof Node) td.append(value); else td.textContent=String(value??unknown);
+    if (cls) td.className = cls;
+    if (value instanceof Node) td.append(value);
+    else td.textContent = String(value ?? unknown);
 }
-function empty(id,cols,message) {
-    const body=$(id);body.replaceChildren();
-    const td=body.insertRow().insertCell();td.colSpan=cols;td.className="um-empty";td.textContent=message;
+function empty(id, cols, message) {
+    const body = $(id);
+    body.replaceChildren();
+    const td = body.insertRow().insertCell();
+    td.colSpan = cols; td.className = "um-empty"; td.textContent = message;
 }
 function stats() {
-    const count = (role) => new Set(staff.filter(x=>!role||x.role===role).map(x=>x.id)).size;
-    $("totalStaff").textContent=loaded?String(count()).padStart(2,"0"):"—";
-    $("activeStaff").textContent="—";
-    $("totalMakers").textContent=loaded?String(count("Maker")).padStart(2,"0"):"—";
-    $("totalCheckers").textContent=loaded?String(count("Checker")).padStart(2,"0"):"—";
+    for (const [id, count] of [
+        ["totalStaff", staff.length],
+        ["activeStaff", staff.filter(x => x.isActive === true).length],
+        ["totalMakers", staff.filter(x => roleKey(x) === "MAKER").length],
+        ["totalCheckers", staff.filter(x => roleKey(x) === "CHECKER").length]
+    ]) $(id).textContent = loaded ? String(count).padStart(2, "0") : "—";
 }
-function roleBadge(role) {
-    const el=document.createElement("span");
-    el.className="um-badge um-role-"+role.toLowerCase();
-    el.textContent=role;
+function badge(text, cls) {
+    const el = document.createElement("span");
+    el.className = "um-badge " + cls; el.textContent = text;
     return el;
 }
+function date(value) {
+    if (!value) return unknown;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? unknown : parsed.toLocaleString("vi-VN");
+}
 function showDetails(item) {
-    const details=[
-        ["Staff reference ID",item.id],["Dossier assignment role",item.role],
-        ["Full name",unknown],["Case bank codes",[...item.codes].join(", ")||unknown],
-        ["Dossiers referencing this ID in this role",item.count],["Account status","Unknown"],
-        ["Branch",unknown]
-    ];
-    const container=$("userDetails");container.replaceChildren();
-    for(const [label,value] of details) {
-        const el=document.createElement("div");el.className="um-detail-row";
-        const name=document.createElement("span"),content=document.createElement("strong");
-        name.textContent=label;content.textContent=String(value);el.append(name,content);container.append(el);
+    const container = $("userDetails");
+    container.replaceChildren();
+    for (const [label, value] of [
+        ["Employee ID", item.employeeId], ["Full name", item.fullName],
+        ["Email", item.email], ["Role", roleName(roleKey(item))],
+        ["Account status", statusName(item)], ["Created at", date(item.createdAt)],
+        ["Updated at", date(item.updatedAt)]
+    ]) {
+        const row = document.createElement("div");
+        row.className = "um-detail-row";
+        const name = document.createElement("span"), content = document.createElement("strong");
+        name.textContent = label; content.textContent = String(value || unknown);
+        row.append(name, content); container.append(row);
     }
     $("userDialog").showModal();
 }
-function viewButton(item) {
-    const btn=document.createElement("button");btn.type="button";btn.className="um-view-btn";
-    btn.setAttribute("aria-label","View staff reference "+item.id);
-    const icon=document.createElement("i");icon.dataset.lucide="eye";btn.append(icon,"View");
-    btn.addEventListener("click",()=>showDetails(item));
-    return btn;
+function action(label, iconName, handler, disabled = false, cls = "") {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "um-view-btn " + cls;
+    const icon = document.createElement("i"); icon.dataset.lucide = iconName;
+    button.append(icon, label); button.disabled = disabled;
+    button.addEventListener("click", handler);
+    return button;
 }
 function renderUsers() {
     stats();
+    $("addStaffBtn").disabled = !loaded || loading || saving;
+    $("refreshStaff").disabled = loading || saving;
     if (!loaded) {
-        empty("userTableBody",6,loading?"Loading staff references...":"Staff references unavailable.");
-        $("resultCount").textContent=loading?"Loading...":"Data unavailable";
-        $("pageNumber").textContent="1 / 1";
-        $("prevPage").disabled=$("nextPage").disabled=true;
+        empty("userTableBody", 6, loading ? "Loading staff accounts..." : "Staff accounts unavailable.");
+        $("resultCount").textContent = loading ? "Loading..." : "Data unavailable";
+        $("pageNumber").textContent = "1 / 1";
+        $("prevPage").disabled = $("nextPage").disabled = true;
         return;
     }
-    const q=normalize($("searchInput").value),role=$("roleFilter").value;
-    const list=staff.filter(x=>(role==="All"||x.role===role)&&normalize([x.id,x.role,...x.codes].join(" ")).includes(q));
-    const pages=Math.max(1,Math.ceil(list.length/pageSize));currentPage=Math.max(1,Math.min(currentPage,pages));
-    const start=(currentPage-1)*pageSize, body=$("userTableBody");body.replaceChildren();
-    if(!list.length) empty("userTableBody",6,staff.length?"No matching staff references.":"No staff references recorded on returned dossiers.");
-    else for(const item of list.slice(start,start+pageSize)){
-        const tr=body.insertRow();cell(tr,item.id);cell(tr,unknown);cell(tr,roleBadge(item.role));cell(tr,[...item.codes].sort().join(", ")||unknown);cell(tr,"Unknown");cell(tr,viewButton(item));
+    const q = normalize($("searchInput").value);
+    const role = $("roleFilter").value, status = $("statusFilter").value;
+    const list = staff.filter(item =>
+        (role === "All" || roleKey(item) === role) &&
+        (status === "All" || (status === "active" ? item.isActive === true : item.isActive === false)) &&
+        normalize([item.employeeId, item.fullName, item.email, roleName(roleKey(item))].join(" ")).includes(q)
+    );
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    currentPage = Math.max(1, Math.min(currentPage, pages));
+    const start = (currentPage - 1) * pageSize, body = $("userTableBody");
+    body.replaceChildren();
+    if (!list.length) empty("userTableBody", 6, staff.length ? "No matching staff accounts." : "No staff accounts found.");
+    for (const item of list.slice(start, start + pageSize)) {
+        const tr = body.insertRow();
+        cell(tr, item.employeeId || unknown, "um-employee-id");
+        cell(tr, item.fullName || unknown);
+        cell(tr, badge(roleName(roleKey(item)), "um-role-" + roleKey(item).toLowerCase()));
+        cell(tr, item.email || "—");
+        cell(tr, badge(statusName(item), "um-status-" + statusName(item).toLowerCase()));
+        const actions = document.createElement("div");
+        actions.className = "um-actions";
+        actions.append(action("View", "eye", () => showDetails(item)));
+        actions.append(action("Edit", "pencil", () => openEditor(item), saving || !item.id));
+        const active = item.isActive === true;
+        actions.append(action(active ? "Lock" : "Unlock", active ? "lock" : "lock-open", () => changeStatus(item),
+            saving || !item.id || typeof item.isActive !== "boolean" || !currentUser || isSelf(item), active ? "um-lock" : "um-unlock"));
+        cell(tr, actions);
     }
-    $("resultCount").textContent=list.length?"Showing "+(start+1)+"-"+Math.min(start+pageSize,list.length)+" of "+list.length+" role references":"Showing 0 role references";
-    $("pageNumber").textContent=currentPage+" / "+pages;
-    $("prevPage").disabled=currentPage===1;$("nextPage").disabled=currentPage>=pages;
-    window.lucide?.createIcons();
+    $("resultCount").textContent = list.length ? `Showing ${start + 1}–${Math.min(start + pageSize, list.length)} of ${list.length} accounts` : "Showing 0 accounts";
+    $("pageNumber").textContent = currentPage + " / " + pages;
+    $("prevPage").disabled = currentPage === 1;
+    $("nextPage").disabled = currentPage >= pages;
+    icons();
 }
 function renderRoles() {
-    const container=$("roleCards");container.replaceChildren();
-    for(const role of roles) {
-        const card=document.createElement("article");card.className="um-role-card";
-        const box=document.createElement("div");box.className="um-role-icon um-role-"+role.name.toLowerCase();
-        const icon=document.createElement("i");icon.dataset.lucide=role.icon;box.append(icon);
-        const title=document.createElement("h3");title.textContent=role.name;
-        const desc=document.createElement("p");desc.textContent=role.description;
-        const total=document.createElement("strong");total.textContent=loaded?staff.filter(x=>x.role===role.name).length+" referenced IDs":"Referenced IDs unavailable";
-        card.append(box,title,desc,total);container.append(card);
+    const container = $("roleCards");
+    container.replaceChildren();
+    for (const role of roles) {
+        const card = document.createElement("article");
+        card.className = "um-role-card";
+        const box = document.createElement("div");
+        box.className = "um-role-icon um-role-" + role.key.toLowerCase();
+        const icon = document.createElement("i"); icon.dataset.lucide = role.icon; box.append(icon);
+        const title = document.createElement("h3"); title.textContent = role.name;
+        const desc = document.createElement("p"); desc.textContent = role.description;
+        const count = document.createElement("strong");
+        count.textContent = loaded ? staff.filter(x => roleKey(x) === role.key).length + " accounts" : "Account count unavailable";
+        card.append(box, title, desc, count); container.append(card);
     }
-    const body=$("permissionTableBody");body.replaceChildren();
-    for(const [name,maker,checker] of permissions){
-        const tr=body.insertRow();cell(tr,name);
-        for(const allowed of [maker,checker]){
-            const el=document.createElement("span");el.textContent=allowed?"Role permitted":"Role not permitted";cell(tr,el,allowed?"um-permission-yes":"um-permission-no");
+    const body = $("permissionTableBody"); body.replaceChildren();
+    for (const [name, ...allowed] of permissions) {
+        const tr = body.insertRow(); cell(tr, name);
+        for (const permit of allowed) cell(tr, permit ? "Role permitted" : "Role not permitted", permit ? "um-permission-yes" : "um-permission-no");
+    }
+    icons();
+}
+async function refreshOrganizations() {
+    orgStatus = "loading"; renderOrganizations();
+    try {
+        const data = await apiRequest("/dossiers");
+        if (!Array.isArray(data)) throw new Error("Invalid dossier response");
+        const map = new Map();
+        for (const item of data) {
+            const code = String(item.bankCode ?? "").trim();
+            if (!code) continue;
+            if (!map.has(code)) map.set(code, new Set());
+            for (const id of [item.makerId, item.checkerId]) if (id != null && String(id).trim()) map.get(code).add(String(id).trim());
         }
+        banks = [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+        orgStatus = "loaded";
+    } catch (error) {
+        orgStatus = "error";
     }
-    window.lucide?.createIcons();
+    renderOrganizations();
 }
 function renderOrganizations() {
-    if (!loaded) {empty("organizationTableBody",6,loading?"Loading bank references...":"Bank references unavailable.");return;}
-    const body=$("organizationTableBody");body.replaceChildren();
-    if (!banks.length) {empty("organizationTableBody",6,"No bank codes recorded on returned dossiers.");return;}
-    for(const bank of banks) {
-        const row=body.insertRow();
-        [bank.code,unknown,unknown,unknown,bank.ids.size,"Unknown"].forEach(v=>cell(row,v));
+    if (orgStatus !== "loaded") return empty("organizationTableBody", 6, orgStatus === "loading" ? "Loading bank references..." : "Bank references unavailable.");
+    const body = $("organizationTableBody"); body.replaceChildren();
+    if (!banks.length) return empty("organizationTableBody", 6, "No bank codes recorded on returned dossiers.");
+    for (const [code, ids] of banks) {
+        const row = body.insertRow();
+        [code, unknown, unknown, unknown, ids.size, "Unknown"].forEach(v => cell(row, v));
     }
 }
 function switchTab(tab) {
-    const panels={staff:"staffPanel",roles:"rolesPanel",organizations:"organizationsPanel"};
-    if(!Object.hasOwn(panels,tab))return;
-    for(const [key,id] of Object.entries(panels)) $(id).hidden=key!==tab;
-    document.querySelectorAll(".um-tab").forEach(btn=>{
-        const active=btn.dataset.tab===tab;
-        btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));
+    const panels = {staff: "staffPanel", roles: "rolesPanel", organizations: "organizationsPanel"};
+    if (!Object.hasOwn(panels, tab)) return;
+    for (const [key, id] of Object.entries(panels)) $(id).hidden = key !== tab;
+    document.querySelectorAll(".um-tab").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle("active", active); btn.setAttribute("aria-pressed", String(active));
     });
-    window.lucide?.createIcons();
+    icons();
 }
-function message(s) {$("staffMessage").textContent=s;$("staffMessage").hidden=!s;}
-async function refreshStaff() {
-    if(loading)return;
-    loading=true;loaded=false;staff=[];banks=[];currentPage=1;
-    $("refreshStaff").disabled=true;$("dataSource").textContent="Loading...";
-    message("Staff directory and account management APIs are not available. Loading dossier references only.");
-    renderUsers();renderRoles();renderOrganizations();
+function message(text, error = false) {
+    const el = $("staffMessage");
+    el.textContent = text; el.hidden = !text; el.classList.toggle("um-message-error", error);
+}
+async function refreshStaff(success = "") {
+    if (loading) return;
+    loading = true; loaded = false; staff = []; currentPage = 1;
+    $("dataSource").textContent = "Loading...";
+    $("dataSource").dataset.live = "false";
+    message(""); renderUsers(); renderRoles();
     try {
-        const data=await apiRequest("/dossiers");
-        if(!Array.isArray(data))throw new Error("Invalid dossier response");
-        const refs=makeReferences(data);staff=refs.staff;banks=refs.banks;loaded=true;
-        $("dataSource").textContent="Dossier API";
-        message("Read only: these are references on returned dossiers, not a complete account directory. Add Staff is unavailable.");
-    } catch(error) {
-        console.error("Failed to load staff references",error);
-        $("dataSource").textContent="API unavailable";
-        message("Unable to load dossier references. Check backend access, then refresh. Staff directory API is unavailable.");
+        const data = await apiRequest(endpoint);
+        if (!Array.isArray(data) || data.some(x => !x || typeof x !== "object" || !x.id)) throw new Error("Invalid staff list response");
+        staff = data.slice().sort((a,b) => String(a.employeeId ?? "").localeCompare(String(b.employeeId ?? "")));
+        loaded = true;
+        $("dataSource").textContent = "Staff API";
+        $("dataSource").dataset.live = "true";
+        message(success);
+    } catch (error) {
+        $("dataSource").textContent = "API unavailable";
+        message((success ? success + " " : "") + "Unable to refresh staff: " + error.message, true);
     } finally {
-        loading=false;$("refreshStaff").disabled=false;
-        renderUsers();renderRoles();renderOrganizations();
+        loading = false; renderUsers(); renderRoles();
+    }
+}
+function editorError(text) {
+    $("staffFormError").hidden = !text; $("staffFormError").textContent = text;
+}
+function setEditorBusy(busy) {
+    for (const id of ["saveStaff", "cancelEditor", "cancelEditorTop", "staffEmployeeId", "staffFullName", "staffEmail", "staffRole", "staffPassword", "staffActive"]) $(id).disabled = busy;
+    $("staffRole").disabled = busy || Boolean(editing && (!currentUser || isSelf(editing)));
+    $("staffEmployeeId").readOnly = Boolean(editing);
+}
+function openEditor(item = null) {
+    if (saving || !loaded) return;
+    editing = item;
+    $("staffForm").reset();
+    $("staffEditorTitle").textContent = item ? "Edit Staff" : "Add Staff";
+    $("staffEmployeeId").value = item?.employeeId ?? "";
+    $("staffFullName").value = item?.fullName ?? "";
+    $("staffEmail").value = item?.email ?? "";
+    const key = item ? roleKey(item) : "MAKER";
+    $("staffRole").value = key;
+    $("staffPassword").required = !item;
+    $("passwordHint").textContent = item ? "Leave blank to keep the existing password." : "At least 6 characters.";
+    $("initialStatusGroup").hidden = Boolean(item);
+    $("staffActive").value = "true";
+    editorError(""); setEditorBusy(false);
+    $("staffEditor").showModal();
+}
+async function saveStaff(event) {
+    event.preventDefault();
+    if (saving || !loaded) return;
+    const employeeId = $("staffEmployeeId").value.trim();
+    const fullName = $("staffFullName").value.trim();
+    const password = $("staffPassword").value;
+    const role = $("staffRole").value;
+    const email = $("staffEmail").value.trim();
+    if (!employeeId || !fullName || (!editing && !roles.some(r=>r.key===role)) || (!editing && password.length < 6) || (password && password.length < 6)) {
+        editorError("Enter all required fields and a password of at least 6 characters."); return;
+    }
+    const item = editing;
+    const payload = {fullName, email};
+    if (!item || (currentUser && !isSelf(item) && role && role !== roleKey(item))) payload.role = role;
+    if (password) payload.password = password;
+    if (!item) {
+        payload.employeeId = employeeId;
+        payload.isActive = $("staffActive").value === "true";
+    }
+    saving = true; setEditorBusy(true); editorError(""); renderUsers();
+    try {
+        await apiRequest(item ? path(item) : endpoint, { method: item ? "PUT" : "POST", body: JSON.stringify(payload) });
+        $("staffPassword").value = "";
+        $("staffEditor").close();
+        await refreshStaff(item ? "Staff account updated." : "Staff account created.");
+    } catch (error) {
+        editorError(error.message || "Unable to save account.");
+    } finally {
+        saving = false; setEditorBusy(false); renderUsers();
+    }
+}
+async function changeStatus(item) {
+    if (saving || !loaded || !currentUser || isSelf(item) || typeof item.isActive !== "boolean") return;
+    const next = !item.isActive;
+    if (!window.confirm(`${next ? "Unlock" : "Lock"} account ${item.employeeId}?`)) return;
+    saving = true; renderUsers(); message("");
+    try {
+        await apiRequest(path(item) + "/status", {method: "PATCH", body: JSON.stringify({isActive: next})});
+        await refreshStaff(next ? "Staff account unlocked." : "Staff account locked.");
+    } catch (error) {
+        message(error.message || "Unable to update account status.", true);
+    } finally {
+        saving = false; renderUsers();
     }
 }
 function bindEvents() {
-    document.querySelectorAll(".um-tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-    const update=()=>{currentPage=1;renderUsers();};
-    $("searchInput").addEventListener("input",update);
-    $("roleFilter").addEventListener("change",update);
-    $("resetFilter").addEventListener("click",()=>{$("searchInput").value="";$("roleFilter").value="All";update();});
-    $("prevPage").addEventListener("click",()=>{if(currentPage>1){currentPage--;renderUsers();}});
-    $("nextPage").addEventListener("click",()=>{currentPage++;renderUsers();});
-    $("refreshStaff").addEventListener("click",refreshStaff);
-    for(const id of ["closeDialog","doneDialog"])$(id).addEventListener("click",()=>$("userDialog").close());
+    document.querySelectorAll(".um-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    const update = () => { currentPage = 1; renderUsers(); };
+    $("searchInput").addEventListener("input", update);
+    for (const id of ["roleFilter","statusFilter"]) $(id).addEventListener("change", update);
+    $("resetFilter").addEventListener("click", () => {
+        $("searchInput").value = ""; $("roleFilter").value = $("statusFilter").value = "All"; update();
+    });
+    $("prevPage").addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderUsers(); } });
+    $("nextPage").addEventListener("click", () => { currentPage++; renderUsers(); });
+    $("refreshStaff").addEventListener("click", () => { refreshStaff(); refreshOrganizations(); });
+    $("addStaffBtn").addEventListener("click", () => openEditor());
+    for (const id of ["closeDialog","doneDialog"]) $(id).addEventListener("click", () => $("userDialog").close());
+    for (const id of ["cancelEditor","cancelEditorTop"]) $(id).addEventListener("click", () => { if (!saving) $("staffEditor").close(); });
+    $("staffEditor").addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+    $("staffEditor").addEventListener("close", () => { $("staffPassword").value = ""; });
+    $("staffForm").addEventListener("submit", saveStaff);
 }
 async function initializePage() {
-    if(!(await requireRole("admin")))return;
-    $("userWorkspace").hidden=false;
-    bindEvents();switchTab("staff");
+    if (!(await requireRole("admin"))) return;
+    $("userWorkspace").hidden = false;
+    bindEvents(); switchTab("staff");
     await Promise.all([
-        refreshStaff(),
-        apiRequest("/auth/me").then(user=>{$("adminName").textContent=user?.employeeId||"Admin";}).catch(e=>console.warn("Cannot load admin profile",e))
+        refreshStaff(), refreshOrganizations(),
+        apiRequest("/auth/me").then(user => {
+            currentUser = user?.id || user?.employeeId ? user : null;
+            $("adminName").textContent = user?.employeeId || "Admin";
+            renderUsers();
+        }).catch(() => { currentUser = null; })
     ]);
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initializePage);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializePage);
 else initializePage();

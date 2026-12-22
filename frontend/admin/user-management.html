@@ -8,11 +8,12 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
-    <link rel="stylesheet" href="./user-management.css">
+    <link rel="stylesheet" href="./user-management.css?v=20261222-api">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./admin-sidebar.js" defer></script>
-    <script type="module" src="./user-management.js?v=20261216-api"></script>
+    <script type="module" src="./user-management.js?v=20261222-api"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
     <style>.um-content { background: transparent !important; } .um-content[hidden], .um-tab-panel[hidden] { display: none !important; }</style>
 </head>
@@ -65,11 +66,11 @@
                 <div class="um-heading">
 
                     <p>
-                        View staff references and bank codes recorded in dossiers. Account administration requires a staff API.
+                        Manage staff accounts, roles and access status.
                     </p>
 
                     <span class="um-demo-label" id="dataSource">
-                        Dossier API
+                        Staff API
                     </span>
 
                 </div>
@@ -85,7 +86,7 @@
                         </div>
 
                         <strong id="totalStaff">--</strong>
-                        <span>Referenced Staff IDs</span>
+                        <span>Total Staff</span>
 
                     </article>
 
@@ -96,7 +97,7 @@
                         </div>
 
                         <strong id="activeStaff">--</strong>
-                        <span>Active Accounts (Unknown)</span>
+                        <span>Active Accounts</span>
 
                     </article>
 
@@ -107,7 +108,7 @@
                         </div>
 
                         <strong id="totalMakers">--</strong>
-                        <span>Referenced Maker IDs</span>
+                        <span>Total Makers</span>
 
                     </article>
 
@@ -118,7 +119,7 @@
                         </div>
 
                         <strong id="totalCheckers">--</strong>
-                        <span>Referenced Checker IDs</span>
+                        <span>Total Checkers</span>
 
                     </article>
 
@@ -175,12 +176,12 @@
                                 <h2>Staff Users</h2>
 
                                 <p>
-                                    Read-only assignment references, not a registered account directory.
+                                    Manage registered employee accounts.
                                 </p>
 
                             </div>
 
-                            <button id="addStaffBtn" disabled title="Staff creation API unavailable"
+                            <button id="addStaffBtn" disabled
                                     class="um-primary-btn"
                                     type="button">
 
@@ -201,8 +202,8 @@
 
                                 <input type="search"
                                        id="searchInput"
-                                       aria-label="Search staff references"
-                                       placeholder="Search staff reference...">
+                                       aria-label="Search staff"
+                                       placeholder="Search by ID, name or email...">
 
                             </div>
 
@@ -210,16 +211,18 @@
                                     aria-label="Filter by role">
 
                                 <option value="All">All Roles</option>
-                                <option value="Maker">Maker</option>
-                                <option value="Checker">Checker</option>
+                                <option value="MAKER">Maker</option>
+                                <option value="CHECKER">Checker</option>
+                                <option value="ADMIN">Admin</option>
 
                             </select>
 
-                            <select id="statusFilter" disabled
+                            <select id="statusFilter"
                                     aria-label="Filter by status">
 
                                 <option value="All">All Statuses</option>
-                                <option value="Unknown">Unknown</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
 
                             </select>
 
@@ -249,10 +252,10 @@
 
                                 <thead>
                                     <tr>
-                                        <th>Staff Reference ID</th>
+                                        <th>Employee ID</th>
                                         <th>Full Name</th>
                                         <th>Role</th>
-                                        <th>Case Bank Codes</th>
+                                        <th>Email</th>
                                         <th>Account Status</th>
                                         <th>Action</th>
                                     </tr>
@@ -269,7 +272,7 @@
                         <div class="um-footer">
 
                             <span id="resultCount">
-                                Staff directory unavailable
+                                Loading staff...
                             </span>
 
                             <div class="um-pagination">
@@ -329,7 +332,7 @@
                         </h3>
 
                         <p class="um-note">
-                            Selected endpoint role restrictions from the supplied FinancialController. This is not a complete permission registry.
+                            Selected endpoint role restrictions from FinancialController and AdminUserController. This is not a complete permission registry.
                         </p>
 
                         <div class="um-table-wrapper">
@@ -341,6 +344,7 @@
                                         <th>Permission</th>
                                         <th>Maker</th>
                                         <th>Checker</th>
+                                        <th>Admin</th>
                                     </tr>
                                 </thead>
 
@@ -411,7 +415,7 @@
 
         <div class="um-dialog-header">
 
-            <h2 id="dialogTitle">Staff Reference Details</h2>
+            <h2 id="dialogTitle">Staff Details</h2>
 
             <button id="closeDialog"
                     type="button"
@@ -425,9 +429,6 @@
 
         <div id="userDetails"></div>
 
-        <p class="um-note">
-            Dossier assignment reference only. Account identity, branch and account status are not verified.
-        </p>
 
         <div class="um-dialog-footer">
 
@@ -443,5 +444,47 @@
 
     </dialog>
 
+    <dialog id="staffEditor" class="um-dialog" aria-labelledby="staffEditorTitle">
+        <div class="um-dialog-header">
+            <h2 id="staffEditorTitle">Add Staff</h2>
+            <button id="cancelEditorTop" type="button" aria-label="Close editor"><i data-lucide="x"></i></button>
+        </div>
+        <form id="staffForm" class="um-form">
+            <div class="um-form-group">
+                <label for="staffEmployeeId">Employee ID *</label>
+                <input id="staffEmployeeId" type="text" required autocomplete="off">
+            </div>
+            <div class="um-form-group">
+                <label for="staffFullName">Full Name *</label>
+                <input id="staffFullName" type="text" required autocomplete="off">
+            </div>
+            <div class="um-form-group">
+                <label for="staffEmail">Email</label>
+                <input id="staffEmail" type="email" autocomplete="off">
+            </div>
+            <div class="um-form-group">
+                <label for="staffRole">Role *</label>
+                <select id="staffRole" required>
+                    <option value="MAKER">Maker</option>
+                    <option value="CHECKER">Checker</option>
+                    <option value="ADMIN">Admin</option>
+                </select>
+            </div>
+            <div class="um-form-group">
+                <label for="staffPassword">Password</label>
+                <input id="staffPassword" type="password" minlength="6" autocomplete="new-password">
+                <small id="passwordHint" class="um-note"></small>
+            </div>
+            <div id="initialStatusGroup" class="um-form-group">
+                <label for="staffActive">Initial Status</label>
+                <select id="staffActive"><option value="true">Active</option><option value="false">Inactive</option></select>
+            </div>
+            <p id="staffFormError" class="um-form-error" role="alert" hidden></p>
+            <div class="um-dialog-footer">
+                <button id="cancelEditor" type="button" class="um-secondary-btn">Cancel</button>
+                <button id="saveStaff" type="submit" class="um-primary-btn">Save</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

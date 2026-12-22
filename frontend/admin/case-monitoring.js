@@ -153,7 +153,7 @@ function renderReviewProgress(d){
         const desc=document.createElement("span");desc.textContent=present?formatDate(time):"No timestamp available";
         info.append(title,desc);row.append(iconBox,info);container.append(row);
     }
-    const note=document.createElement("p");note.textContent="Milestones based on recorded dossier timestamps. Full workflow history is not available from this API.";container.append(note);
+    const note=document.createElement("p");note.textContent="Milestones based on recorded dossier timestamps. Review events are shown separately below. These milestones are not a Camunda execution history.";container.append(note);
 }
 function renderDetails(d){
     setText("dialogCaseId",caseId(d));
@@ -170,22 +170,78 @@ function renderDetails(d){
     renderReviewProgress(d);
     window.lucide?.createIcons();
 }
+function formatHistoryTime(value){
+    if(!value||Number.isNaN(Date.parse(value)))return UNKNOWN;
+    return new Intl.DateTimeFormat("vi-VN",{
+        day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",
+        second:"2-digit",hour12:false,timeZone:"Asia/Ho_Chi_Minh"
+    }).format(new Date(value));
+}
+function historyMessage(message, isError=false){
+    const container=$("reviewHistory");
+    const p=document.createElement("p");
+    p.className="cm-history-message"+(isError?" cm-history-error":"");
+    p.textContent=message;
+    container.replaceChildren(p);
+}
+function renderHistory(events){
+    if(!Array.isArray(events)||events.some(event=>!event||typeof event!=="object"||Array.isArray(event))){
+        throw new Error("Unexpected review history response");
+    }
+    if(!events.length){historyMessage("No review history recorded.");return;}
+    const container=$("reviewHistory");
+    const sorted=[...events].sort((a,b)=>(Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0));
+    container.replaceChildren();
+    for(const event of sorted){
+        const row=document.createElement("article");
+        row.className="cm-history-item";
+        const top=document.createElement("div");
+        top.className="cm-history-heading";
+        const action=document.createElement("strong");
+        action.textContent=event.action||UNKNOWN;
+        const time=document.createElement("span");
+        time.textContent=formatHistoryTime(event.timestamp);
+        top.append(action,time);
+        const actor=document.createElement("div");
+        actor.className="cm-history-actor";
+        actor.textContent="Actor: "+(event.actorId||UNKNOWN)+" · Role: "+(event.actorRole||UNKNOWN);
+        const note=document.createElement("div");
+        note.className="cm-history-note";
+        note.textContent="Note: "+(event.note||UNKNOWN);
+        row.append(top,actor,note);
+        container.append(row);
+    }
+}
 async function showCaseDetails(item){
     const ticket=++detailRequest;
     const dialog=$("caseDialog");
+    const isCurrent=()=>ticket===detailRequest&&dialog.open;
     setText("dialogCaseId",caseId(item));
     $("detailStatus").textContent="Loading current details...";
     $("caseInformation").replaceChildren();$("assignedStaff").replaceChildren();$("reviewProgress").replaceChildren();
+    historyMessage("Loading review history...");
     if(!dialog.open)dialog.showModal();
-    try{
-        const d=await apiRequest("/dossiers/"+encodeURIComponent(item.id));
-        if(ticket!==detailRequest||!dialog.open)return;
-        if(!d||d.id!==item.id)throw new Error("Unexpected dossier response");
-        renderDetails(d);
-    }catch(error){
-        if(ticket!==detailRequest||!dialog.open)return;
-        $("detailStatus").textContent="Unable to load details: "+error.message;
-    }
+    const path="/dossiers/"+encodeURIComponent(item.id);
+    // Load independently so a failed history request does not hide dossier details.
+    const loadDetail=async()=>{
+        try{
+            const d=await apiRequest(path);
+            if(!isCurrent())return;
+            if(!d||d.id!==item.id)throw new Error("Unexpected dossier response");
+            renderDetails(d);
+        }catch(error){
+            if(isCurrent())$("detailStatus").textContent="Unable to load details: "+error.message;
+        }
+    };
+    const loadHistory=async()=>{
+        try{
+            const events=await apiRequest(path+"/review-history");
+            if(isCurrent())renderHistory(events);
+        }catch(error){
+            if(isCurrent())historyMessage("Unable to load review history: "+error.message,true);
+        }
+    };
+    await Promise.all([loadDetail(),loadHistory()]);
 }
 function resetFilters(){
     $("searchInput").value="";
@@ -232,10 +288,7 @@ function bind(){
     }
     refreshButton.addEventListener("click",loadCases);
     $("resultCount").setAttribute("aria-live","polite");
-    // Replace legacy demo label without changing the existing layout or CSS.
-    for(const el of $("caseWorkspace").querySelectorAll("span,p,small")){
-        if(!el.children.length&&/^(demo data|demo mode|sample data)$/i.test(el.textContent.trim()))el.textContent="Backend data";
-    }
+
 }
 async function initializePage(){
     try{

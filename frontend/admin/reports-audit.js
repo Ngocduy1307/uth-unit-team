@@ -1,252 +1,193 @@
-// Admin Reports & Audit — recorded dossier milestones, not security audit events.
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { apiRequest } from "../services/api.js?v=20261214c";
 
 const $ = id => document.getElementById(id);
+const unavailable = "—";
 const pageSize = 5;
 const zone = "Asia/Ho_Chi_Minh";
-const unavailable = "—";
-let milestones = [], currentPage = 1, loaded = false, loading = false, loadError = "";
+const filterIds = ["dossierFilter","actorFilter","actionFilter","fromDate","toDate"];
+let result = null, currentPage = 0, loading = false, error = "";
+let filters = {};
 
+const display = value => value == null || value === "" ? unavailable : String(value);
+const countDisplay = n => n == null ? unavailable : String(n).padStart(2,"0");
 function validDate(value) {
     return typeof value === "string" && value !== "" && Number.isFinite(Date.parse(value));
 }
 function formatDate(value) {
-    return validDate(value) ? new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "medium", timeStyle: "short", timeZone: zone
-    }).format(new Date(value)) : unavailable;
+    return validDate(value) ? new Intl.DateTimeFormat("en-GB", {dateStyle:"medium", timeStyle:"short", timeZone:zone}).format(new Date(value)) : unavailable;
 }
 function dateKey(value) {
-    if (!validDate(value)) return "";
-    const fields = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-        year:"numeric", month:"2-digit", day:"2-digit", timeZone:zone
-    }).formatToParts(new Date(value)).map(p => [p.type,p.value]));
-    return fields.year + "-" + fields.month + "-" + fields.day;
-}
-function label(value) {
-    return value ? String(value).toLowerCase().replaceAll("_"," ").replace(/\b\w/g, c => c.toUpperCase()) : "Unknown";
-}
-function normalize(value) {
-    return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().trim();
-}
-function buildMilestones(dossiers) {
-    const seen = new Set(), items = [];
-    for (const d of dossiers) {
-        if (!d || !d.id || seen.has(String(d.id))) continue;
-        seen.add(String(d.id));
-        const definitions = [
-            ["createdAt","Case Created","Case Management","Maker",d.makerId],
-            ["submittedAt","Case Submitted","Case Management","Maker",d.makerId],
-            ["reviewedAt","Review Recorded","Review","Checker",d.checkerId]
-        ];
-        for (const [field, activity, category, assignedRole, staff] of definitions) {
-            if (!validDate(d[field])) continue;
-            items.push({
-                id: d.externalCaseId || d.id,
-                dossierId: d.id,
-                source: field,
-                timestamp: d[field],
-                staff: staff || unavailable,
-                role: staff ? assignedRole : "Unknown",
-                activity,
-                category,
-                status: String(d.status || "UNKNOWN").toUpperCase(),
-                version: d.version ?? unavailable
-            });
-        }
-    }
-    return items.sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:zone})
+        .formatToParts(new Date(value)).map(p=>[p.type,p.value]));
+    return parts.year+"-"+parts.month+"-"+parts.day;
 }
 function showMessage(message) {
-    $("filterMessage").textContent = message;
-    $("filterMessage").hidden = !message;
+    $("filterMessage").textContent=message; $("filterMessage").hidden=!message;
 }
-function filtered() {
-    const from = $("fromDate").value, to = $("toDate").value;
-    if (from && to && from > to) {
-        showMessage("From date must not be later than To date.");
-        return [];
-    }
-    showMessage("");
-    const q = normalize($("searchInput").value), role = $("roleFilter").value;
-    const category = $("categoryFilter").value, status = $("statusFilter").value;
-    return milestones.filter(item => {
-        const date = dateKey(item.timestamp);
-        return normalize([item.id,item.dossierId,item.staff,item.role,item.activity,item.category,label(item.status)].join(" ")).includes(q)
-            && (role === "All" || item.role === role)
-            && (category === "All" || item.category === category)
-            && (status === "All" || item.status === status)
-            && (!from || date >= from) && (!to || date <= to);
-    });
+function readFilters() {
+    return {
+        dossierId:$("dossierFilter").value.trim(),
+        actorId:$("actorFilter").value.trim(),
+        action:$("actionFilter").value.trim(),
+        fromDate:$("fromDate").value,
+        toDate:$("toDate").value
+    };
+}
+function endpoint(page) {
+    const params=new URLSearchParams({page:String(page),size:String(pageSize)});
+    for(const [key,value] of Object.entries(filters)) if(value) params.set(key,value);
+    return "/audit-logs?"+params.toString();
+}
+function validate(data) {
+    if(!data||!Array.isArray(data.content)||data.content.some(x=>!x||typeof x!=="object"))throw Error("Unexpected audit log response");
+    for(const key of ["page","size","totalElements","totalPages"])
+        if(!Number.isSafeInteger(data[key])||data[key]<0)throw Error("Invalid "+key+" in audit result");
+    if(data.size<1||data.content.length>data.size||typeof data.last!=="boolean")throw Error("Invalid audit pagination");
+    return data;
 }
 function renderStatistics() {
-    const counts = {
-        totalActivities: milestones.length,
-        successfulActivities: milestones.filter(x => x.source === "submittedAt").length,
-        failedActivities: milestones.filter(x => x.source === "reviewedAt").length
-    };
-    for (const [id,n] of Object.entries(counts)) $(id).textContent = loaded ? String(n).padStart(2,"0") : unavailable;
+    $("totalActivities").textContent=countDisplay(result?.totalElements);
+    $("successfulActivities").textContent=countDisplay(result?.content.length);
+    $("failedActivities").textContent=countDisplay(result?new Set(result.content.map(x=>String(x.actorId??"").trim()).filter(Boolean)).size:null);
 }
 function emptyTable(message) {
-    const body = $("auditTableBody");
-    body.replaceChildren();
-    const cell = body.insertRow().insertCell();
-    cell.colSpan = 8;
-    cell.className = "ra-empty";
-    cell.textContent = message;
+    const body=$("auditTableBody");body.replaceChildren();
+    const cell=body.insertRow().insertCell();cell.colSpan=8;cell.className="ra-empty";cell.textContent=message;
 }
-function addCell(row, value, className) {
-    const td = row.insertCell();
-    if (className) td.className = className;
-    if (value instanceof Node) td.append(value);
-    else td.textContent = String(value ?? unavailable);
+function addCell(row,value,className) {
+    const td=row.insertCell();
+    if(className)td.className=className;
+    if(value instanceof Node)td.append(value);else td.textContent=display(value);
 }
 function roleBadge(role) {
-    const el = document.createElement("span");
-    el.className = "ra-role " + (role === "Maker" ? "ra-role-maker" : role === "Checker" ? "ra-role-checker" : "ra-role-unknown");
-    el.textContent = role;
-    return el;
+    const key=String(role??"").toUpperCase();
+    const el=document.createElement("span");
+    el.className="ra-role "+(["MAKER","CHECKER","ADMIN"].includes(key)?"ra-role-"+key.toLowerCase():"ra-role-unknown");
+    el.textContent=display(role);return el;
 }
 function viewButton(item) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "ra-view-btn";
-    button.setAttribute("aria-label","View milestone for " + item.id);
-    const icon = document.createElement("i");
-    icon.dataset.lucide = "eye";
-    button.append(icon,"View");
-    button.addEventListener("click", () => showDetails(item));
-    return button;
+    const b=document.createElement("button");b.type="button";b.className="ra-view-btn";
+    b.setAttribute("aria-label","View audit log "+display(item.id));
+    const icon=document.createElement("i");icon.dataset.lucide="eye";b.append(icon,"View");
+    b.addEventListener("click",()=>showDetails(item));return b;
 }
 function renderLogs() {
     renderStatistics();
-    if (!loaded || loading) {
-        emptyTable(loading ? "Loading dossier reports..." : "Dossier report unavailable.");
-        showMessage(loadError);
-        $("resultCount").textContent = loading ? "Loading..." : "Data unavailable";
-        $("pageNumber").textContent = "1 / 1";
-        for (const id of ["prevPage","nextPage","exportCsv"]) $(id).disabled = true;
+    for(const id of [...filterIds,"applyFilter","resetFilter","refreshReport"])$(id).disabled=loading;
+    if(!result||loading) {
+        emptyTable(loading?"Loading audit logs...":"Audit logs unavailable.");
+        $("resultCount").textContent=loading?"Loading...":"Data unavailable";
+        $("pageNumber").textContent=unavailable;
+        for(const id of ["prevPage","nextPage","exportCsv"])$(id).disabled=true;
         return;
     }
-    const list = filtered(), totalPages = Math.max(1, Math.ceil(list.length/pageSize));
-    currentPage = Math.max(1,Math.min(currentPage,totalPages));
-    const start = (currentPage-1)*pageSize;
-    const body = $("auditTableBody");
-    body.replaceChildren();
-    if (!list.length) emptyTable("No recorded milestones match your filters.");
-    else for (const item of list.slice(start,start+pageSize)) {
-        const row = body.insertRow();
-        addCell(row,item.id,"ra-log-id");
-        addCell(row,formatDate(item.timestamp));
-        addCell(row,item.staff);
-        addCell(row,roleBadge(item.role));
-        addCell(row,item.activity);
-        addCell(row,item.category);
-        addCell(row,label(item.status));
+    const rows=result.content,body=$("auditTableBody");body.replaceChildren();
+    if(!rows.length)emptyTable("No audit logs on this page match the selected filters.");
+    for(const item of rows) {
+        const row=body.insertRow();
+        addCell(row,item.dossierId,"ra-log-id");
+        addCell(row,formatDate(item.createdAt));
+        addCell(row,item.actorId);
+        addCell(row,roleBadge(item.actorRole));
+        addCell(row,item.action);
+        addCell(row,item.entityName);
+        addCell(row,item.fieldName);
         addCell(row,viewButton(item));
     }
-    $("resultCount").textContent = list.length
-        ? "Showing " + (start+1) + "-" + Math.min(start+pageSize,list.length) + " of " + list.length + " milestones"
-        : "Showing 0 milestones";
-    $("pageNumber").textContent = currentPage + " / " + totalPages;
-    $("prevPage").disabled = currentPage === 1;
-    $("nextPage").disabled = currentPage >= totalPages;
-    $("exportCsv").disabled = !list.length;
+    const start=result.page*result.size;
+    $("resultCount").textContent=rows.length?`Showing ${start+1}–${start+rows.length} of ${result.totalElements} logs`:`Showing 0 logs on this page (${result.totalElements} matching)`;
+    $("pageNumber").textContent=(result.page+1)+" / "+Math.max(1,result.totalPages);
+    $("prevPage").disabled=result.page===0;
+    $("nextPage").disabled=result.last||result.page+1>=result.totalPages;
+    $("exportCsv").disabled=!rows.length;
     window.lucide?.createIcons();
 }
 function showDetails(item) {
-    $("dialogLogId").textContent = String(item.id);
-    $("dialogStatus").textContent = "Current case status: " + label(item.status);
-    const details = [
-        ["Case ID",item.id], ["Dossier ID",item.dossierId],
-        ["Timestamp",formatDate(item.timestamp)], ["Assigned staff",item.staff],
-        ["Associated role",item.role], ["Milestone",item.activity],
-        ["Current dossier version",item.version], ["Source field",item.source]
+    $("dialogLogId").textContent=display(item.id);
+    $("dialogStatus").textContent="Action: "+display(item.action);
+    const details=[
+        ["Dossier ID",item.dossierId],["Entity",item.entityName],["Entity ID",item.entityId],
+        ["Field",item.fieldName],["Actor ID",item.actorId],["Actor role",item.actorRole],
+        ["Timestamp",formatDate(item.createdAt)],["Action",item.action],
+        ["Old value",item.oldValue],["New value",item.newValue]
     ];
-    const container = $("dialogDetails");
-    container.replaceChildren();
-    for (const [key,value] of details) {
-        const box = document.createElement("div");
-        box.className = "ra-detail-item";
-        const title = document.createElement("span"), content = document.createElement("strong");
-        title.textContent = key; content.textContent = String(value);
-        box.append(title,content); container.append(box);
+    const container=$("dialogDetails");container.replaceChildren();
+    for(const [key,value] of details) {
+        const box=document.createElement("div");box.className="ra-detail-item"+(["Old value","New value"].includes(key)?" ra-long-value":"");
+        const title=document.createElement("span"),content=document.createElement("strong");
+        title.textContent=key;content.textContent=display(value);box.append(title,content);container.append(box);
     }
-    $("dialogDescription").textContent = "The dossier contains a recorded " + item.source + " timestamp. This does not identify the historical actor or establish audit-log completeness.";
+    $("dialogDescription").textContent=display(item.reason);
     $("auditDialog").showModal();
 }
 function escapeCsv(value) {
-    let s = String(value ?? "");
-    if (/^\s*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s)) s = "'" + s;
-    return '"' + s.replaceAll('"','""') + '"';
+    let s=String(value??"");
+    if(/^\s*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+}
+function summaryRows() {
+    const counts=new Map();
+    for(const item of result?.content??[]) {
+        const name=item.action||"Unknown";
+        counts.set(name,(counts.get(name)||0)+1);
+    }
+    // Summary only: no individual actor IDs, dossier IDs or old/new values exported.
+    return [["Action","Count on current page"],...counts.entries(),["Total on page",result?.content.length??0]];
 }
 function exportSummary() {
-    if (!loaded || loading) return;
-    const list = filtered();
-    if (!list.length) return;
-    const counts = new Map();
-    for (const item of list) counts.set(item.activity,(counts.get(item.activity)||0)+1);
-    // Aggregate only. Do not export customer, staff or dossier identifiers.
-    const rows = [["Milestone","Count"],...counts.entries(),["Total recorded milestones",list.length]];
-    const csv = "\uFEFF" + rows.map(row => row.map(escapeCsv).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
-    const a = document.createElement("a");
-    a.href = url; a.download = "dossier-milestone-summary-" + dateKey(new Date().toISOString()) + ".csv";
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url),1000);
+    if(!result||loading||!result.content.length)return;
+    const csv="\uFEFF"+summaryRows().map(row=>row.map(escapeCsv).join(",")).join("\r\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+    const a=document.createElement("a");a.href=url;a.download="audit-page-"+(result.page+1)+"-summary-"+dateKey(new Date())+".csv";
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function refreshReport() {
-    if (loading) return;
-    loading = true; loaded = false; loadError = ""; milestones = []; currentPage = 1;
-    $("dataSource").textContent = "Loading...";
-    $("refreshReport").disabled = true;
-    renderLogs();
+async function refreshReport(page=currentPage) {
+    if(loading)return;
+    loading=true;result=null;error="";
+    $("dataSource").textContent="Loading...";$("dataSource").dataset.live="false";
+    showMessage("");renderLogs();
     try {
-        const data = await apiRequest("/dossiers");
-        if (!Array.isArray(data)) throw new Error("Invalid dossier response");
-        milestones = buildMilestones(data);
-        const status = $("statusFilter");
-        const previous = status.value;
-        status.replaceChildren(new Option("All Current Statuses","All"), ...[...new Set(milestones.map(x=>x.status))].sort().map(s=>new Option(label(s),s)));
-        if ([...status.options].some(o=>o.value===previous)) status.value=previous;
-        loaded = true;
-        $("dataSource").textContent = "Dossier API";
-    } catch (error) {
-        console.error("Cannot load dossier reports:",error);
-        loadError = "Unable to load dossier reports. Check the backend connection and access permissions, then refresh.";
-        $("dataSource").textContent = "API unavailable";
+        let response=validate(await apiRequest(endpoint(page)));
+        if(response.totalPages>0&&response.page>=response.totalPages)
+            response=validate(await apiRequest(endpoint(response.totalPages-1)));
+        result=response;currentPage=response.page;
+        $("dataSource").textContent="Audit API";$("dataSource").dataset.live="true";
+    } catch(e) {
+        error=e.message||"Request failed";
+        $("dataSource").textContent="API unavailable";
+        showMessage("Unable to load audit logs: "+error);
     } finally {
-        loading = false;
-        $("refreshReport").disabled = false;
-        renderLogs();
+        loading=false;renderLogs();
     }
 }
+function applyFilters() {
+    if(loading)return;
+    const next=readFilters();
+    if(next.fromDate&&next.toDate&&next.fromDate>next.toDate) {
+        showMessage("From date must not be later than To date.");return;
+    }
+    filters=next;currentPage=0;return refreshReport(0);
+}
 function bindEvents() {
-    const update = () => { currentPage=1; renderLogs(); };
-    $("searchInput").addEventListener("input",update);
-    for (const id of ["roleFilter","categoryFilter","statusFilter","fromDate","toDate"]) $(id).addEventListener("change",update);
+    $("applyFilter").addEventListener("click",applyFilters);
+    for(const id of filterIds)$(id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyFilters();}});
     $("resetFilter").addEventListener("click",()=>{
-        for (const id of ["searchInput","fromDate","toDate"]) $(id).value="";
-        for (const id of ["roleFilter","categoryFilter","statusFilter"]) $(id).value="All";
-        update();
+        for(const id of filterIds)$(id).value="";
+        applyFilters();
     });
-    $("prevPage").addEventListener("click",()=>{ if(currentPage>1){currentPage--;renderLogs();} });
-    $("nextPage").addEventListener("click",()=>{currentPage++;renderLogs();});
+    $("prevPage").addEventListener("click",()=>{if(!loading&&result?.page>0)refreshReport(result.page-1);});
+    $("nextPage").addEventListener("click",()=>{if(!loading&&result&&!result.last&&result.page+1<result.totalPages)refreshReport(result.page+1);});
     $("exportCsv").addEventListener("click",exportSummary);
-    $("refreshReport").addEventListener("click",refreshReport);
-    for (const id of ["closeDialog","doneDialog"]) $(id).addEventListener("click",()=>$("auditDialog").close());
+    $("refreshReport").addEventListener("click",()=>refreshReport());
+    for(const id of ["closeDialog","doneDialog"])$(id).addEventListener("click",()=>$("auditDialog").close());
 }
 async function initializePage() {
-    if (!(await requireRole("admin"))) return;
-    $("auditWorkspace").hidden = false;
-    bindEvents();
-    window.lucide?.createIcons();
-    await Promise.all([
-        refreshReport(),
-        apiRequest("/auth/me").then(user=> {
-            $("adminName").textContent = user?.employeeId || "Admin";
-        }).catch(error=>console.warn("Cannot load admin profile:",error))
-    ]);
+    if(!(await requireRole("admin")))return;
+    $("auditWorkspace").hidden=false;bindEvents();window.lucide?.createIcons();
+    await Promise.all([refreshReport(0),apiRequest("/auth/me").then(user=>{
+        $("adminName").textContent=user?.employeeId||"Admin";
+    }).catch(()=>{})]);
 }
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",initializePage);
-else initializePage();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initializePage,{once:true});else initializePage();

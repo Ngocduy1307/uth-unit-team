@@ -788,3 +788,12 @@
     }
 
 }
+
+.wm-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wm-source { margin: 0 0 14px; color: #64748b; font-size: 13px; overflow-wrap: anywhere; }
+.wm-source[data-error="true"] { color: #b91c1c; }
+.wm-demo-label[data-state="connected"] { background: #e0f4eb; color: #166534; }
+.wm-demo-label[data-state="unavailable"] { background: #fee2e2; color: #991b1b; }
+.wm-content button:disabled { opacity: .5; cursor: not-allowed; }
+.wm-detail-item strong { overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 760px) { .wm-heading { flex-wrap: wrap; } }

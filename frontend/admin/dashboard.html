@@ -8,12 +8,13 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
-    <link rel="stylesheet" href="./dashboard.css">
+    <link rel="stylesheet" href="./dashboard.css?v=20261222-api">
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./admin-sidebar.js?v=20261214c" defer></script>
-    <script type="module" src="./dashboard.js?v=20261216-api"></script>
+    <script type="module" src="./dashboard.js?v=20261222-api"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
 </head>
 
 <body>
@@ -87,7 +88,7 @@
 
                         <strong id="totalUsers">—</strong>
                         <span>Total Users</span>
-                        <small>API unavailable</small>
+                        <small id="usersDetail">Loading...</small>
 
                     </article>
 
@@ -109,8 +110,8 @@
                         </div>
 
                         <strong id="activeWorkflows">—</strong>
-                        <span>Active Workflows</span>
-                        <small>API unavailable</small>
+                        <span>Total Workflows</span>
+                        <small id="workflowsDetail">Loading...</small>
 
                     </article>
 
@@ -122,7 +123,7 @@
 
                         <strong id="workflowIncidents">—</strong>
                         <span>Workflow Incidents</span>
-                        <small>API unavailable</small>
+                        <small id="incidentsDetail">Loading...</small>
 
                     </article>
 
@@ -176,7 +177,7 @@
 
                         <div class="user-distribution"
                              id="userDistribution">
-                            <p>Staff directory API not available yet.</p>
+                            <p>Loading staff distribution...</p>
                         </div>
 
                     </article>
@@ -188,11 +189,11 @@
 
                     <div class="admin-panel-header">
 
-                        <h3>Recent Case Activities</h3>
+                        <h3>Recent Workflow Events</h3>
 
-                        <a href="./reports-audit.html"
+                        <a href="./workflow-monitoring.html"
                            class="admin-view-link">
-                            View all
+                            Workflow Monitoring
                             <i data-lucide="arrow-right"></i>
                         </a>
 
@@ -208,7 +209,7 @@
                                     <th>Role</th>
                                     <th>Activity</th>
                                     <th>Time</th>
-                                    <th>Status</th>
+                                    <th>Dossier ID</th>
                                 </tr>
                             </thead>
 
@@ -219,7 +220,7 @@
                         </table>
 
                     </div>
-                    <p>Shows the latest submission and review timestamps recorded on dossiers. Full audit events require a separate API.</p>
+                    <p id="activitySource" class="admin-source-note"></p>
 
                 </section>
 
@@ -244,7 +245,7 @@
 
                             <div>
                                 <strong>Backend API</strong>
-                                <span>Dossier endpoint</span>
+                                <span>Backend health endpoint</span>
                             </div>
 
                             <span id="backendHealth" class="health-status">
@@ -261,11 +262,11 @@
 
                             <div>
                                 <strong>Database</strong>
-                                <span>PostgreSQL</span>
+                                <span>No dedicated health endpoint</span>
                             </div>
 
                             <span class="health-status">
-                                Not checked
+                                Not reported
                             </span>
 
                         </div>
@@ -281,7 +282,7 @@
                                 <span>Camunda</span>
                             </div>
 
-                            <span class="health-status">
+                            <span id="camundaHealth" class="health-status">
                                 Not checked
                             </span>
 

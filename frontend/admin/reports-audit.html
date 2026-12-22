@@ -10,13 +10,14 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
-    <link rel="stylesheet" href="./reports-audit.css">
+    <link rel="stylesheet" href="./reports-audit.css?v=20261222-api">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 
     <script src="./admin-sidebar.js" defer></script>
 
-    <script type="module" src="./reports-audit.js?v=20261216-api"></script>
+    <script type="module" src="./reports-audit.js?v=20261222-api"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
     <style>.ra-content { background: transparent !important; } .ra-content[hidden] { display: none !important; }</style>
 </head>
@@ -76,11 +77,11 @@
                 <div class="ra-heading">
 
                     <p>
-                        Reports from recorded dossier milestones. System audit logs are not available.
+                        Search and review recorded system audit events.
                     </p>
 
                     <span class="ra-demo-label" id="dataSource">
-                        Dossier API
+                        Audit API
                     </span>
 
                 </div>
@@ -97,7 +98,7 @@
 
                         <strong id="totalActivities">--</strong>
 
-                        <span>Recorded Milestones</span>
+                        <span>Matching Audit Logs</span>
 
                     </article>
 
@@ -109,19 +110,19 @@
 
                         <strong id="successfulActivities">--</strong>
 
-                        <span>Submissions Recorded</span>
+                        <span>Logs on Current Page</span>
 
                     </article>
 
                     <article class="ra-stat-card ra-failed">
 
                         <div class="ra-stat-icon">
-                            <i data-lucide="clipboard-check"></i>
+                            <i data-lucide="users"></i>
                         </div>
 
                         <strong id="failedActivities">--</strong>
 
-                        <span>Reviews Recorded</span>
+                        <span>Actors on Current Page</span>
 
                     </article>
 
@@ -135,10 +136,10 @@
 
                         <div>
 
-                            <h2>Case Activity Report</h2>
+                            <h2>Audit Log Report</h2>
 
                             <p>
-                                Based on stored creation, submission and review timestamps; not a full audit trail.
+                                Filter recorded audit events and inspect field changes.
                             </p>
 
                         </div>
@@ -149,7 +150,7 @@
 
                             <i data-lucide="download"></i>
 
-                            Export Summary CSV
+                            Export Page Summary CSV
 
                         </button>
 
@@ -158,44 +159,16 @@
                     <!-- SEARCH & FILTER -->
 
                     <div class="ra-filter-bar">
-
                         <div class="ra-search">
-
                             <i data-lucide="search"></i>
-
-                            <input type="search"
-                                   id="searchInput"
-                                   placeholder="Search activities..."
-                                   aria-label="Search activities">
-
+                            <input type="search" id="dossierFilter" placeholder="Dossier ID" aria-label="Filter by dossier ID">
                         </div>
-
-                        <select id="roleFilter"
-                                aria-label="Filter by associated role">
-
-                            <option value="All">All Associated Roles</option>
-                            <option value="Maker">Maker</option>
-                            <option value="Checker">Checker</option>
-                            <option value="Unknown">Unknown</option>
-
-                        </select>
-
-                        <select id="categoryFilter"
-                                aria-label="Filter by category">
-
-                            <option value="All">All Categories</option>
-                            <option value="Case Management">Case Management</option>
-                            <option value="Review">Review</option>
-
-                        </select>
-
-                        <select id="statusFilter"
-                                aria-label="Filter by current case status">
-
-                            <option value="All">All Statuses</option>
-
-                        </select>
-
+                        <div class="ra-search">
+                            <input type="search" id="actorFilter" placeholder="Actor ID" aria-label="Filter by actor ID">
+                        </div>
+                        <div class="ra-search">
+                            <input type="search" id="actionFilter" placeholder="Action (exact value)" aria-label="Filter by action">
+                        </div>
                     </div>
 
                     <!-- DATE FILTER -->
@@ -217,6 +190,10 @@
                             <input type="date" id="toDate">
 
                         </label>
+
+                        <button id="applyFilter" class="ra-primary-btn" type="button">
+                            <i data-lucide="filter"></i> Apply Filters
+                        </button>
 
                         <button id="resetFilter"
                                 class="ra-secondary-btn"
@@ -249,11 +226,11 @@
 
                                     <th>Case ID</th>
                                     <th>Timestamp</th>
-                                    <th>Assigned Staff</th>
-                                    <th>Associated Role</th>
-                                    <th>Activity</th>
-                                    <th>Category</th>
-                                    <th>Current Case Status</th>
+                                    <th>Actor ID</th>
+                                    <th>Actor Role</th>
+                                    <th>Event</th>
+                                    <th>Entity</th>
+                                    <th>Field</th>
                                     <th>Action</th>
 
                                 </tr>
@@ -271,7 +248,7 @@
                     <div class="ra-footer">
 
                         <span id="resultCount">
-                            Showing 0 milestones
+                            Loading audit logs...
                         </span>
 
                         <div class="ra-pagination">
@@ -308,10 +285,10 @@
 
                     <div>
 
-                        <strong>Audit API Availability</strong>
+                        <strong>Audit Log Coverage</strong>
 
                         <p>
-                            Authentication logs, failed actions, and historical actor identities require a dedicated backend audit API. This report is read-only.
+                            This read-only report shows events recorded by the backend. Success/failure status and completeness of authentication logs are not supplied by this API.
                         </p>
 
                     </div>
@@ -334,7 +311,7 @@
 
             <div>
 
-                <h2 id="dialogTitle">Milestone Details</h2>
+                <h2 id="dialogTitle">Audit Log Details</h2>
 
                 <p id="dialogLogId"></p>
 
@@ -360,14 +337,14 @@
 
         <section class="ra-description">
 
-            <h3>Description</h3>
+            <h3>Reason</h3>
 
             <p id="dialogDescription"></p>
 
         </section>
 
         <p class="ra-note">
-            Source: stored dossier fields. Assigned staff is not evidence of who performed an action.
+            Source: Audit Logs API. Before/after values and actor details are shown as recorded.
         </p>
 
         <div class="ra-dialog-footer">

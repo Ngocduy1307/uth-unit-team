@@ -9,11 +9,12 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
-    <link rel="stylesheet" href="./workflow-monitoring.css">
+    <link rel="stylesheet" href="./workflow-monitoring.css?v=20261222-api">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./admin-sidebar.js" defer></script>
-    <script type="module" src="./workflow-monitoring.js?v=20261216-api"></script>
+    <script type="module" src="./workflow-monitoring.js?v=20261222-api"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
 </head>
 
 <body>
@@ -74,9 +75,10 @@
                         process instances and incidents.
                     </p>
 
-                    <span class="wm-demo-label">
-                        Demo data
-                    </span>
+                    <div class="wm-header-actions">
+                        <span class="wm-demo-label" id="workflowConnection">Loading...</span>
+                        <button type="button" class="wm-secondary-btn" id="refreshWorkflow"><i data-lucide="refresh-cw"></i> Refresh</button>
+                    </div>
 
                 </div>
 
@@ -104,7 +106,7 @@
 
                         <strong id="activeInstances">--</strong>
 
-                        <span>Active Instances</span>
+                        <span>Pending Approval</span>
 
                     </article>
 
@@ -116,7 +118,7 @@
 
                         <strong id="completedInstances">--</strong>
 
-                        <span>Completed</span>
+                        <span>Approved Cases</span>
 
                     </article>
 
@@ -128,7 +130,7 @@
 
                         <strong id="openIncidents">--</strong>
 
-                        <span>Open Incidents</span>
+                        <span>Reported Incidents</span>
 
                     </article>
 
@@ -246,7 +248,7 @@
                         <span>
                             Simplified business workflow.
                             Corrections may return the case to Maker.
-                            Actual BPMN execution is not connected.
+                            Illustrative business flow; execution details below come from the monitoring API.
                         </span>
 
                     </div>
@@ -278,7 +280,7 @@
                             Incidents
 
                             <span id="incidentTabCount"
-                                  class="wm-tab-count">0</span>
+                                  class="wm-tab-count">—</span>
 
                         </button>
 
@@ -306,7 +308,7 @@
                                 <h2>Process Instances</h2>
 
                                 <p>
-                                    Track workflow execution and current tasks.
+                                    Workflow records linked to dossiers and their reported current tasks.
                                 </p>
 
                             </div>
@@ -318,6 +320,7 @@
 
                         </div>
 
+                        <p class="wm-source" role="status" id="instancesSource"></p>
                         <div class="wm-filter-bar">
 
                             <div class="wm-search">
@@ -332,14 +335,8 @@
                             </div>
 
                             <select id="instanceStatusFilter"
-                                    aria-label="Filter instance status">
-
+                                    aria-label="Filter dossier status">
                                 <option value="All">All Statuses</option>
-                                <option value="Active">Active</option>
-                                <option value="Waiting">Waiting</option>
-                                <option value="Completed">Completed</option>
-                                <option value="Incident">Incident</option>
-
                             </select>
 
                             <button id="resetInstances"
@@ -362,8 +359,8 @@
                                         <th>Instance ID</th>
                                         <th>Case ID</th>
                                         <th>Current Task</th>
-                                        <th>Started At</th>
-                                        <th>Status</th>
+                                        <th>Submitted At</th>
+                                        <th>Dossier Status</th>
                                         <th>Action</th>
                                     </tr>
                                 </thead>
@@ -417,7 +414,7 @@
                                 <h2>Workflow Incidents</h2>
 
                                 <p>
-                                    Monitor technical execution errors.
+                                    Monitor incidents reported by the backend.
                                 </p>
 
                             </div>
@@ -436,6 +433,7 @@
 
                         </div>
 
+                        <p class="wm-source" role="status" id="incidentsSource"></p>
                         <div class="wm-filter-bar">
 
                             <div class="wm-search">
@@ -450,11 +448,9 @@
                             </div>
 
                             <select id="incidentStatusFilter"
-                                    aria-label="Filter incident status">
+                                    aria-label="Filter incident severity">
 
-                                <option value="All">All Statuses</option>
-                                <option value="Open">Open</option>
-                                <option value="Resolved">Resolved</option>
+                                <option value="All">All Severities</option>
 
                             </select>
 
@@ -466,12 +462,12 @@
 
                                 <thead>
                                     <tr>
-                                        <th>Incident ID</th>
+                                        <th>Instance Key</th>
                                         <th>Case ID</th>
-                                        <th>Failed Task</th>
-                                        <th>Error Type</th>
+                                        <th>Message</th>
+                                        <th>Incident Type</th>
                                         <th>Detected At</th>
-                                        <th>Status</th>
+                                        <th>Severity</th>
                                         <th>Action</th>
                                     </tr>
                                 </thead>
@@ -503,13 +499,14 @@
                                 <h2>Workflow Event Logs</h2>
 
                                 <p>
-                                    View process execution history.
+                                    View recent workflow events recorded in audit logs.
                                 </p>
 
                             </div>
 
                         </div>
 
+                        <p class="wm-source" role="status" id="eventsSource"></p>
                         <div class="wm-filter-bar">
 
                             <div class="wm-search">
@@ -525,15 +522,7 @@
 
                             <select id="eventTypeFilter"
                                     aria-label="Filter event type">
-
                                 <option value="All">All Events</option>
-                                <option value="Process Started">Process Started</option>
-                                <option value="Task Completed">Task Completed</option>
-                                <option value="Task Waiting">Task Waiting</option>
-                                <option value="Incident Created">Incident Created</option>
-                                <option value="Incident Resolved">Incident Resolved</option>
-                                <option value="Process Completed">Process Completed</option>
-
                             </select>
 
                         </div>
@@ -545,10 +534,10 @@
                                 <thead>
                                     <tr>
                                         <th>Timestamp</th>
-                                        <th>Instance ID</th>
+                                        <th>Actor</th>
                                         <th>Case ID</th>
                                         <th>Event</th>
-                                        <th>Source</th>
+                                        <th>Actor Role</th>
                                         <th>Description</th>
                                     </tr>
                                 </thead>
@@ -611,7 +600,7 @@
              class="wm-info-box"></div>
 
         <p class="wm-note">
-            Demo information only.
+            Read-only monitoring.
             No workflow execution commands are available.
         </p>
 

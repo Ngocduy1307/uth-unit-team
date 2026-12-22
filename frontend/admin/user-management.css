@@ -762,3 +762,17 @@
         flex: 1;
     }
 }
+
+/* Account management controls */
+.um-role-admin { background: #e0f2fe; color: #0369a1; }
+.um-status-unknown { background: #f1f5f9; color: #64748b; }
+.um-role-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.um-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.um-view-btn.um-lock { background: #fff0df; color: #92400e; }
+.um-view-btn.um-unlock { background: #e0f4eb; color: #166534; }
+.um-content button:disabled, .um-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+.um-form-group[hidden] { display: none; }
+.um-message-error { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+#refreshStaff { margin-bottom: 12px; }
+#dataSource[data-live="true"] { background: #e0f4eb; color: #166534; }
+@media (max-width: 760px) { .um-role-grid { grid-template-columns: 1fr; } }

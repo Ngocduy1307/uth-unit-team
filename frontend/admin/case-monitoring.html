@@ -9,11 +9,12 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./admin-sidebar.css">
-    <link rel="stylesheet" href="./case-monitoring.css">
+    <link rel="stylesheet" href="./case-monitoring.css?v=20261222">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./admin-sidebar.js" defer></script>
-    <script type="module" src="./case-monitoring.js?v=20261216-api"></script>
+    <script type="module" src="./case-monitoring.js?v=20261222-history"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
 </head>
 
 <body>
@@ -67,7 +68,7 @@
                         Monitor customer cases and review progress.
                     </p>
 
-                    <span class="cm-demo-label">Demo data</span>
+                    <span class="cm-demo-label">Backend API</span>
 
                 </div>
 
@@ -320,8 +321,13 @@
 
         </section>
 
+        <section class="cm-detail-section">
+            <h3>Review History</h3>
+            <div id="reviewHistory" class="cm-history" aria-live="polite"></div>
+        </section>
+
         <p class="cm-note">
-            Demo information for monitoring purposes only.
+            Read-only monitoring information.
             Administrators cannot modify financial results
             or approve credit applications from this page.
         </p>
