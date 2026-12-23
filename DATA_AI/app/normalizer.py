@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
 
@@ -81,10 +82,14 @@ def normalize_date(value: str | None) -> str | None:
     if not raw:
         return None
 
-    # ISO timestamps are common in exported CSVs; retain only their calendar day.
+    # ISO timestamps may be UTC/offset-aware. Convert aware values to the
+    # product's Vietnam business timezone before deriving the calendar date.
+    # Date-only and naive timestamps retain their supplied calendar date.
     iso_candidate = raw.replace("Z", "+00:00")
     try:
         parsed_datetime = datetime.fromisoformat(iso_candidate)
+        if parsed_datetime.tzinfo is not None:
+            parsed_datetime = parsed_datetime.astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
         return parsed_datetime.date().isoformat()
     except ValueError:
         pass

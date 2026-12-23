@@ -96,8 +96,33 @@ def get_ocr_catalog() -> dict[str, Any]:
             for name, patterns in FIELD_PATTERNS.items()
         ],
         "field_count": len(FIELD_PATTERNS),
+        "core_critical_field_count": 20,
+        "period_anchor_fields": ["pay_period_start", "pay_period_end"],
         "layout_profile_count": len(LAYOUT_PROFILES),
+        "source_formats": ["PDF_DIGITAL", "PDF_SCANNED", "PDF_MIXED", "IMAGE_SCANNED", "CSV", "UNKNOWN"],
+        "source_format_note": "Observed file/processing format only; not a bank-approved layout classification.",
     }
+
+
+def classify_source_format(filename: str, words: list[dict[str, Any]] | None = None) -> str:
+    suffix = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else ""
+    if suffix == "csv":
+        return "CSV"
+    if suffix in {"jpg", "jpeg", "png"}:
+        return "IMAGE_SCANNED"
+    if suffix == "pdf":
+        methods = {str(word.get("extraction_method")) for word in (words or [])}
+        methods.discard("None")
+        native = "PDF_TEXT_LAYER" in methods
+        scanned = "TESSERACT_OCR" in methods
+        if native and scanned:
+            return "PDF_MIXED"
+        if native:
+            return "PDF_DIGITAL"
+        if scanned:
+            return "PDF_SCANNED"
+        return "PDF_UNKNOWN"
+    return "UNKNOWN"
 
 
 def normalize_text(value: str) -> str:
@@ -154,8 +179,15 @@ def _normalize_field(field_name: str, raw: str) -> tuple[dict[str, Any] | None, 
         date_value = normalize_date(raw)
         return ({"date": date_value}, "VALID") if date_value else (None, "INVALID_FORMAT")
     if field_name in identifier_fields:
-        digits = re.sub(r"\D", "", raw)
-        return ({"last4": digits[-4:]}, "VALID") if len(digits) >= 4 else (None, "INVALID_FORMAT")
+        # Identifiers are strings, never numbers: leading zeroes and masking
+        # characters are significant. Keep the normalized value in the
+        # restricted evidence store; API/log access remains role-controlled.
+        value = re.sub(r"[\s-]+", "", raw).upper()
+        if field_name == "account_number":
+            valid = bool(re.fullmatch(r"[0-9X*]{6,30}", value))
+        else:
+            valid = bool(re.fullmatch(r"[0-9X*]{8,20}", value))
+        return ({"value": value}, "VALID") if valid else (None, "INVALID_FORMAT")
     if field_name == "phone_number":
         digits = re.sub(r"\D", "", raw)
         if len(digits) not in {10, 11} or not digits.startswith("0"):
@@ -171,7 +203,23 @@ def _normalize_field(field_name: str, raw: str) -> tuple[dict[str, Any] | None, 
         if code not in {"VND", "USD"}:
             return None, "INVALID_FORMAT"
         return {"code": code}, "VALID"
-    return {"value": raw}, "FORMAT_UNCHECKED"
+    # Text identifiers/names are normalized as Unicode strings, never cast to
+    # numeric values. NFKC preserves Vietnamese diacritics while normalizing
+    # visually equivalent compatibility characters.
+    text = unicodedata.normalize("NFKC", str(raw or ""))
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text or any(unicodedata.category(ch) in {"Cc", "Cf"} for ch in text):
+        return None, "INVALID_FORMAT"
+    if field_name in {"employee_id"}:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{2,40}", text):
+            return None, "INVALID_FORMAT"
+    elif field_name in {"account_holder_name", "bank_name", "employer_name", "employee_name", "branch_name"}:
+        if len(text) < 2 or len(text) > 120:
+            return None, "INVALID_FORMAT"
+    elif field_name == "statement_period":
+        if len(text) < 4 or len(text) > 80:
+            return None, "INVALID_FORMAT"
+    return {"value": text}, "VALID"
 
 
 def _group_words_into_lines(page_words: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:

@@ -173,10 +173,18 @@ def build_summary_pdf(manifest: dict) -> bytes:
 
 
 def build_export_zip(*, manifest: dict, analysis_snapshot: dict,
-                     evidence_rows: list[dict]) -> tuple[bytes, dict]:
-    """Return ZIP bytes and per-entry SHA-256 map; manifest is self-describing."""
+                     evidence_rows: list[dict], evidence_files: list[dict] | None = None,
+                     source_lineage: dict | None = None) -> tuple[bytes, dict]:
+    """Build a reproducible review package, optionally embedding verified originals.
+
+    `evidence_files` entries are {document_id, filename, sha256, content}. The
+    function verifies every byte string before adding it, and never trusts the
+    caller's filename as a ZIP path. Omitting optional arguments preserves the
+    older four-entry package contract for existing callers.
+    """
     csv_buffer = io.StringIO(newline="")
-    columns = ["document_id", "filename", "mime_type", "file_size", "sha256", "document_type", "evidence_status", "processing_status"]
+    columns = ["document_id", "filename", "mime_type", "file_size", "sha256", "document_type",
+               "source_format", "evidence_status", "processing_status"]
     writer = csv.DictWriter(csv_buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
     for row in evidence_rows:
@@ -185,8 +193,40 @@ def build_export_zip(*, manifest: dict, analysis_snapshot: dict,
         "analysis.json": canonical_json_bytes(analysis_snapshot),
         "evidence.csv": csv_buffer.getvalue().encode("utf-8-sig"),
     }
+    source_file_entries = []
+    seen_document_ids = set()
+    for item in evidence_files or []:
+        document_id = str(item.get("document_id", "")).strip()
+        filename = str(item.get("filename", "evidence.bin"))
+        expected_sha = str(item.get("sha256", "")).lower()
+        content = item.get("content")
+        if not document_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", document_id) or document_id in seen_document_ids:
+            raise ValueError("evidence_files must have unique, path-safe document_id values")
+        if not isinstance(content, bytes) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+            raise ValueError("evidence_files require bytes content and a valid SHA-256")
+        actual_sha = sha256_bytes(content)
+        if actual_sha != expected_sha:
+            raise ValueError(f"evidence file hash mismatch for document {document_id}")
+        # Use only a leaf name; never allow traversal, drive prefixes or control chars.
+        leaf = filename.replace("\\", "/").split("/")[-1]
+        leaf = "".join(ch for ch in leaf if ch >= " " and ch not in {"\x7f", ":"}).strip(" .")[:180]
+        if not leaf:
+            leaf = "evidence.bin"
+        archive_name = f"originals/{document_id}/{leaf}"
+        if archive_name in files:
+            raise ValueError("duplicate original evidence archive path")
+        files[archive_name] = content
+        seen_document_ids.add(document_id)
+        source_file_entries.append({"document_id": document_id, "archive_path": archive_name,
+                                    "original_filename": filename, "archive_filename": leaf, "sha256": actual_sha,
+                                    "file_size": len(content)})
+    if source_lineage is not None:
+        files["source_lineage.json"] = canonical_json_bytes(source_lineage)
     file_hashes = {name: sha256_bytes(content) for name, content in files.items()}
     final_manifest = dict(manifest)
+    final_manifest["source_files"] = source_file_entries
+    final_manifest["source_file_count"] = len(source_file_entries)
+    final_manifest["source_lineage_included"] = source_lineage is not None
     final_manifest["package_files"] = file_hashes
     files["summary.pdf"] = build_summary_pdf(final_manifest)
     file_hashes["summary.pdf"] = sha256_bytes(files["summary.pdf"])

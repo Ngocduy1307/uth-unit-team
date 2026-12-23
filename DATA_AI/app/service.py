@@ -13,8 +13,8 @@ from app.ocr import extract_words
 from app.classifier import classify_transaction
 from app.normalizer import parse_vnd, normalize_date
 from app.document_intelligence import (
-    classify_document, extract_labeled_fields, PIPELINE_VERSION,
-    FIELD_CATALOG_VERSION, LAYOUT_CATALOG_VERSION,
+    classify_document, classify_source_format, extract_labeled_fields, PIPELINE_VERSION,
+    FIELD_CATALOG_VERSION, LAYOUT_CATALOG_VERSION, FIELD_CONFIDENCE_THRESHOLD,
 )
 from app.evidence_reconciliation import (
     calculate_manifest_entry_hash, transaction_fingerprint, duplicate_pair_key, verify_manifest_chain,
@@ -646,6 +646,8 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
         page_text = "\n".join(" ".join(words_by_page.get(page, []))
                                for page in range(1, page_count + 1))
         classification = classify_document(page_text, doc.original_filename)
+        source_format = classify_source_format(doc.original_filename, words)
+        doc.source_format = source_format
         doc.document_type = classification["document_type"]
         doc.layout_code = classification["layout_code"]
         # Load this document's persisted OCR keys once. The previous implementation
@@ -691,6 +693,30 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
             persisted_fields.append(field_row)
         db.flush()
         payroll_candidates = create_payroll_evidence_candidates(db, doc, persisted_fields)
+        low_confidence_alert_count = 0
+        for field_row in persisted_fields:
+            abstain_reasons = set((field_row.abstain_reason or "").split(","))
+            is_low_confidence = float(field_row.confidence or 0) < FIELD_CONFIDENCE_THRESHOLD
+            is_uncalibrated = field_row.confidence_basis in {
+                "OCR_ENGINE_UNCALIBRATED", "NATIVE_TEXT_LAYER_UNCALIBRATED", "UNKNOWN"}
+            requires_attention = is_low_confidence or is_uncalibrated or field_row.extraction_decision == "ABSTAIN"
+            if requires_attention:
+                status = ("LOW_CONFIDENCE" if is_low_confidence else
+                          "UNCALIBRATED" if is_uncalibrated or "CONFIDENCE_NOT_CALIBRATED" in abstain_reasons else
+                          "INVALID_OR_UNANCHORED")
+                _quality_issue(
+                    db, case.id, doc.id, "OCR_FIELD_CONFIDENCE_ALERT",
+                    "HIGH" if is_low_confidence else "MEDIUM",
+                    "Trường OCR cần Maker xác minh; không được dùng như dữ liệu đã xác nhận.",
+                    {"document_id": str(doc.id), "field_id": str(field_row.id),
+                     "field_name": field_row.field_name, "confidence": float(field_row.confidence or 0),
+                     "confidence_threshold": FIELD_CONFIDENCE_THRESHOLD,
+                     "confidence_status": status, "confidence_basis": field_row.confidence_basis,
+                     "abstain_reason": field_row.abstain_reason,
+                     "page_number": field_row.page_number, "bbox": field_row.bbox,
+                     "coordinate_space": field_row.coordinate_space, "source_line": field_row.source_line},
+                )
+                low_confidence_alert_count += 1
         source_code = f"GENERIC_{doc.document_type}"
         _ensure_source_inventory(db, source_code, f"Generic {doc.document_type} OCR source",
             "OCR_DOCUMENT", {"layout_code": doc.layout_code, "approval": "provisional heuristic"})
@@ -703,6 +729,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
                 "Chưa nhận diện được loại chứng từ; cần Maker xác minh.",
                 {"document_id": str(doc.id), "page_count": page_count})
         low_confidence = sum(1 for w in words if w["confidence"] < 0.85)
+        low_confidence_token_ratio = (low_confidence / len(words)) if words else None
         if low_confidence:
             _quality_issue(db, case.id, doc.id, "OCR_LOW_CONFIDENCE", "MEDIUM",
                 f"Có {low_confidence}/{len(words)} token OCR có confidence dưới 0.85.",
@@ -715,7 +742,13 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
         doc.processing_status = "COMPLETED"
         abstained_fields = [item for item in extracted if item.get("extraction_decision") == "ABSTAIN"]
         summary = {"ocr_word_count": len(words), "page_count": page_count,
+            "source_format": source_format,
+            "format_classifier_status": "OBSERVED_PROCESSING_FORMAT_ONLY",
             "document_type": classification["document_type"], "layout_code": classification["layout_code"],
+            "layout_match_status": "GENERIC_FAMILY_ONLY_NOT_BANK_APPROVED" if classification["document_type"] != "UNKNOWN" else "UNMAPPED_DOCUMENT_FAMILY",
+            "low_confidence_token_count": low_confidence,
+            "low_confidence_token_ratio": round(low_confidence_token_ratio, 4) if low_confidence_token_ratio is not None else None,
+            "token_confidence_calibration": "UNCALIBRATED_ENGINE_SIGNAL_ONLY",
             "layout_profile_id": classification.get("layout_profile_id"),
             "classification_confidence": classification["confidence"],
             "classification_confidence_basis": classification.get("confidence_basis"),
@@ -723,6 +756,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
             "classification_abstain_reason": classification.get("abstain_reason"),
             "extracted_field_count": len(extracted), "abstained_field_count": len(abstained_fields),
             "suggested_field_count": len(extracted) - len(abstained_fields),
+            "low_confidence_alert_count": low_confidence_alert_count,
             "field_catalog_version": FIELD_CATALOG_VERSION,
             "layout_catalog_version": LAYOUT_CATALOG_VERSION,
             "maker_review_required": True,
@@ -887,7 +921,7 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
                 _quality_issue(db, case.id, doc.id, "TRANSACTION_AMOUNT_MISSING_OR_INVALID", "HIGH",
                     "Số tiền giao dịch thiếu hoặc không đọc được.",
                     {"document_id": str(doc.id), "source_row": row_no, "source_column": "amount"})
-            category, confidence, _ = classify_transaction(desc, float(amount) if amount is not None else None, direction)
+            category, confidence, _ = classify_transaction(desc, amount, direction)
             existing_source_row = existing_document_rows.get(row_no)
             if existing_source_row is not None:
                 seen_source_rows.add(row_no)
@@ -969,11 +1003,15 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
             )
 
     doc.document_type = "BANK_STATEMENT"
+    doc.source_format = "CSV"
     doc.layout_code = "GENERIC_BANK_CSV"
     doc.processing_status = "COMPLETED"
     summary = {"transaction_rows_imported": inserted, "transaction_rows_reused": reused_rows,
         "reprocess_conflicts": reprocess_conflicts, "duplicate_candidates": duplicate_candidates,
         "missing_or_invalid_dates": missing_date, "missing_or_invalid_amounts": missing_amount,
+        "source_format": "CSV",
+        "format_classifier_status": "OBSERVED_PROCESSING_FORMAT_ONLY",
+        "layout_match_status": "GENERIC_SCHEMA_ONLY",
         "layout_profile_id": "GENERIC_BANK_STATEMENT_CSV",
         "layout_catalog_version": LAYOUT_CATALOG_VERSION,
         "field_catalog_version": FIELD_CATALOG_VERSION,

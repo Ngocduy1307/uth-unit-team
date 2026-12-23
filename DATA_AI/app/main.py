@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
+from decimal import Decimal
 from pathlib import Path
 import secrets
 from contextlib import asynccontextmanager
@@ -10,7 +11,8 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, get_session_factory
 from app import models, repository, service
-from app.schemas import (CaseCreate, CaseOut, DocumentOut, OCRCatalogOut,
+from app.document_intelligence import _normalize_field as _normalize_ocr_field
+from app.schemas import (CaseCreate, CaseOut, DocumentOut, OCRCatalogOut, OCRFieldCorrectionIn,
                           EvidenceReconciliationIn, EvidenceReviewIn,
                           GovernanceFreezeIn, GovernanceCheckerReviewIn, OverrideRequestIn,
                           NamedAuthorityReviewIn, OverrideWithdrawIn, WorkflowBindingIn,
@@ -724,7 +726,8 @@ def export_history(staff=Depends(require_export_staff), db: Session = Depends(ge
              "created_at": r.created_at} for r in rows]
 
 # ---- Customer / staff / configurable form management ----------------------
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
+from decimal import Decimal
 from pathlib import Path
 from app.schemas import CustomerCreate, CustomerUpdate, LoanApplicationCreate, StaffSyncIn, FormDefinitionUpdate, BankOrganizationIn, BankBranchIn
 
@@ -1213,6 +1216,346 @@ def create_bank_branch(bank_id: UUID, payload: BankBranchIn, db: Session = Depen
     return {"id": str(branch.id), "bank_id": str(bank.id), "branch_code": branch.branch_code,
         "branch_name": branch.branch_name, "status": branch.status}
 
+# ---- OCR Maker correction history and Shadow quality ----------------------
+@app.post("/api/v1/cases/{case_id}/fields/{field_id}/corrections", status_code=201,
+          tags=["data-ai-input-review"], dependencies=[Depends(require_internal_token)])
+def create_ocr_field_correction(
+    case_id: UUID, field_id: UUID, payload: OCRFieldCorrectionIn, db: Session = Depends(get_db),
+    x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+    x_bank_id: str | None = Header(default=None),
+):
+    """Append a Maker correction; preserve OCR raw value and invalidate dependent payroll review."""
+    case, actor, roles = _workflow_case_context(
+        case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER"})
+    require_governance_role(actor, roles, "MAKER")
+    _lock = db.query(models.Case).filter_by(id=case_id).with_for_update().first()
+    _v10_assert_case_mutable(db, case_id)
+    field = (db.query(models.ExtractedField)
+             .join(models.Document, models.Document.id == models.ExtractedField.document_id)
+             .filter(models.ExtractedField.id == field_id, models.Document.case_id == case_id)
+             .with_for_update().first())
+    if field is None:
+        raise HTTPException(404, "Extracted field not found in this case")
+    from app.document_intelligence import FIELD_PATTERNS
+    if field.field_name not in FIELD_PATTERNS:
+        raise HTTPException(409, "Only mapped OCR schema fields can receive Maker corrections")
+    document = db.query(models.Document).filter_by(id=field.document_id, case_id=case_id).first()
+    if document is None:
+        raise HTTPException(404, "Source document not found in this case")
+    try:
+        normalized, validation_status = _normalize_ocr_field(field.field_name, payload.corrected_raw_value)
+    except (ValueError, TypeError):
+        normalized, validation_status = None, "INVALID_FORMAT"
+    if normalized is None or validation_status != "VALID":
+        raise HTTPException(422, "Corrected value does not satisfy the field's normalization contract")
+
+    before = {
+        "raw_value": field.raw_value,
+        "normalized_value": field.normalized_value,
+        "validation_status": field.validation_status,
+    }
+    after = {
+        "raw_value": payload.corrected_raw_value,
+        "normalized_value": normalized,
+        "validation_status": validation_status,
+    }
+    if before["raw_value"] == after["raw_value"] and before["normalized_value"] == after["normalized_value"]:
+        raise HTTPException(409, "Corrected value is identical to the currently effective value")
+
+    correction = models.OCRFieldCorrection(
+        case_id=case_id, document_id=document.id, field_id=field.id, field_name=field.field_name,
+        original_raw_value=field.raw_value, original_normalized_value=field.normalized_value,
+        corrected_raw_value=payload.corrected_raw_value, corrected_normalized_value=normalized,
+        original_value_sha256=sha256_json(before), corrected_value_sha256=sha256_json(after),
+        reason=payload.reason, corrected_by=actor, training_eligible=False,
+    )
+    db.add(correction)
+    db.flush()
+
+    # Keep field.raw_value as the immutable OCR observation. Only the effective
+    # normalized value changes; confidence and extraction decision remain OCR facts.
+    field.normalized_value = normalized
+    field.validation_status = validation_status
+    field.review_status = "NEEDS_REVIEW"
+
+    dependent_payroll = (db.query(models.PayrollEvidence).filter(
+        models.PayrollEvidence.case_id == case_id,
+        or_(models.PayrollEvidence.gross_amount_field_id == field.id,
+            models.PayrollEvidence.net_amount_field_id == field.id,
+            models.PayrollEvidence.payment_date_field_id == field.id,
+            models.PayrollEvidence.pay_period_start_field_id == field.id,
+            models.PayrollEvidence.pay_period_end_field_id == field.id),
+    ).with_for_update().all())
+    for payroll in dependent_payroll:
+        if payroll.gross_amount_field_id == field.id:
+            payroll.gross_amount = Decimal(str(normalized["amount_vnd"]))
+        if payroll.net_amount_field_id == field.id:
+            payroll.net_amount = Decimal(str(normalized["amount_vnd"]))
+        if payroll.payment_date_field_id == field.id:
+            payroll.payment_date = date.fromisoformat(normalized["date"])
+        if payroll.pay_period_start_field_id == field.id:
+            payroll.pay_period_start = date.fromisoformat(normalized["date"])
+        if payroll.pay_period_end_field_id == field.id:
+            payroll.pay_period_end = date.fromisoformat(normalized["date"])
+        payroll.evidence_status = "NEEDS_REVIEW"
+        payroll.reviewed_by = None
+        payroll.reviewed_at = None
+
+    # A source correction invalidates prior payroll-to-bank review decisions.
+    # Re-score each existing pair against the corrected payroll evidence, but
+    # never auto-confirm a match. Historical Maker decisions remain in the
+    # append-only case input review/audit history.
+    refreshed_match_count = 0
+    stale_match_count = 0
+    if dependent_payroll:
+        payroll_ids = [row.id for row in dependent_payroll]
+        candidates = (db.query(models.EarningMatchCandidate)
+                      .filter(models.EarningMatchCandidate.case_id == case_id,
+                              models.EarningMatchCandidate.payroll_evidence_id.in_(payroll_ids))
+                      .with_for_update().all())
+        transaction_ids = {row.transaction_id for row in candidates}
+        transactions = ({row.id: row for row in db.query(models.Transaction).filter(
+            models.Transaction.case_id == case_id,
+            models.Transaction.id.in_(transaction_ids)).all()} if transaction_ids else {})
+        from app.ledger import payroll_transaction_match_score
+        payroll_by_id = {row.id: row for row in dependent_payroll}
+        for candidate in candidates:
+            payroll = payroll_by_id[candidate.payroll_evidence_id]
+            transaction = transactions.get(candidate.transaction_id)
+            payroll_date = payroll.payment_date or payroll.pay_period_end
+            payroll_amount = payroll.net_amount if payroll.net_amount is not None else payroll.gross_amount
+            transaction_date = transaction.transaction_date if transaction else None
+            try:
+                score, reasons = payroll_transaction_match_score(
+                    Decimal(payroll_amount) if payroll_amount is not None else None,
+                    payroll_date,
+                    Decimal(transaction.amount_vnd) if transaction and transaction.amount_vnd is not None else None,
+                    transaction_date,
+                )
+            except (TypeError, ValueError):
+                score, reasons = 0.0, ["INVALID_SOURCE_AFTER_CORRECTION"]
+            candidate.similarity_score = score
+            candidate.match_reasons = ["SOURCE_FIELD_CORRECTED", *reasons]
+            candidate.review_status = "SUGGESTED" if score > 0 else "STALE_SOURCE_CORRECTED"
+            refreshed_match_count += 1
+            stale_match_count += int(score <= 0)
+        # Discover newly possible pairs after corrected amount/date, without
+        # duplicating any existing payroll/transaction pair.
+        from app.ledger import generate_payroll_match_candidates
+        new_match_count = generate_payroll_match_candidates(db, case_id)
+    else:
+        new_match_count = 0
+
+    # Audit only hashes and identifiers in the ordinary audit log. Raw/corrected
+    # values and the rationale live in the restricted correction table.
+    db.add(models.AuditEvent(
+        case_id=case_id, actor=actor[:100], action="OCR_FIELD_CORRECTED",
+        entity_type="extracted_field", entity_id=str(field.id),
+        details={"correction_id": str(correction.id), "field_name": field.field_name,
+                 "document_id": str(document.id), "original_value_sha256": correction.original_value_sha256,
+                 "corrected_value_sha256": correction.corrected_value_sha256,
+                 "dependent_payroll_evidence_count": len(dependent_payroll),
+                 "refreshed_match_candidate_count": refreshed_match_count,
+                 "stale_match_candidate_count": stale_match_count,
+                 "new_match_candidate_count": new_match_count,
+                 "training_eligible": False},
+    ))
+    _enqueue_case_workflow_event(db, case, "OCR_FIELD_CORRECTED", {
+        "reason_code": "OCR_FIELD_CORRECTED", "external_gate_reference": str(correction.id),
+        "document_id": str(document.id), "document_sha256": document.sha256,
+    }, idempotency_key=f"OCR_FIELD_CORRECTION:{correction.id}")
+    db.commit()
+    return {
+        "correction_id": str(correction.id), "case_id": str(case_id),
+        "document_id": str(document.id), "field_id": str(field.id),
+        "field_name": field.field_name, "effective_normalized_value": field.normalized_value,
+        "review_status": field.review_status, "dependent_payroll_evidence_reset": len(dependent_payroll),
+        "match_candidates_refreshed": refreshed_match_count,
+        "match_candidates_marked_stale": stale_match_count,
+        "new_match_candidates_suggested": new_match_count,
+        "training_eligible": False, "created_at": correction.occurred_at.isoformat(),
+    }
+
+
+@app.get("/api/v1/cases/{case_id}/fields/{field_id}/corrections",
+         tags=["data-ai-input-review"], dependencies=[Depends(require_internal_token)])
+def list_ocr_field_corrections(
+    case_id: UUID, field_id: UUID, db: Session = Depends(get_db),
+    x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+    x_bank_id: str | None = Header(default=None),
+):
+    case, actor, roles = _workflow_case_context(
+        case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER", "CHECKER"})
+    field = (db.query(models.ExtractedField)
+             .join(models.Document, models.Document.id == models.ExtractedField.document_id)
+             .filter(models.ExtractedField.id == field_id, models.Document.case_id == case_id).first())
+    if field is None:
+        raise HTTPException(404, "Extracted field not found in this case")
+    rows = (db.query(models.OCRFieldCorrection).filter_by(case_id=case_id, field_id=field_id)
+            .order_by(models.OCRFieldCorrection.occurred_at.asc(), models.OCRFieldCorrection.id.asc()).all())
+    return [{
+        "correction_id": str(row.id), "field_id": str(row.field_id), "field_name": row.field_name,
+        "original_raw_value": row.original_raw_value,
+        "original_normalized_value": row.original_normalized_value,
+        "corrected_raw_value": row.corrected_raw_value,
+        "corrected_normalized_value": row.corrected_normalized_value,
+        "original_value_sha256": row.original_value_sha256,
+        "corrected_value_sha256": row.corrected_value_sha256,
+        "reason": row.reason, "corrected_by": row.corrected_by,
+        "occurred_at": row.occurred_at.isoformat(), "training_eligible": False,
+    } for row in rows]
+
+
+@app.get("/api/v1/cases/{case_id}/shadow-quality", tags=["data-quality"],
+         dependencies=[Depends(require_internal_token)])
+def case_shadow_quality(
+    case_id: UUID, db: Session = Depends(get_db),
+    x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+    x_bank_id: str | None = Header(default=None),
+):
+    """Operational counts only; exact accuracy/precision/recall require independent labels."""
+    case, _, _ = _workflow_case_context(
+        case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER", "CHECKER"})
+    docs = db.query(models.Document).filter_by(case_id=case_id).all()
+    all_fields = (db.query(models.ExtractedField)
+                  .join(models.Document, models.Document.id == models.ExtractedField.document_id)
+                  .filter(models.Document.case_id == case_id).all())
+    from app.document_intelligence import FIELD_PATTERNS, FIELD_CONFIDENCE_THRESHOLD
+    fields = [row for row in all_fields if row.field_name in FIELD_PATTERNS]
+    corrections = db.query(models.OCRFieldCorrection).filter_by(case_id=case_id).all()
+    reviews = db.query(models.CaseInputReviewDecision).filter_by(
+        case_id=case_id, target_type="EXTRACTED_FIELD").all()
+    matches = db.query(models.EarningMatchCandidate).filter_by(case_id=case_id).all()
+    format_counts = {}
+    document_types_by_format = {}
+    document_processing_status_by_format = {}
+    format_field_counts = {}
+    format_token_metrics = {}
+    doc_format_by_id = {str(doc.id): (getattr(doc, "source_format", "UNKNOWN") or "UNKNOWN") for doc in docs}
+    processing_results = (db.query(models.ProcessingResult).filter_by(case_id=case_id)
+                          .order_by(models.ProcessingResult.created_at.asc()).all())
+    for result in processing_results:
+        fmt = (result.summary or {}).get("source_format") or doc_format_by_id.get(str(result.document_id), "UNKNOWN")
+        metrics = format_token_metrics.setdefault(fmt, {
+            "processed_documents": 0, "ocr_word_count": 0,
+            "low_confidence_token_count": 0, "documents_with_token_confidence": 0,
+        })
+        summary = result.summary or {}
+        metrics["processed_documents"] += 1
+        metrics["ocr_word_count"] += int(summary.get("ocr_word_count") or 0)
+        metrics["low_confidence_token_count"] += int(summary.get("low_confidence_token_count") or 0)
+        if summary.get("ocr_word_count") is not None:
+            metrics["documents_with_token_confidence"] += 1
+    for doc in docs:
+        key = doc_format_by_id[str(doc.id)]
+        format_counts[key] = format_counts.get(key, 0) + 1
+        doc_types = document_types_by_format.setdefault(key, {})
+        doc_types[doc.document_type] = doc_types.get(doc.document_type, 0) + 1
+        statuses = document_processing_status_by_format.setdefault(key, {})
+        status = doc.processing_status or "UNKNOWN"
+        statuses[status] = statuses.get(status, 0) + 1
+    field_counts = {}
+    for row in fields:
+        item = field_counts.setdefault(row.field_name, {
+            "total": 0, "suggested": 0, "abstained": 0, "low_confidence": 0,
+            "uncalibrated": 0, "manually_corrected": 0,
+        })
+        item["total"] += 1
+        item["abstained"] += int(row.extraction_decision == "ABSTAIN")
+        item["suggested"] += int(row.extraction_decision != "ABSTAIN")
+        item["low_confidence"] += int(float(row.confidence or 0) < FIELD_CONFIDENCE_THRESHOLD)
+        item["uncalibrated"] += int(row.confidence_basis in {
+            "OCR_ENGINE_UNCALIBRATED", "NATIVE_TEXT_LAYER_UNCALIBRATED", "UNKNOWN"})
+        source_format = doc_format_by_id.get(str(row.document_id), "UNKNOWN")
+        by_format = format_field_counts.setdefault(source_format, {
+            "total": 0, "suggested": 0, "abstained": 0, "low_confidence": 0,
+            "uncalibrated": 0,
+        })
+        by_format["total"] += 1
+        by_format["suggested"] += int(row.extraction_decision != "ABSTAIN")
+        by_format["abstained"] += int(row.extraction_decision == "ABSTAIN")
+        by_format["low_confidence"] += int(float(row.confidence or 0) < FIELD_CONFIDENCE_THRESHOLD)
+        by_format["uncalibrated"] += int(row.confidence_basis in {
+            "OCR_ENGINE_UNCALIBRATED", "NATIVE_TEXT_LAYER_UNCALIBRATED", "UNKNOWN"})
+    for fmt, metrics in format_token_metrics.items():
+        denominator = metrics["ocr_word_count"]
+        metrics["low_confidence_token_ratio"] = (
+            round(metrics["low_confidence_token_count"] / denominator, 6) if denominator else None
+        )
+        metrics["confidence_semantics"] = "UNCALIBRATED_ENGINE_SIGNAL_ONLY_NOT_ACCURACY"
+    field_by_id = {str(row.id): row for row in fields}
+    corrected_field_ids = {str(row.field_id) for row in corrections}
+    for field_id in corrected_field_ids:
+        match = field_by_id.get(field_id)
+        if match is not None:
+            field_counts.setdefault(match.field_name, {
+                "total": 0, "suggested": 0, "abstained": 0, "low_confidence": 0,
+                "uncalibrated": 0, "manually_corrected": 0,
+            })["manually_corrected"] += 1
+    reviewed_field_ids = {str(row.target_id) for row in reviews}
+    corrected_reviewed_field_ids = corrected_field_ids & reviewed_field_ids
+    correction_burden = (len(corrected_reviewed_field_ids) / len(reviewed_field_ids)
+                         if reviewed_field_ids else None)
+    reviewed_by_format = {}
+    corrected_reviewed_by_format = {}
+    correction_events_by_format = {}
+    for field_id in reviewed_field_ids:
+        field_row = field_by_id.get(field_id)
+        fmt = doc_format_by_id.get(str(field_row.document_id), "UNKNOWN") if field_row else "UNKNOWN"
+        reviewed_by_format[fmt] = reviewed_by_format.get(fmt, 0) + 1
+    for field_id in corrected_reviewed_field_ids:
+        field_row = field_by_id.get(field_id)
+        fmt = doc_format_by_id.get(str(field_row.document_id), "UNKNOWN") if field_row else "UNKNOWN"
+        corrected_reviewed_by_format[fmt] = corrected_reviewed_by_format.get(fmt, 0) + 1
+    for correction in corrections:
+        field_row = field_by_id.get(str(correction.field_id))
+        fmt = doc_format_by_id.get(str(field_row.document_id), "UNKNOWN") if field_row else "UNKNOWN"
+        correction_events_by_format[fmt] = correction_events_by_format.get(fmt, 0) + 1
+    correction_burden_by_format = {}
+    for fmt in sorted(set(reviewed_by_format) | set(corrected_reviewed_by_format) | set(correction_events_by_format)):
+        reviewed_count = reviewed_by_format.get(fmt, 0)
+        correction_burden_by_format[fmt] = {
+            "maker_reviewed_distinct_fields": reviewed_count,
+            "corrected_distinct_fields": corrected_reviewed_by_format.get(fmt, 0),
+            "correction_events": correction_events_by_format.get(fmt, 0),
+            "correction_burden_ratio": (
+                round(corrected_reviewed_by_format.get(fmt, 0) / reviewed_count, 6)
+                if reviewed_count else None
+            ),
+        }
+    return {
+        "case_id": str(case.id),
+        "document_counts_by_source_format": dict(sorted(format_counts.items())),
+        "document_types_by_source_format": {key: dict(sorted(value.items())) for key, value in sorted(document_types_by_format.items())},
+        "document_processing_status_by_source_format": {key: dict(sorted(value.items())) for key, value in sorted(document_processing_status_by_format.items())},
+        "critical_field_counts_by_source_format": {key: value for key, value in sorted(format_field_counts.items())},
+        "ocr_token_quality_by_source_format": {key: value for key, value in sorted(format_token_metrics.items())},
+        "document_count": len(docs), "field_count": len(fields),
+        "raw_ocr_token_count_excluded_from_critical_metrics": sum(row.field_name == "ocr_token" for row in all_fields),
+        "critical_field_counts": dict(sorted(field_counts.items())),
+        "low_confidence_alerts": db.query(models.DataQualityIssue).filter_by(
+            case_id=case_id, issue_code="OCR_FIELD_CONFIDENCE_ALERT", issue_status="OPEN").count(),
+        "confidence_threshold": FIELD_CONFIDENCE_THRESHOLD,
+        "confidence_is_calibrated": False,
+        "maker_field_review_count": len(reviewed_field_ids),
+        "corrected_field_count": len(corrected_field_ids),
+        "correction_burden_ratio": correction_burden,
+        "correction_burden_by_source_format": correction_burden_by_format,
+        "correction_event_count": len(corrections),
+        "correction_burden_definition": "distinct corrected Maker-reviewed extracted fields / distinct Maker-reviewed extracted fields; event count also reported separately",
+        "payroll_match_candidates": {
+            "total": len(matches),
+            "maker_confirmed": sum(row.review_status == "MAKER_CONFIRMED" for row in matches),
+            "maker_rejected": sum(row.review_status == "MAKER_REJECTED" for row in matches),
+            "pending_or_unresolved": sum(row.review_status not in {"MAKER_CONFIRMED", "MAKER_REJECTED"} for row in matches),
+        },
+        "independent_gold_labels_available": False,
+        "accuracy_precision_recall": None,
+        "metric_note": "Operational counts only. Do not interpret extraction confidence as probability or these counts as accuracy. Use the independent Shadow evaluator for labeled precision, recall, exact accuracy and macro F1.",
+        "ai_training_from_maker_corrections": False,
+    }
+
+
 # ---- DATA-AI operational visibility: source inventory, quality and lineage ----
 @app.get("/api/v1/cases/{case_id}/quality-issues", tags=["data-quality"],
          dependencies=[Depends(require_internal_token)])
@@ -1340,8 +1683,8 @@ def case_evidence_provenance(case_id: UUID, db: Session = Depends(get_db),
         document_rows.append({
             "document_id": str(doc.id), "filename": doc.original_filename,
             "sha256": doc.sha256, "mime_type": doc.mime_type, "file_size": doc.file_size,
-            "document_type": doc.document_type, "evidence_status": doc.evidence_status,
-            "processing_status": doc.processing_status,
+            "document_type": doc.document_type, "source_format": getattr(doc, "source_format", "UNKNOWN"),
+            "evidence_status": doc.evidence_status, "processing_status": doc.processing_status,
             "manifested": entry is not None,
             "manifest_sequence_no": entry.sequence_no if entry else None,
             "manifest_entry_hash": entry.entry_hash if entry else None,
@@ -3173,7 +3516,7 @@ def create_case_workflow_export_package(
             raise HTTPException(409, f"Evidence file {doc.id} is missing or failed SHA-256 validation")
         evidence_rows.append({
             "document_id": str(doc.id), "filename": doc.original_filename, "mime_type": doc.mime_type,
-            "file_size": doc.file_size, "sha256": doc.sha256, "document_type": doc.document_type,
+            "file_size": doc.file_size, "sha256": doc.sha256, "document_type": doc.document_type, "source_format": getattr(doc, "source_format", "UNKNOWN"),
             "evidence_status": doc.evidence_status, "processing_status": doc.processing_status,
         })
     manifest_entries = (db.query(models.EvidenceManifestEntry).filter_by(case_id=case_id)
@@ -3225,8 +3568,30 @@ def create_case_workflow_export_package(
         "policy_evaluated_by_data_ai": False,
         "credit_decision_made": False,
     }
+    original_evidence_files = []
+    for doc in documents:
+        stored = Path(doc.stored_path)
+        content = stored.read_bytes()
+        if sha256_bytes(content) != doc.sha256:
+            raise HTTPException(409, f"Evidence file {doc.id} changed during export verification")
+        original_evidence_files.append({
+            "document_id": str(doc.id), "filename": doc.original_filename,
+            "sha256": doc.sha256, "content": content,
+        })
+    source_lineage = {
+        "snapshot_schema_version": version.snapshot_data.get("snapshot_schema_version"),
+        "documents": version.snapshot_data.get("documents", []),
+        "evidence_manifest_entries": version.snapshot_data.get("evidence_manifest_entries", []),
+        "extracted_fields": version.snapshot_data.get("extracted_fields", []),
+        "ocr_field_corrections": version.snapshot_data.get("ocr_field_corrections", []),
+        "transactions": version.snapshot_data.get("transactions", []),
+        "payroll_evidence": version.snapshot_data.get("payroll_evidence", []),
+        "earning_match_candidates": version.snapshot_data.get("earning_match_candidates", []),
+        "input_review_decisions": version.snapshot_data.get("input_review_decisions", []),
+    }
     package_bytes, final_manifest = build_export_zip(
-        manifest=manifest, analysis_snapshot=version.snapshot_data, evidence_rows=evidence_rows)
+        manifest=manifest, analysis_snapshot=version.snapshot_data, evidence_rows=evidence_rows,
+        evidence_files=original_evidence_files, source_lineage=source_lineage)
     package_sha = sha256_bytes(package_bytes)
     package_id = uuid4()
     export_folder = settings.export_dir.resolve() / str(case_id)

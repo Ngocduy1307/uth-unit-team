@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 
-SNAPSHOT_SCHEMA_VERSION = "V10.0.0.1"
+SNAPSHOT_SCHEMA_VERSION = "V10.0.0.2"
 
 
 def _json_value(value: Any) -> Any:
@@ -210,6 +210,7 @@ def build_case_snapshot(db: Session, case: models.Case) -> tuple[dict, dict]:
             "id": str(d.id), "original_filename": d.original_filename, "mime_type": d.mime_type,
             "detected_mime_type": d.detected_mime_type, "file_size": d.file_size, "sha256": d.sha256,
             "document_type": d.document_type, "layout_code": d.layout_code,
+            "source_format": getattr(d, "source_format", "UNKNOWN"),
             "evidence_status": d.evidence_status, "processing_status": d.processing_status,
             "page_count": d.page_count, "malware_scan_status": d.malware_scan_status,
             "malware_scanned_at": _json_value(d.malware_scanned_at),
@@ -256,6 +257,9 @@ def build_case_snapshot(db: Session, case: models.Case) -> tuple[dict, dict]:
         "evidence_manifest_entries": _serialize_model_rows(db, models.EvidenceManifestEntry, case.id,
                                                              order_column=models.EvidenceManifestEntry.sequence_no),
         "extracted_fields": extracted_fields,
+        "ocr_field_corrections": _serialize_model_rows(
+            db, models.OCRFieldCorrection, case.id,
+            order_column=models.OCRFieldCorrection.occurred_at),
         "transactions": _serialize_model_rows(db, models.Transaction, case.id,
                                                 order_column=models.Transaction.created_at),
         "applicant_submissions": _serialize_model_rows(db, models.ApplicantSubmission, case.id,

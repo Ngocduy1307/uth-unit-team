@@ -34,6 +34,7 @@ class Document(Base):
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     document_type: Mapped[str] = mapped_column(String(40), default="UNKNOWN")
     layout_code: Mapped[str] = mapped_column(String(40), default="UNKNOWN")
+    source_format: Mapped[str] = mapped_column(String(24), default="UNKNOWN", nullable=False)
     evidence_status: Mapped[str] = mapped_column(String(30), default="RECEIVED")
     processing_status: Mapped[str] = mapped_column(String(30), default="PENDING")
     page_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -79,6 +80,39 @@ class ExtractedField(Base):
     review_status: Mapped[str] = mapped_column(String(30), default="NEEDS_REVIEW")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     document: Mapped["Document"] = relationship(back_populates="fields")
+    __table_args__ = (UniqueConstraint("id", "document_id", name="uq_extracted_fields_id_document"),)
+
+class OCRFieldCorrection(Base):
+    """Append-only Maker correction history; never used for model training."""
+    __tablename__ = "ocr_field_corrections"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), nullable=False)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    field_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    field_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    original_raw_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_normalized_value: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    corrected_raw_value: Mapped[str] = mapped_column(Text, nullable=False)
+    corrected_normalized_value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    original_value_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    corrected_value_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    corrected_by: Mapped[str] = mapped_column(String(160), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    training_eligible: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(["document_id", "case_id"], ["documents.id", "documents.case_id"],
+                             name="fk_ocr_correction_document_case", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["field_id", "document_id"], ["extracted_fields.id", "extracted_fields.document_id"],
+                             name="fk_ocr_correction_field_document", ondelete="RESTRICT"),
+        CheckConstraint("length(trim(reason)) >= 8", name="ck_ocr_correction_reason"),
+        CheckConstraint("length(trim(corrected_by)) > 0", name="ck_ocr_correction_actor"),
+        CheckConstraint("original_value_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ocr_correction_original_hash"),
+        CheckConstraint("corrected_value_sha256 ~ '^[0-9a-f]{64}$'", name="ck_ocr_correction_corrected_hash"),
+        CheckConstraint("training_eligible = FALSE", name="ck_ocr_correction_no_training"),
+        Index("ix_ocr_field_corrections_case_time", "case_id", sql_text("occurred_at DESC")),
+        Index("ix_ocr_field_corrections_field_time", "field_id", sql_text("occurred_at DESC")),
+    )
 
 class Transaction(Base):
     __tablename__ = "transactions"

@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-DATA_AI_SCHEMA_VERSION = "26"
+DATA_AI_SCHEMA_VERSION = "27"
 from pathlib import Path
 from pydantic import Field
 

@@ -64,3 +64,18 @@ V26 adds `observed_updated_at`, `observed_source_hash` and the Maker-selected du
 - `GET /api/v1/admin/field-mappings`
 
 All routes use the existing internal service-token dependency. Production deployment must additionally enforce network isolation, authentication, authorization and tenant scoping in the Backend/platform layer.
+
+
+## Week 9 / Jira close-out additions (V27, 24 December 2026)
+
+The current handoff includes `docs/WEEK9_JIRA_DATA_AI_CLOSEOUT_V27.md`, which maps the supplied KAN-469, KAN-468, KAN-467, KAN-466, KAN-437, KAN-423, KAN-422, KAN-420, KAN-419, KAN-385 and KAN-120 board snapshot to current source evidence and outstanding acceptance gates. V27 adds observed source-format telemetry and append-only Maker correction history.
+
+- `POST/GET /api/v1/cases/{case_id}/fields/{field_id}/corrections` stores and retrieves Maker before/after values, reason, actor, time and hashes. OCR raw observations are not overwritten; dependent payroll evidence is reset for review and its match suggestions are rescored without automatic confirmation.
+- `GET /api/v1/cases/{case_id}/shadow-quality` reports source-format/document-family counts, processing statuses, field-level suggestion/abstention/uncalibrated signals, token-confidence signals, correction burden and payroll-link states. It explicitly does not present engine confidence as measured accuracy.
+- `scripts/evaluate_shadow_ocr.py` consumes independently adjudicated labels and reports document macro-F1, field exact accuracy/coverage, payroll-match precision/recall, per-field/per-format results, plus the required 200 + 200 case split. `scripts/evaluate_shadow_throughput.py` checks the Week 9 50-dossier (10 pages/300 rows each) five-minute and 60-minute thresholds. Templates are in `templates/`.
+- Export can package source originals after rechecking SHA-256 and includes `source_lineage.json`, correction history and package-file hashes.
+- The correction migration is additive V27 in the existing PostgreSQL schema. No second database was introduced and no `.env` was changed.
+
+Regression on the authoring runtime: **360 passed**. Native PDF text extraction and scanned-PDF Tesseract OCR were both smoke-tested on generated one-page samples; both returned source anchors, and the scanned PDF was classified `PDF_SCANNED`. These are parser smoke tests, not bank-layout acceptance.
+
+Still open: no independently labeled 400-case corpus or 50-case timing dataset was supplied; six bank layouts/two CSV schemas and the final 20-field mapping are not signed; PostgreSQL V27/Flyway triggers were not run against a live server; Camunda BPMN/DMN deployment was not present in the archive. Do not mark the corresponding Jira acceptance as complete until those artifacts are attached.

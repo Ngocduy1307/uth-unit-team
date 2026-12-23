@@ -58,21 +58,21 @@ def test_ready_returns_503_when_flyway_history_is_missing():
 
 def test_ready_rejects_failed_latest_flyway_migration(monkeypatch):
     monkeypatch.setattr(main, "settings", SimpleNamespace(
-        required_flyway_version="26", clamav_host="", app_env="development"
+        required_flyway_version="27", clamav_host="", app_env="development"
     ))
     monkeypatch.setattr(main, "production_configuration_issues", lambda _settings: [])
     with pytest.raises(HTTPException) as exc:
-        main.ready(FakeDB(migration_row=SimpleNamespace(version="26", success=False)))
+        main.ready(FakeDB(migration_row=SimpleNamespace(version="27", success=False)))
     assert exc.value.status_code == 503
     assert "not successful" in exc.value.detail
 
 
 def test_ready_accepts_required_successful_flyway_migration(monkeypatch):
     monkeypatch.setattr(main, "settings", SimpleNamespace(
-        required_flyway_version="26", clamav_host="", app_env="development"
+        required_flyway_version="27", clamav_host="", app_env="development"
     ))
     monkeypatch.setattr(main, "production_configuration_issues", lambda _settings: [])
-    result = main.ready(FakeDB(migration_row=SimpleNamespace(version="26", success=True)))
+    result = main.ready(FakeDB(migration_row=SimpleNamespace(version="27", success=True)))
     assert result["status"] == "ready"
     assert result["database"] == "reachable"
-    assert result["flyway_latest_version"] == "26"
+    assert result["flyway_latest_version"] == "27"

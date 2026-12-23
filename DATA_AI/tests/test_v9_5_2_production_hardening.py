@@ -65,7 +65,7 @@ def _settings(tmp_path, **overrides):
         "storage_encryption_key_reference": "kms://storage-key/versions/3",
         "export_encryption_provider": "PLATFORM_MANAGED_KMS",
         "export_encryption_key_reference": "kms://export-key/versions/2",
-        "required_flyway_version": "26",
+        "required_flyway_version": "27",
         "require_scope_consent": True,
         "storage_dir": storage,
         "export_dir": exports,

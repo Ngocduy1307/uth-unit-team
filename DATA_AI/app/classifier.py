@@ -1,17 +1,39 @@
-def classify_transaction(description: str, amount: float | None, direction: str):
-    """Rule-based suggestion only. Never treats every incoming credit as salary."""
-    if direction.upper() != "CREDIT":
+from __future__ import annotations
+
+import re
+import unicodedata
+from decimal import Decimal
+
+
+def _fold_vietnamese(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value or "")
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
+    value = value.replace("đ", "d").replace("Đ", "D")
+    return re.sub(r"\s+", " ", value).casefold().strip()
+
+
+def classify_transaction(description: str, amount: Decimal | int | str | None, direction: str):
+    """Seven-way incoming-credit suggestion; no category grants salary eligibility."""
+    if (direction or "").upper() != "CREDIT":
         return "not_credit", 0.99, False
-    text = (description or "").lower()
+
+    text = _fold_vietnamese(description)
     rules = [
-        (("hoan tien", "hoàn tiền", "refund", "reversal", "tra lai"), "reversal", 0.90, False),
-        (("vay", "giai ngan", "giải ngân", "loan", "disbursement"), "borrowing", 0.88, False),
-        (("chuyen tien", "chuyển tiền", "ck noi bo", "transfer", "nap tien"), "transfer", 0.78, False),
-        (("hoan ung", "hoàn ứng", "reimbursement", "cong tac phi"), "reimbursement", 0.82, False),
-        (("thuong", "thưởng", "bonus", "thang 13", "tháng 13"), "variable_pay", 0.82, False),
-        (("luong", "lương", "salary", "payroll"), "salary_candidate", 0.86, False),
+        (("hoan tien", "hoan tra", "tra lai", "refund", "reversal", "chargeback", "hoan phi"),
+         "reversal", 0.94),
+        (("giai ngan", "khoan vay", "tien vay", "nhan tien vay", "disbursement", "loan proceeds"),
+         "borrowing", 0.94),
+        (("chuyen tien noi bo", "tu chuyen", "chuyen khoan cua toi", "chuyen khoan noi bo",
+          "chuyen tien", "transfer", "nap tien", "top up"),
+         "transfer", 0.86),
+        (("hoan ung", "hoan chi", "cong tac phi", "chi phi cong tac", "reimbursement", "expense claim"),
+         "reimbursement", 0.88),
+        (("thuong", "bonus", "thang 13", "luong thang 13", "thu nhap bien doi", "phu cap"),
+         "variable_pay", 0.88),
+        (("luong", "salary", "payroll", "net pay", "monthly pay"),
+         "salary_candidate", 0.88),
     ]
-    for keywords, category, confidence, eligible in rules:
-        if any(k in text for k in keywords):
-            return category, confidence, eligible
+    for keywords, category, confidence in rules:
+        if any(keyword in text for keyword in keywords):
+            return category, confidence, False
     return "unknown", 0.25, False

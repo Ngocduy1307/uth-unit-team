@@ -58,7 +58,7 @@ Before applying V17 to an existing environment:
 4. Apply V17 using the single Flyway owner.
 5. Re-scan legacy CLEAN documents using the dedicated `DOCUMENT_SCANNER` service identity. Files without stored bytes must be re-intaken; EXEMPT documents do not pass Checker readiness.
 6. Test DB triggers for CLEAN/INFECTED transitions, append-only scan events, freeze interaction, quarantine path permissions and failed scan timeout.
-7. Run the storage integrity audit and verify V17 was applied successfully before proceeding to later migrations; the current readiness target is V26.
+7. Run the storage integrity audit and verify V17 was applied successfully before proceeding to later migrations; the current readiness target is V27.
 
 V17 is source-reviewed and covered by migration contract tests, but a live PostgreSQL/Flyway run is still required in staging. The KMS variables in `.env` are key references/configuration assertions only; verify the actual storage encryption policy with the infrastructure provider.
 
@@ -74,7 +74,7 @@ Apply `V18__data_ai_workflow_input_handoff.sql` only after V17 and after the sha
 - `case_proposed_schedule_references` — external Business Engine schedule reference, product version, term, VND currency and SHA-256; DATA-AI does not create installment rows or compute a schedule.
 - `case_business_engine_receipts` — external calculation/policy/product version and hashes, consumed input bundle hash, output hash, scenario references and same-case schedule FK. A COMPLETED receipt requires exactly BASELINE, STRESS_1 and STRESS_2.
 
-V18 installs bank-scope validation and append-only UPDATE/DELETE guards for all seven ledgers, plus composite same-case foreign keys and role/permission seeds. It preserves V1–V17 as immutable history. At the historical V18 release, readiness was pinned to version 18. The current repository release advances that target to `REQUIRED_FLYWAY_VERSION=26`; `REQUIRE_SCOPE_CONSENT=true` remains required for production.
+V18 installs bank-scope validation and append-only UPDATE/DELETE guards for all seven ledgers, plus composite same-case foreign keys and role/permission seeds. It preserves V1–V17 as immutable history. At the historical V18 release, readiness was pinned to version 18. The current repository release advances that target to `REQUIRED_FLYWAY_VERSION=27`; `REQUIRE_SCOPE_CONSENT=true` remains required for production.
 
 Before applying V18:
 
@@ -87,7 +87,7 @@ Before applying V18:
 7. Test case-row locking with concurrent declaration revision/bundle creation, rollback of outbox writes, snapshot freeze/reopen interaction and restoration of both DB and document bytes.
 8. Verify readiness blocks if any month of the six-month observed-income ledger is missing or not Maker-confirmed; accepted income remains NULL unless an external authority supplies it.
 
-The release source has static PostgreSQL-dialect ORM DDL compilation and automated contract tests. No live PostgreSQL, psql, Docker or Flyway CLI was available in the authoring environment; V1–V26 have **not** been executed against a real PostgreSQL server. Treat live migration, trigger execution, concurrency and backup/restore as mandatory staging gates. Never run Alembic or SQLAlchemy `create_all()` alongside Flyway.
+The release source has static PostgreSQL-dialect ORM DDL compilation and automated contract tests. No live PostgreSQL, psql, Docker or Flyway CLI was available in the authoring environment; V1–V27 have **not** been executed against a real PostgreSQL server. Treat live migration, trigger execution, concurrency and backup/restore as mandatory staging gates. Never run Alembic or SQLAlchemy `create_all()` alongside Flyway.
 
 
 ## V20 repair release
@@ -101,7 +101,7 @@ status is not `NOT_SCANNED` or `PENDING`.
 
 Before rollout, take and verify a restorable database backup. Confirm that V19 is
 successfully recorded in `flyway_schema_history`; then apply V20 with the same
-Flyway owner and schema configuration. At the V20 release milestone, the readiness target was version 20. The current target is V26 as documented below.
+Flyway owner and schema configuration. At the V20 release milestone, the readiness target was version 20. The current target is V27 as documented below.
 
 Important legacy caveat: V17 contains a historical backfill UPDATE against the
 append-only security-event ledger. If V17 has never been successfully applied and
@@ -139,10 +139,10 @@ migration steps, do not rewrite V17 if it may have been deployed, and do not run
 This is a DBA-only recovery path and must be rehearsed on a restored PostgreSQL
 copy. It is not an automated application behavior.
 
-## Current database release: V20–V26
+## Current database release: V20–V27
 
-The current source release is V26. Production readiness and Compose defaults
-must use `REQUIRED_FLYWAY_VERSION=26`; the version values documented in earlier
+The current source release is V27. Production readiness and Compose defaults
+must use `REQUIRED_FLYWAY_VERSION=27`; the version values documented in earlier
 release sections are historical milestones, not the current target.
 
 - **V20** repairs the V18 RBAC seed by stable role/permission codes and fresh
@@ -173,6 +173,13 @@ release sections are historical milestones, not the current target.
   after their source hashes are rebuilt. Legacy duplicate confirmations without
   a selected transaction remain blocked until explicitly reviewed again.
 
+- **V27** adds observed `documents.source_format` (not a bank-layout approval),
+  and append-only `ocr_field_corrections`. Each correction is tied to the same
+  case, source document and extracted field, stores before/after values and hashes,
+  actor, timestamp and reason, rejects updates/deletes, and is blocked when the
+  case is frozen. No correction is eligible for model training. The migration is
+  additive and does not split the existing PostgreSQL database.
+
 The V5 `customer_declaration_revisions` table remains as a legacy compatibility
 ledger while V18 `case_input_declaration_revisions` is the canonical versioned
 input handoff. It is not safe to drop or merge historical rows without a
@@ -182,5 +189,5 @@ DATA-AI without a versioned cross-service contract.
 
 Static tests and PostgreSQL-dialect ORM checks do not prove the SQL has executed.
 Run `flyway validate` and `flyway migrate` on a restored PostgreSQL 16 copy,
-verify all V20–V26 objects and triggers, then run the regression suite against
+verify all V20–V27 objects and triggers, then run the regression suite against
 that database before shared deployment.

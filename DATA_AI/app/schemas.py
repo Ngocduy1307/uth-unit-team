@@ -23,6 +23,7 @@ class DocumentOut(BaseModel):
     sha256: str
     document_type: str
     layout_code: str
+    source_format: str = "UNKNOWN"
     evidence_status: str
     processing_status: str
     page_count: int
@@ -579,6 +580,27 @@ class CaseInputReviewIn(BaseModel):
         if len(normalized) < 8:
             raise ValueError("reason must contain at least eight non-whitespace characters")
         return normalized
+
+
+class OCRFieldCorrectionIn(BaseModel):
+    corrected_raw_value: str = Field(min_length=1, max_length=1000)
+    reason: str = Field(min_length=8, max_length=1000)
+
+    @field_validator("corrected_raw_value")
+    @classmethod
+    def nonblank_corrected_value(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("corrected_raw_value must not be blank")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def meaningful_correction_reason(cls, value):
+        value = value.strip()
+        if len(value) < 8:
+            raise ValueError("reason must contain at least eight non-whitespace characters")
+        return value
 
 
 class ProposedScheduleReferenceIn(BaseModel):

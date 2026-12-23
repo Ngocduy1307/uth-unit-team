@@ -24,12 +24,12 @@ def test_income_ledger_model_keeps_the_unique_case_month_contract_without_extra_
     assert not any(index.name == "ix_income_ledger_months_case_id" for index in table.indexes)
 
 
-def test_v26_release_advances_flyway_readiness_target():
+def test_v27_release_advances_flyway_readiness_target():
     config = (ROOT / "app/config.py").read_text(encoding="utf-8")
     readiness = (ROOT / "app/production_readiness.py").read_text(encoding="utf-8")
     env = (ROOT / ".env.example").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert 'required_flyway_version: str = DATA_AI_SCHEMA_VERSION' in config
     assert '!= DATA_AI_SCHEMA_VERSION' in readiness
-    assert "REQUIRED_FLYWAY_VERSION=26" in env
-    assert "REQUIRED_FLYWAY_VERSION:-26" in compose
+    assert "REQUIRED_FLYWAY_VERSION=27" in env
+    assert "REQUIRED_FLYWAY_VERSION:-27" in compose
