@@ -106,6 +106,15 @@ class IncomeControllerTest {
                 eq("maker01")))
                 .thenReturn(summaryResponse);
 
+        mockMvc.perform(patch("/api/v1/dossiers/dossier-1/income/sources/VARIABLE_OTHER_INCOME/status")
+                        .header("X-Actor-Id", "maker01")
+                        .header("X-Actor-Roles", "MAKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateIncomeSourceStatusRequest.builder().status("VERIFIED").build())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
         mockMvc.perform(post("/api/v1/dossiers/dossier-1/income/match")
                         .header("X-Actor-Id", "maker01")
                         .header("X-Actor-Roles", "MAKER"))
@@ -116,6 +125,7 @@ class IncomeControllerTest {
         UpdateIncomeSourceStatusRequest req = UpdateIncomeSourceStatusRequest.builder()
                 .status("VERIFIED")
                 .note("Confirmed")
+                .reason("Verified recurring allowance")
                 .build();
 
         mockMvc.perform(patch("/api/v1/dossiers/dossier-1/income/sources/VARIABLE_OTHER_INCOME/status")
@@ -126,6 +136,15 @@ class IncomeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.dmnGateStatus").value("READY"));
+
+        mockMvc.perform(patch("/api/v1/dossiers/dossier-1/income/sources/VARIABLE_OTHER_INCOME/status")
+                        .header("X-Actor-Id", "maker01")
+                        .header("X-Actor-Roles", "MAKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                UpdateIncomeSourceStatusRequest.builder().status("VERIFIED").build())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         mockMvc.perform(post("/api/v1/dossiers/dossier-1/income/match")
                         .header("X-Actor-Id", "checker01")

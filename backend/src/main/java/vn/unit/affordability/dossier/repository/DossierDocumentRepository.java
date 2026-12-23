@@ -12,5 +12,9 @@ public interface DossierDocumentRepository extends JpaRepository<DossierDocument
 
     List<DossierDocument> findByDossierIdOrderByUploadedAtDesc(String dossierId);
 
+    List<DossierDocument> findByDossierIdAndStatusNotOrderByUploadedAtDesc(String dossierId, String status);
+
     Optional<DossierDocument> findByIdAndDossierId(String id, String dossierId);
+
+    Optional<DossierDocument> findByIdAndDossierIdAndStatusNot(String id, String dossierId, String status);
 }

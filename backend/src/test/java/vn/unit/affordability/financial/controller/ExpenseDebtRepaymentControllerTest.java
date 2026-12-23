@@ -63,6 +63,7 @@ class ExpenseDebtRepaymentControllerTest {
                 .category("LIVING")
                 .amount(new BigDecimal("5000000"))
                 .frequency("MONTHLY")
+                .reason("Initial living expense")
                 .build();
 
         ExpenseResponse expRes = ExpenseResponse.builder()
@@ -105,6 +106,7 @@ class ExpenseDebtRepaymentControllerTest {
                 .outstandingBalance(new BigDecimal("100000000"))
                 .monthlyPayment(new BigDecimal("3500000"))
                 .remainingMonths(24)
+                .reason("Existing VCB loan")
                 .build();
         when(service.createDebt(eq("dos-1"), any(), any(), eq("maker01"), eq("MAKER"), any()))
                 .thenReturn(DebtRecordResponse.builder().id("debt-1").debtType("PERSONAL_LOAN").build());
@@ -132,6 +134,20 @@ class ExpenseDebtRepaymentControllerTest {
                         .content(objectMapper.writeValueAsString(schReq)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.installmentNumber").value(1));
+
+        ExpenseRequest missingReasonReq = ExpenseRequest.builder()
+                .category("LIVING")
+                .amount(new BigDecimal("5000000"))
+                .frequency("MONTHLY")
+                .build();
+
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/expenses")
+                        .header("X-Actor-Id", "maker01")
+                        .header("X-Actor-Roles", "MAKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(missingReasonReq)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         PayrollDeductionRequest dedReq = PayrollDeductionRequest.builder()
                 .deductionType("TAX")
@@ -199,6 +215,7 @@ class ExpenseDebtRepaymentControllerTest {
                 .monthlyPayment(new BigDecimal("5000000"))
                 .remainingMonths(12)
                 .expectedDossierVersion(0L)
+                .reason("Stale version test")
                 .build();
         when(service.createDebt(eq("dos-1"), any(), any(), eq("maker01"), eq("MAKER"), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException("Dossier", "dos-1"));

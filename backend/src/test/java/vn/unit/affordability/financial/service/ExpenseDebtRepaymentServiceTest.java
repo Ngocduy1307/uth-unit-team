@@ -86,6 +86,7 @@ class ExpenseDebtRepaymentServiceTest {
                 .amount(new BigDecimal("12000000"))
                 .frequency("YEARLY")
                 .expectedDossierVersion(2L)
+                .reason("Annual housing insurance")
                 .build();
 
         ExpenseResponse first = service.createExpense("dos-1", req, "idem-exp-1", "maker01", "MAKER", "VCB");

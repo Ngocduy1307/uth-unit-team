@@ -42,4 +42,8 @@ public class ExpenseRequest {
     private String idempotencyKey;
 
     private Long expectedDossierVersion;
+
+    @NotBlank(message = "reason is required")
+    @Size(max = 500)
+    private String reason;
 }

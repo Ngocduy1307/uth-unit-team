@@ -255,6 +255,7 @@ class IncomeAggregationServiceTest {
                 UpdateIncomeSourceStatusRequest.builder()
                         .status("VERIFIED")
                         .note("Confirmed recurring allowance")
+                        .reason("Maker verified 6-month bonus")
                         .build(),
                 "maker01"
         );
@@ -269,6 +270,59 @@ class IncomeAggregationServiceTest {
         assertEquals("VERIFIED", lastAudit.getNewValue());
         assertEquals("MAKER", lastAudit.getActorRole());
         assertEquals("maker01", lastAudit.getActorId());
+        assertEquals("Maker verified 6-month bonus", lastAudit.getReason());
+    }
+
+    @Test
+    @DisplayName("Flags NEEDS_REVIEW when two salary credits appear in the same month")
+    void shouldFlagNeedsReviewOnDuplicateSalaryInSameMonth() {
+        String dossierId = "dossier-dup-sal";
+        Dossier dossier = Dossier.builder()
+                .id(dossierId)
+                .applicationId("APP-DUP-SAL")
+                .applicantId("CUST-04")
+                .applicantName("Pham Van D")
+                .bankCode("VCB")
+                .declaredMonthlyIncome(new BigDecimal("25000000.00"))
+                .build();
+
+        List<TransactionRecord> records = List.of(
+                TransactionRecord.builder()
+                        .id("sal-1")
+                        .accountId("acc-1")
+                        .dossierId(dossierId)
+                        .transactionDate(LocalDate.of(2026, 11, 5))
+                        .amount(new BigDecimal("25000000.00"))
+                        .direction("CREDIT")
+                        .description("LUONG DOT 1")
+                        .normalizedDescription("LUONG DOT 1")
+                        .normalizedCategory("SALARY")
+                        .isAccepted(true)
+                        .isDuplicate(false)
+                        .build(),
+                TransactionRecord.builder()
+                        .id("sal-2")
+                        .accountId("acc-1")
+                        .dossierId(dossierId)
+                        .transactionDate(LocalDate.of(2026, 11, 20))
+                        .amount(new BigDecimal("25000000.00"))
+                        .direction("CREDIT")
+                        .description("LUONG DOT 2")
+                        .normalizedDescription("LUONG DOT 2")
+                        .normalizedCategory("SALARY")
+                        .isAccepted(true)
+                        .isDuplicate(false)
+                        .build()
+        );
+
+        when(dossierRepository.findById(dossierId)).thenReturn(Optional.of(dossier));
+        when(transactionRepository.findByDossierIdOrderByTransactionDateAsc(dossierId)).thenReturn(records);
+        when(incomeSourceDecisionRepository.findByDossierIdOrderByCreatedAtAsc(dossierId)).thenReturn(List.of());
+
+        IncomeSummaryResponse summary = incomeAggregationService.getIncomeSummary(dossierId);
+        assertEquals(1, summary.getIncomeSources().size());
+        assertEquals("NEEDS_REVIEW", summary.getIncomeSources().get(0).getStatus());
+        assertTrue(summary.getIncomeSources().get(0).getNote().contains("Duplicate salary credit"));
     }
 
     @Test

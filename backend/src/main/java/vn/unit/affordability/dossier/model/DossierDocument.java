@@ -51,6 +51,10 @@ public class DossierDocument {
     @Column(name = "evidence_id", length = 36)
     private String evidenceId;
 
+    @Column(name = "status", length = 32, nullable = false)
+    @Builder.Default
+    private String status = "ACTIVE";
+
     @CreationTimestamp
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private OffsetDateTime uploadedAt;
