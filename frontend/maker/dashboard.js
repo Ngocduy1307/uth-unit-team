@@ -421,13 +421,9 @@ function renderRecentCases() {
         const row = document.createElement("tr");
 
         const values = [
-
             getCaseId(item),
-
-            item.applicantName ?? "—",
-
+            item.applicantId ?? "—",
             item.loanProduct ?? "—"
-
         ];
 
         for (const value of values) {
@@ -510,13 +506,13 @@ function openRequests(items = supplementCases) {
             createStatus(item.status)
         );
 
-        // Customer name
+        // Customerid
         const customer = document.createElement("p");
 
         customer.className = "request-customer";
 
         customer.textContent =
-            item.applicantName ?? "Unknown customer";
+            item.applicantId ? `Applicant ID: ${item.applicantId}` : "Applicant ID: —";
 
         // Request content
         const content = document.createElement("div");

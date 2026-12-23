@@ -116,23 +116,23 @@ function render(){
         message('Unable to load customer cases: '+error,'error');
         return;
     }
-    const q=$('search').value.trim().toLowerCase();
+    const q = $('search').value.trim().toLowerCase();
     const selected = $('status').value;
     const selectedAssessment = $('assessmentFilter').value;
     const filtered = cases.filter(c =>
-        [c.id, c.applicationId, c.applicantName].join(' ').toLowerCase().includes(q) &&
+        [c.id, c.applicationId, c.applicantId].join(' ').toLowerCase().includes(q) &&
         (selected === 'All Statuses' || status(c.status) === selected) &&
         (selectedAssessment === 'ALL' || getAssessmentKey(c) === selectedAssessment)
     );
-    const count=filtered.length;
-    const max=Math.max(1,Math.ceil(count/pageSize));
-    page=Math.min(page,max);
-    const start=(page-1)*pageSize;
-    for(const c of filtered.slice(start,start+pageSize)){
-        const r=rows.insertRow();
+    const count = filtered.length;
+    const max = Math.max(1, Math.ceil(count / pageSize));
+    page = Math.min(page, max);
+    const start = (page - 1) * pageSize;
+    for (const c of filtered.slice(start, start + pageSize)) {
+        const r = rows.insertRow();
         for (const v of [
             c.applicationId ?? '—',
-            c.applicantName ?? '—',
+            c.applicantId ?? '—',
             date(c.createdAt)
         ])
             r.insertCell().textContent = v;
@@ -199,17 +199,18 @@ async function openCase(item){
         $('dialogBody').replaceChildren();
         const details=document.createElement('div');
         details.className='details';
-        for(const [label,value] of [['Customer',c.applicantName],
-            ['Application ID',c.applicationId],
-            ['Case owner',c.makerId],
-            ['Created date',date(c.createdAt)],
-            ['Loan product',c.loanProduct],
-            ['Loan amount',money(c.requestedAmount)],
-            ['Loan term',c.requestedTenorMonths==null?null:c.requestedTenorMonths+' months'],
-            ['Monthly living expenses',money(c.monthlyDeclaredLivingExpense)],
-            ['Status',s],
+        for (const [label, value] of [
+            ['Applicant ID', c.applicantId],
+            ['Application ID', c.applicationId],
+            ['Case owner', c.makerId],
+            ['Created date', date(c.createdAt)],
+            ['Loan product', c.loanProduct],
+            ['Loan amount', money(c.requestedAmount)],
+            ['Loan term', c.requestedTenorMonths == null ? null : c.requestedTenorMonths + ' months'],
+            ['Monthly living expenses', money(c.monthlyDeclaredLivingExpense)],
+            ['Status', s],
             ['Đánh giá chính sách', assessmentLabels[getAssessmentKey(c)].text]
-        ]){
+        ]) {
                 const box=document.createElement('div');
                 const small=document.createElement('small');
                 small.textContent=label;
