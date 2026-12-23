@@ -5,7 +5,7 @@ import { getTabAuth } from "../auth-config.js?v=20261214c";
 
 let busy = false;
 let mutation = 0;
-const editable = () => current && ["DRAFT", "REJECTED"].includes(current.status);
+const editable = () => current && ["DRAFT", "REJECTED", "AWAITING_EVIDENCE"].includes(current.status);
 const types = { salary: "PAYSLIP", bank: "BANK_STATEMENT", supporting: "OTHER" };
 
 function controls() {
@@ -162,8 +162,8 @@ function state(item) {
         return "Unknown";
     }
 
-    if (item.status === "REJECTED") return "Needs Supplement";
-    if (!["DRAFT", "REJECTED"].includes(item.status)) return "Submitted";
+    if (["REJECTED", "AWAITING_EVIDENCE"].includes(item.status)) return "Needs Supplement";
+    if (!["DRAFT", "REJECTED", "AWAITING_EVIDENCE"].includes(item.status)) return "Submitted";
     return item.files.length ? "Incomplete" : "Not Uploaded";
 }
 
@@ -257,8 +257,9 @@ async function loadQueue() {
 
         // Temporary workaround:
         // GET /dossiers without status returns [].
-        const lists = await Promise.all(["DRAFT", "REJECTED"].map(status =>
-            apiRequest(`/dossiers?status=${status}`)));
+        const lists = await Promise.all(["DRAFT", "REJECTED", "AWAITING_EVIDENCE"].map(status =>
+            apiRequest(`/dossiers?status=${status}`).catch(() => [])
+        ));
         const data = [...new Map(lists.flat().map(c => [c.id, c])).values()];
 
         if (!Array.isArray(data)) {

@@ -153,3 +153,19 @@
 .detail-history-table td { border-bottom: 1px solid #eeedf4; overflow-wrap: anywhere; }
 .detail-history-table td:nth-child(4) { white-space: nowrap; }
 .detail-history-table td:last-child { white-space: pre-wrap; min-width: 140px; }
+/* Policy Assessment Badges (KAN-290 / AFF-07) */
+.assessment-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.assessment-badge.policy-met { background: #dcfce7; color: #15803d; }
+.assessment-badge.policy-exception { background: #ffedd5; color: #c2410c; }
+.assessment-badge.insufficient-evidence { background: #fee2e2; color: #b91c1c; }
+.assessment-badge.out-of-scope { background: #e2e8f0; color: #475569; }
+.assessment-badge.not-evaluated { background: #f1f5f9; color: #64748b; }

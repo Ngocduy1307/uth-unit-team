@@ -1,4 +1,4 @@
-import { apiRequest } from "../services/api.js";
+import { apiRequest, updateDossierStatus, fetchFinancialGateStatus } from "../services/api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { getTabAuth } from "../auth-config.js?v=20261214c";
 
@@ -33,6 +33,24 @@ function row(label, value, confidence = "—") {
     for (const cell of [label, value, confidence]) {
         tr.insertCell().textContent = cell == null ? "—" : String(cell);
     }
+}
+
+function validationStatus(evidenceData) {
+    const el = $("validationStatus");
+    if (!evidenceData) {
+        el.textContent = "—";
+        el.className = "badge";
+        return;
+    }
+    let state = String(evidenceData.validationStatus || evidenceData.evidenceStatus || "").toUpperCase();
+    if (!state) {
+        if (evidenceData.isLatest === false) state = "SUPERSEDED";
+        else if (String(evidenceData.ocrStatus || "").toUpperCase() === "FAILED") state = "QUARANTINED";
+        else if (String(evidenceData.ocrStatus || "").toUpperCase() === "COMPLETED") state = "ACCEPTED";
+        else state = "RECEIVED";
+    }
+    el.textContent = state;
+    el.className = `badge ${state.toLowerCase()}`;
 }
 
 function clearDocument() {
@@ -202,6 +220,39 @@ async function init() {
     } catch (error) {
         $("notice").textContent = error.message;
     }
+    const modal = $("supplementModal");
+    $("requestSupplement").addEventListener("click", () => {
+        if (!$("caseSelect").value) {
+            $("notice").textContent = "Please select a case first.";
+            return;
+        }
+        $("supplementReason").value = "";
+        modal.showModal();
+    });
+    $("cancelSupplement").addEventListener("click", () => modal.close());
+
+    $("supplementForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const caseId = $("caseSelect").value;
+        const type = $("supplementType").value;
+        const reason = $("supplementReason").value.trim();
+        if (!caseId || !reason) return;
+
+        const btn = $("submitSupplement");
+        btn.disabled = true;
+        try {
+            await updateDossierStatus(caseId, "AWAITING_EVIDENCE", `[${type}] ${reason}`);
+            modal.close();
+            $("reviewStatus").textContent = "Awaiting Evidence";
+            $("reviewStatus").className = "badge quarantined";
+            $("notice").textContent = "Supplement request sent successfully.";
+            await loadCase();
+        } catch (error) {
+            $("notice").textContent = `Cannot request supplement: ${error.message}`;
+        } finally {
+            btn.disabled = false;
+        }
+    });
 }
 
 init();

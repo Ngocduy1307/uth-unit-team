@@ -44,6 +44,14 @@
                         <select id="status" aria-label="Filter by status">
                             <option>All Statuses</option>
                         </select>
+                        <select id="assessmentFilter" aria-label="Filter by assessment">
+                            <option value="ALL">All Assessments</option>
+                            <option value="POLICY_MET">Đạt chính sách</option>
+                            <option value="POLICY_EXCEPTION">Ngoại lệ chính sách</option>
+                            <option value="INSUFFICIENT_EVIDENCE">Thiếu bằng chứng</option>
+                            <option value="OUT_OF_SCOPE">Ngoài phạm vi</option>
+                            <option value="NOT_EVALUATED">Chưa đánh giá</option>
+                        </select>
                     </div>
                     <div class="table-wrap">
                         <table>
@@ -53,6 +61,7 @@
                                     <th>Customer</th>
                                     <th>Created Date</th>
                                     <th>Status</th>
+                                    <th>Assessment</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>

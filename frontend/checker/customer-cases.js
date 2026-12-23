@@ -42,6 +42,15 @@ const statusLabels = {
     IN_REVIEW: "In Review",
     CHANGES_REQUESTED: "Changes Requested"
 };
+const assessmentFilter = document.getElementById("assessmentFilter");
+
+const assessmentLabels = {
+    POLICY_MET: { text: "Đạt chính sách", cls: "policy-met" },
+    POLICY_EXCEPTION: { text: "Ngoại lệ chính sách", cls: "policy-exception" },
+    INSUFFICIENT_EVIDENCE: { text: "Thiếu bằng chứng", cls: "insufficient-evidence" },
+    OUT_OF_SCOPE: { text: "Ngoài phạm vi", cls: "out-of-scope" },
+    NOT_EVALUATED: { text: "Chưa đánh giá", cls: "not-evaluated" }
+};
 
 // ================= MAP API DATA =================
 
@@ -51,6 +60,19 @@ function mapDossier(item) {
         .trim()
         .toUpperCase()
         .replace(/[\s-]+/g, "_");
+    const rawAssessment =
+            item.policyStatus ||
+            item.assessmentStatus ||
+            item.evaluationStatus ||
+            item.policyResult ||
+            "";
+    const normalizedAssessment = String(rawAssessment)
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_");
+    const assessment = assessmentLabels[normalizedAssessment]
+        ? normalizedAssessment
+        : "NOT_EVALUATED";
 
     return {
         id: String(item.id),
@@ -71,8 +93,10 @@ function mapDossier(item) {
 
         status:
             statusLabels[normalizedStatus] ||
-            "Unknown Status"
+            "Unknown Status",
+        assessment
     };
+    
 }
 
 // ================= FORMAT DATE =================
@@ -168,6 +192,7 @@ function getFilteredCases() {
 
     const keyword = normalizeText(searchInput.value);
     const selectedStatus = statusFilter.value;
+    const selectedAssessment = assessmentFilter.value;
 
     return cases.filter(item => {
 
@@ -183,7 +208,11 @@ function getFilteredCases() {
             selectedStatus === "All" ||
             item.status === selectedStatus;
 
-        return matchesSearch && matchesStatus;
+        const matchesAssessment =
+            selectedAssessment === "All" ||
+            item.assessment === selectedAssessment;
+
+        return matchesSearch && matchesStatus && matchesAssessment;
     });
 }
 
@@ -213,7 +242,7 @@ function renderMessage(message) {
     const row = tableBody.insertRow();
     const cell = row.insertCell();
 
-    cell.colSpan = 7;
+    cell.colSpan = 8;
     cell.className = "empty-state";
     cell.textContent = message;
 }
@@ -351,6 +380,13 @@ function renderTable() {
 
             statusCell.append(status);
 
+            const assessmentCell = row.insertCell();
+            const assessmentInfo = assessmentLabels[item.assessment] || assessmentLabels.NOT_EVALUATED;
+            const assessmentBadge = document.createElement("span");
+            assessmentBadge.className = `queue-assessment ${assessmentInfo.cls}`;
+            assessmentBadge.textContent = assessmentInfo.text;
+            assessmentCell.append(assessmentBadge);
+
             // Action
             const actionCell = row.insertCell();
             const action = document.createElement("a");
@@ -406,6 +442,7 @@ function setFiltersDisabled(disabled) {
     searchInput.disabled = disabled;
     statusFilter.disabled = disabled;
     resetFilter.disabled = disabled;
+    assessmentFilter.disabled = disabled;
 
     document.querySelectorAll(".queue-card")
         .forEach(card => {
@@ -495,6 +532,7 @@ function bindEvents() {
 
         searchInput.value = "";
         statusFilter.value = "All";
+        assessmentFilter.value = "All";
 
         currentPage = 1;
 
@@ -529,6 +567,11 @@ function bindEvents() {
             currentPage--;
             renderTable();
         }
+    });
+
+    assessmentFilter.addEventListener("change", () => {
+        currentPage = 1;
+        renderTable();
     });
 
     nextPage.addEventListener("click", () => {

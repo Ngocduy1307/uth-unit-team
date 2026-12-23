@@ -14,6 +14,28 @@ const labels = {
     CHANGES_REQUESTED:'Changes Requested'
 };
 
+const assessmentLabels = {
+    POLICY_MET: { text: 'Đạt chính sách', cls: 'policy-met' },
+    POLICY_EXCEPTION: { text: 'Ngoại lệ chính sách', cls: 'policy-exception' },
+    INSUFFICIENT_EVIDENCE: { text: 'Thiếu bằng chứng', cls: 'insufficient-evidence' },
+    OUT_OF_SCOPE: { text: 'Ngoài phạm vi', cls: 'out-of-scope' },
+    NOT_EVALUATED: { text: 'Chưa đánh giá', cls: 'not-evaluated' }
+};
+
+const getAssessmentKey = c => {
+    const raw = c?.policyStatus || c?.assessmentStatus || c?.evaluationStatus || c?.policyResult || '';
+    const key = String(raw).trim().toUpperCase().replace(/[\s-]+/g, '_');
+    return assessmentLabels[key] ? key : 'NOT_EVALUATED';
+};
+
+const assessmentBadge = c => {
+    const info = assessmentLabels[getAssessmentKey(c)];
+    const span = document.createElement('span');
+    span.className = 'pill ' + info.cls;
+    span.textContent = info.text;
+    return span;
+};
+
 const actions = {
     Draft: 'Continue',
     'Needs Supplement':'View Request',
@@ -50,7 +72,7 @@ function button(text,fn,cls=''){
 function message(text,cls=''){
     const r=$('caseRows').insertRow();
     const c=r.insertCell();
-    c.colSpan=5;
+    c.colSpan=6;
     c.className='table-message '+cls;
     c.textContent=text;
 }
@@ -95,8 +117,13 @@ function render(){
         return;
     }
     const q=$('search').value.trim().toLowerCase();
-    const selected=$('status').value;
-    const filtered=cases.filter(c=>[c.id,c.applicationId,c.applicantName].join(' ').toLowerCase().includes(q)&&(selected==='All Statuses'||status(c.status)===selected));
+    const selected = $('status').value;
+    const selectedAssessment = $('assessmentFilter').value;
+    const filtered = cases.filter(c =>
+        [c.id, c.applicationId, c.applicantName].join(' ').toLowerCase().includes(q) &&
+        (selected === 'All Statuses' || status(c.status) === selected) &&
+        (selectedAssessment === 'ALL' || getAssessmentKey(c) === selectedAssessment)
+    );
     const count=filtered.length;
     const max=Math.max(1,Math.ceil(count/pageSize));
     page=Math.min(page,max);
@@ -114,6 +141,7 @@ function render(){
         pill.className='pill '+s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
         pill.textContent=s;
         r.insertCell().append(pill);
+        r.insertCell().append(assessmentBadge(c));
         const b=button(actions[s]||'View',()=>openCase(c),'action');
         b.disabled=c.id==null;
         r.insertCell().append(b);
@@ -179,7 +207,9 @@ async function openCase(item){
             ['Loan amount',money(c.requestedAmount)],
             ['Loan term',c.requestedTenorMonths==null?null:c.requestedTenorMonths+' months'],
             ['Monthly living expenses',money(c.monthlyDeclaredLivingExpense)],
-            ['Status',s]]){
+            ['Status',s],
+            ['Đánh giá chính sách', assessmentLabels[getAssessmentKey(c)].text]
+        ]){
                 const box=document.createElement('div');
                 const small=document.createElement('small');
                 small.textContent=label;
@@ -234,3 +264,4 @@ $('caseDialog').addEventListener('close',()=>request++);
 filters();
 window.lucide?.createIcons();
 load();
+$('assessmentFilter').addEventListener('change', () => { page = 1; render(); });

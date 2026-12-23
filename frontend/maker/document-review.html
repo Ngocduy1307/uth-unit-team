@@ -26,6 +26,7 @@
                         <label for="caseSelect">Case</label><select id="caseSelect"></select>
                         <button id="refresh" class="secondary">Refresh</button>
                         <span>OCR Status: <strong id="ocrStatus" class="badge">—</strong></span>
+                        <span>Validation: <strong id="validationStatus" class="badge">—</strong></span>
                         <span>Review Status: <strong id="reviewStatus" class="badge">Not verified</strong></span>
                     </div>
                     <div class="tabs" aria-label="Document type">
@@ -53,10 +54,30 @@
                         </section>
                     </div>
                     <footer class="review-footer">
-                        <button class="secondary" disabled title="Supplement API not confirmed">Request Supplement</button>
+                        <button id="requestSupplement" class="secondary" type="button">Request Supplement</button>
                         <button class="primary" disabled title="Verification API not confirmed">Verify Information</button>
                         <button class="primary" id="continue" disabled>Continue to Income Analysis <i data-lucide="arrow-right"></i></button>
                     </footer>
+
+                    <!-- Modal Yêu cầu bổ sung Evidence (KAN-256) -->
+                    <dialog id="supplementModal" class="supplement-modal">
+                        <form method="dialog" id="supplementForm">
+                            <h3>Request Supplement Evidence</h3>
+                            <p class="modal-desc">Ghi nhận các chứng từ còn thiếu hoặc cần bổ sung. Hồ sơ sẽ được chuyển sang trạng thái chờ bổ sung.</p>
+                            <label for="supplementType">Loại chứng từ cần bổ sung</label>
+                            <select id="supplementType">
+                                <option value="PAYSLIP">Salary Slip (Bảng lương)</option>
+                                <option value="BANK_STATEMENT">Bank Statement (Sao kê 6 tháng)</option>
+                                <option value="OTHER">Other / Supporting Document</option>
+                            </select>
+                            <label for="supplementReason">Lý do / Ghi chú chi tiết</label>
+                            <textarea id="supplementReason" rows="4" required placeholder="Ví dụ: Thiếu sao kê tháng 09/2026 hoặc ảnh phiếu lương bị mờ không đọc được số thực nhận..."></textarea>
+                            <div class="modal-actions">
+                                <button type="button" id="cancelSupplement" class="secondary">Cancel</button>
+                                <button type="submit" id="submitSupplement" class="primary">Send Request</button>
+                            </div>
+                        </form>
+                    </dialog>
                 </section>
             </div>
         </main>

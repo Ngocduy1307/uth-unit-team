@@ -19,7 +19,29 @@ const fields = [
     "pendingDocuments", "flaggedDocuments",
     "eligibleIncome", "verifiedMonths", "requiredMonths", "incomeGate"
 ];
+const assessmentLabels = {
+    POLICY_MET: { text: "Đạt chính sách", cls: "policy-met" },
+    POLICY_EXCEPTION: { text: "Ngoại lệ chính sách", cls: "policy-exception" },
+    INSUFFICIENT_EVIDENCE: { text: "Thiếu bằng chứng", cls: "insufficient-evidence" },
+    OUT_OF_SCOPE: { text: "Ngoài phạm vi", cls: "out-of-scope" },
+    NOT_EVALUATED: { text: "Chưa đánh giá", cls: "not-evaluated" }
+};
 
+function renderAssessment(item, incomeSummary = null) {
+    const el = $("caseAssessment");
+    if (!el) return;
+    const raw =
+        item?.policyStatus ||
+        item?.assessmentStatus ||
+        item?.evaluationStatus ||
+        item?.policyResult ||
+        incomeSummary?.dmnGateStatus ||
+        "";
+    const key = String(raw).trim().toUpperCase().replace(/[\s-]+/g, "_");
+    const info = assessmentLabels[key] || assessmentLabels.NOT_EVALUATED;
+    el.textContent = info.text;
+    el.className = `assessment-badge ${info.cls}`;
+}
 function setText(id, value) {
     const element = $(id);
     if (element) element.textContent = value == null || value === "" ? placeholder : String(value);
@@ -102,6 +124,7 @@ function clearDetails() {
     setText("documentMessage", "Select a case to load documents.");
     setText("incomeMessage", "Select a case to load its income summary.");
     resetHistory("Select a case to load its review history.");
+    renderAssessment(null);
 }
 
 function renderDossier(item) {
@@ -144,6 +167,7 @@ function renderDossier(item) {
     link.href = "./document-review.html?" + query.toString();
     link.removeAttribute("aria-disabled");
     link.removeAttribute("tabindex");
+    renderAssessment(item);
 }
 
 function normalizeVersion(value) {
@@ -244,6 +268,7 @@ async function loadCase(id, expectedVersion = null) {
         writeSelection(item);
         setMessage("");
         renderIncome(reviewDetail?.incomeSummary, id);
+        renderAssessment(item, reviewDetail?.incomeSummary);
         if (!reviewDetail) setMessage("Review detail is unavailable. Showing basic case information.", true);
         const historyRequest = loadHistory(base, reviewDetail, ticket);
         setText("documentMessage", "Loading documents...");

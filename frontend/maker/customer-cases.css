@@ -82,12 +82,17 @@ h2{font-size:20px}
     width:17px;
     height:17px
 }
-.filters{
-    display:grid;
-    grid-template-columns:1.6fr 1fr;
-    gap:14px;
-    margin:18px 0
+.filters {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 14px;
+    margin: 18px 0;
 }
+.policy-met { background: #dcfce7; color: #15803d; font-weight: 600; }
+.policy-exception { background: #ffedd5; color: #c2410c; font-weight: 600; }
+.insufficient-evidence { background: #fee2e2; color: #b91c1c; font-weight: 600; }
+.out-of-scope { background: #e2e8f0; color: #475569; font-weight: 600; }
+.not-evaluated { background: #f1f5f9; color: #64748b; }
 .search{
     display:flex;
     align-items:center;

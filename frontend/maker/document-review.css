@@ -284,3 +284,31 @@ footer {
         flex-basis: 100%;
     }
 }
+/* Evidence Validation Badges (KAN-256) */
+.badge.received { background: #e0f2fe; color: #0369a1; }
+.badge.accepted { background: #dcfce7; color: #15803d; }
+.badge.quarantined { background: #ffedd5; color: #c2410c; }
+.badge.rejected { background: #fee2e2; color: #dc2626; }
+.badge.superseded { background: #f1f5f9; color: #475569; text-decoration: line-through; }
+
+/* Supplement Modal */
+.supplement-modal {
+    border: none;
+    border-radius: 14px;
+    padding: 0;
+    width: min(460px, 92vw);
+    box-shadow: 0 18px 40px #17203338;
+}
+.supplement-modal::backdrop { background: #0f172a66; }
+#supplementForm { display: grid; gap: 10px; padding: 20px; }
+#supplementForm h3 { margin: 0; font-size: 18px; }
+.modal-desc { margin: 0 0 4px; font-size: 13px; color: #64748b; }
+#supplementForm label { font-size: 13px; font-weight: 600; margin-top: 4px; }
+#supplementForm textarea {
+    font: inherit;
+    padding: 10px;
+    border: 1px solid #bfc3d0;
+    border-radius: 8px;
+    resize: vertical;
+}
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

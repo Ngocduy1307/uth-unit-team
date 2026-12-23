@@ -138,6 +138,14 @@
                                 </option>
 
                             </select>
+                            <select id="assessmentFilter" aria-label="Filter by assessment">
+                                <option value="All">All Assessments</option>
+                                <option value="POLICY_MET">Đạt chính sách</option>
+                                <option value="POLICY_EXCEPTION">Ngoại lệ chính sách</option>
+                                <option value="INSUFFICIENT_EVIDENCE">Thiếu bằng chứng</option>
+                                <option value="OUT_OF_SCOPE">Ngoài phạm vi</option>
+                                <option value="NOT_EVALUATED">Chưa đánh giá</option>
+                            </select>
 
                             <button id="resetFilter"
                                     class="reset-btn"
@@ -171,13 +179,14 @@
                                     <th>Version</th>
                                     <th>Last Updated</th>
                                     <th>Status</th>
+                                    <th>Assessment</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
 
                             <tbody id="queueTableBody">
                                 <tr>
-                                    <td colspan="7">
+                                    <td colspan="8">
                                         Loading cases...
                                     </td>
                                 </tr>

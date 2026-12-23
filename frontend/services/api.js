@@ -170,3 +170,31 @@ export function createObligation(payload) {
         body: JSON.stringify(payload)
     });
 }
+
+export function fetchDossierEvidences(dossierId, latestOnly = false) {
+    const qs = latestOnly ? "?latestOnly=true" : "";
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/evidences${qs}`);
+}
+
+export function fetchEvidenceById(evidenceId) {
+    return apiRequest(`/evidences/${encodeURIComponent(evidenceId)}`);
+}
+
+export function fetchLatestOcrResult(evidenceId) {
+    return apiRequest(`/evidences/${encodeURIComponent(evidenceId)}/ocr-results/latest`);
+}
+
+export function updateDossierStatus(dossierId, status, comment = "") {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify(comment ? { status, comment } : { status })
+    });
+}
+
+export function fetchFinancialGateStatus(dossierId) {
+    return apiRequest(`/financial/v2/dossiers/${encodeURIComponent(dossierId)}/versions/latest/gate-status`);
+}
+
+export function fetchDossierReviewHistory(dossierId) {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/review-history`);
+}

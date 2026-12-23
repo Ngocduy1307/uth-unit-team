@@ -407,3 +407,28 @@
         width: 100%;
     }
 }
+#assessmentFilter {
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid #dfe1e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #4b5563;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.queue-assessment {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.policy-met { background: #dcfce7; color: #15803d; }
+.policy-exception { background: #ffedd5; color: #c2410c; }
+.insufficient-evidence { background: #fee2e2; color: #b91c1c; }
+.out-of-scope { background: #e2e8f0; color: #475569; }
+.not-evaluated { background: #f1f5f9; color: #64748b; }
