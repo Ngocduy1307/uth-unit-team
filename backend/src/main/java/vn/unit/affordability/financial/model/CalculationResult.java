@@ -85,6 +85,9 @@ public class CalculationResult {
     @Column(name = "failure_reason", columnDefinition = "TEXT")
     private String failureReason;
 
+    @Column(name = "frozen_at")
+    private OffsetDateTime frozenAt;
+
     @Column(name = "created_by", length = 64, nullable = false)
     private String createdBy;
 

@@ -40,6 +40,8 @@ public class DossierResponse {
     private OffsetDateTime reviewedAt;
     private String checkerComment;
     private Long workflowInstanceKey;
+    private Integer submittedAnalysisVersion;
+    private OffsetDateTime frozenAt;
     private Long version;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;

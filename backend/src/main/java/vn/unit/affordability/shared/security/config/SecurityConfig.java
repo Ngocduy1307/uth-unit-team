@@ -81,8 +81,9 @@ public class SecurityConfig {
                                 "/api/v1/auth/me"
                         ).authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers").hasAnyRole("MAKER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/submit").hasAnyRole("MAKER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/approve", "/api/v1/dossiers/*/reject").hasAnyRole("CHECKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/submit", "/api/v1/cases/*/submit-review").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/approve", "/api/v1/dossiers/*/reject", "/api/v1/cases/*/checker-decision").hasAnyRole("CHECKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/reopen", "/api/v1/cases/*/reopen").hasAnyRole("MAKER", "CHECKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/dossiers/*/status").hasAnyRole("MAKER", "CHECKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/evidences").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/documents").hasAnyRole("MAKER", "ADMIN")

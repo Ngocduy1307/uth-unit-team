@@ -23,4 +23,6 @@ public class UpdateDossierStatusRequest {
 
     @Size(max = 500)
     private String reason;
+
+    private Long expectedVersion;
 }

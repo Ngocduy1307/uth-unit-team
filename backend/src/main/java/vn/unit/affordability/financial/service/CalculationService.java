@@ -92,7 +92,7 @@ public class CalculationService {
 
         List<CalculationResult> superseded = new ArrayList<>();
         for (CalculationResult prev : previousResults) {
-            if ("VALID".equalsIgnoreCase(prev.getStatus())) {
+            if ("VALID".equalsIgnoreCase(prev.getStatus()) || "FROZEN".equalsIgnoreCase(prev.getStatus())) {
                 prev.setStatus("STALE");
                 superseded.add(prev);
             }

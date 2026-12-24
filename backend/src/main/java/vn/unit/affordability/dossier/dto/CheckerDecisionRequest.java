@@ -16,4 +16,6 @@ public class CheckerDecisionRequest {
 
     @Size(max = 1000)
     private String comment;
+
+    private Long expectedVersion;
 }
