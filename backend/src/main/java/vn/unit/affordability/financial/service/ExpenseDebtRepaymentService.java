@@ -125,7 +125,7 @@ public class ExpenseDebtRepaymentService {
                 saved.getCategory() + ":" + saved.getMonthlyEquivalent(),
                 actorId,
                 "MAKER",
-                "Created expense record"
+                request.getReason().trim()
         );
         return toExpenseResponse(saved);
     }
@@ -193,7 +193,7 @@ public class ExpenseDebtRepaymentService {
                 saved.getCategory() + ":" + saved.getMonthlyEquivalent(),
                 actorId,
                 "MAKER",
-                "Updated expense record"
+                request.getReason().trim()
         );
         return toExpenseResponse(saved);
     }
@@ -282,7 +282,7 @@ public class ExpenseDebtRepaymentService {
                 saved.getDebtType() + ":" + saved.getMonthlyPayment(),
                 actorId,
                 "MAKER",
-                "Created debt record"
+                request.getReason().trim()
         );
         return toDebtResponse(saved);
     }
@@ -359,7 +359,7 @@ public class ExpenseDebtRepaymentService {
                 saved.getStatus() + ":" + saved.getMonthlyPayment(),
                 actorId,
                 "MAKER",
-                "Updated debt record"
+                request.getReason().trim()
         );
         return toDebtResponse(saved);
     }

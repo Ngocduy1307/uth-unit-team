@@ -59,6 +59,7 @@ public class EvidenceServiceImpl implements EvidenceService {
         for (EvidenceRecord previous : existingByType) {
             if (Boolean.TRUE.equals(previous.getIsLatest())) {
                 previous.setIsLatest(false);
+                previous.setStatus("SUPERSEDED");
                 previous.setUpdatedBy(request.getUploadedBy());
                 evidenceRecordRepository.save(previous);
             }

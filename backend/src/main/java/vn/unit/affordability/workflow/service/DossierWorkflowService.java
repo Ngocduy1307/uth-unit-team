@@ -56,7 +56,7 @@ public class DossierWorkflowService {
             variables.put("dossierId", dossier.getId());
             variables.put("decision", decision);
             variables.put("checkerId", dossier.getCheckerId());
-            variables.put("checkerComment", comment != null ? comment : "");
+            variables.put("reasonCode", "APPROVED".equalsIgnoreCase(decision) ? "CHECKER_APPROVED" : "CHECKER_REJECTED");
 
             client.newPublishMessageCommand()
                     .messageName(CHECKER_DECISION_MESSAGE)
