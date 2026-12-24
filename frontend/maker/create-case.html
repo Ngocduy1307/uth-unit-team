@@ -64,20 +64,19 @@
                 <!-- CREATE CASE FORM -->
                 <form id="createCaseForm" class="case-form">
 
-                    <!-- CUSTOMER INFORMATION -->
+                    <!-- 1. CUSTOMER INFORMATION -->
                     <h2 class="section-title">
                         <i data-lucide="user-round"></i>
                         Customer Information
                     </h2>
 
-                    <div class="form-grid two-columns">
+                    <div class="form-grid three-columns">
 
                         <div class="form-group">
                             <label for="fullName">
                                 Full Name
                                 <span class="required">*</span>
                             </label>
-
                             <input
                                 type="text"
                                 id="fullName"
@@ -86,28 +85,72 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="customerId">
-                                Customer ID
+                            <label for="dateOfBirth">
+                                Date of Birth
                                 <span class="required">*</span>
                             </label>
-
                             <input
-                                type="text"
-                                id="customerId"
-                                placeholder="Enter customer ID"
+                                type="date"
+                                id="dateOfBirth"
                                 required>
                         </div>
 
-                        <div class="form-group full-width">
-                            <label for="bankCode">
-                                Bank Code
+                        <div class="form-group">
+                            <label for="gender">
+                                Gender
                                 <span class="required">*</span>
                             </label>
+                            <select id="gender" required>
+                                <option value="">Select gender</option>
+                                <option value="MALE">Male</option>
+                                <option value="FEMALE">Female</option>
+                            </select>
+                        </div>
 
+                        <div class="form-group">
+                            <label for="idNumber">
+                                ID Card / Passport Number
+                                <span class="required">*</span>
+                            </label>
                             <input
                                 type="text"
-                                id="bankCode"
-                                placeholder="Enter bank code"
+                                id="idNumber"
+                                placeholder="Enter ID or passport number"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="mobilePhone">
+                                Mobile Phone
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="tel"
+                                id="mobilePhone"
+                                placeholder="Enter mobile phone"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="email">
+                                Email
+                                <span class="optional">(Optional)</span>
+                            </label>
+                            <input
+                                type="email"
+                                id="email"
+                                placeholder="Enter email address">
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="currentAddress">
+                                Current Residential Address
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="currentAddress"
+                                placeholder="Enter current residential address"
                                 required>
                         </div>
 
@@ -115,7 +158,157 @@
 
                     <hr>
 
-                    <!-- LOAN INFORMATION -->
+                    <!-- 2. EMPLOYMENT INFORMATION -->
+                    <h2 class="section-title">
+                        <i data-lucide="briefcase"></i>
+                        Employment Information
+                    </h2>
+
+                    <div class="form-grid two-columns">
+
+                        <div class="form-group">
+                            <label for="employerName">
+                                Employer / Company Name
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="employerName"
+                                placeholder="Enter company name"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="workAddress">
+                                Work Address
+                                <span class="optional">(Optional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="workAddress"
+                                placeholder="Enter work address">
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <!-- 3. FINANCIAL CAPACITY -->
+                    <h2 class="section-title">
+                        <i data-lucide="wallet"></i>
+                        Financial Capacity
+                    </h2>
+
+                    <div class="form-grid two-columns">
+
+                        <div class="form-group">
+                            <label for="monthlySalary">
+                                Monthly Salary (VND)
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                inputmode="numeric"
+                                id="monthlySalary"
+                                placeholder="e.g., 25,000,000"
+                                required>
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <!-- 4. REFERENCE CONTACTS -->
+                    <h2 class="section-title">
+                        <i data-lucide="users"></i>
+                        Reference Contacts
+                    </h2>
+
+                    <h3 class="subsection-title">Reference 1</h3>
+                    <div class="form-grid three-columns">
+
+                        <div class="form-group">
+                            <label for="ref1Name">
+                                Reference Full Name
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="ref1Name"
+                                placeholder="Enter full name"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ref1Relationship">
+                                Relationship with Applicant
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="ref1Relationship"
+                                placeholder="e.g., Spouse, Sibling, Colleague"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ref1Phone">
+                                Contact Phone
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="tel"
+                                id="ref1Phone"
+                                placeholder="Enter phone number"
+                                required>
+                        </div>
+
+                    </div>
+
+                    <h3 class="subsection-title">Reference 2</h3>
+                    <div class="form-grid three-columns">
+
+                        <div class="form-group">
+                            <label for="ref2Name">
+                                Reference Full Name
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="ref2Name"
+                                placeholder="Enter full name"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ref2Relationship">
+                                Relationship with Applicant
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="ref2Relationship"
+                                placeholder="e.g., Parent, Friend, Colleague"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ref2Phone">
+                                Contact Phone
+                                <span class="required">*</span>
+                            </label>
+                            <input
+                                type="tel"
+                                id="ref2Phone"
+                                placeholder="Enter phone number"
+                                required>
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <!-- 5. LOAN INFORMATION -->
                     <h2 class="section-title">
                         <i data-lucide="database"></i>
                         Loan Information
@@ -128,7 +321,6 @@
                                 Loan Product
                                 <span class="required">*</span>
                             </label>
-
                             <select id="applicationType" required>
                                 <option value="">Select loan product</option>
                                 <option value="Personal Loan">Personal Loan</option>
@@ -143,7 +335,6 @@
                                 Requested Loan Amount (VND)
                                 <span class="required">*</span>
                             </label>
-
                             <input
                                 type="text"
                                 inputmode="numeric"
@@ -157,7 +348,6 @@
                                 Loan Term
                                 <span class="required">*</span>
                             </label>
-
                             <select id="loanTerm" required>
                                 <option value="">Select loan term</option>
                                 <option value="6">6 months</option>
@@ -167,36 +357,6 @@
                                 <option value="48">48 months</option>
                                 <option value="60">60 months</option>
                             </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="interestRate">
-                                Proposed Interest Rate (%)
-                                <span class="required">*</span>
-                            </label>
-
-                            <input
-                                type="number"
-                                id="interestRate"
-                                min="0"
-                                max="100"
-                                step="0.01"
-                                placeholder="e.g., 12"
-                                required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="livingExpense">
-                                Monthly Living Expenses (VND)
-                                <span class="required">*</span>
-                            </label>
-
-                            <input
-                                type="text"
-                                inputmode="numeric"
-                                id="livingExpense"
-                                placeholder="e.g., 8,000,000"
-                                required>
                         </div>
 
                     </div>

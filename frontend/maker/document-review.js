@@ -28,12 +28,146 @@ function status(value) {
     $("ocrStatus").className = "badge " + ({ COMPLETED: "completed", FAILED: "failed", PROCESSING: "processing" }[text.toUpperCase()] || "");
 }
 
-function row(label, value, confidence = "—") {
-    const tr = $("fields").insertRow();
-    for (const cell of [label, value, confidence]) {
-        tr.insertCell().textContent = cell == null ? "—" : String(cell);
+// ================= EDIT & HISTORY HELPERS =================
+let editingContext = null;
+
+function historyStorageKey(docId, fieldKey) {
+    return `finsight-ocr-history:${docId || "unknown"}:${fieldKey}`;
+}
+
+function getCurrentDocId() {
+    const idx = $("documentSelect")?.value;
+    if (idx === "" || idx == null) return "";
+    return items[Number(idx)]?.data?.id || "";
+}
+
+function loadFieldHistory(docId, fieldKey) {
+    try {
+        const raw = localStorage.getItem(historyStorageKey(docId, fieldKey));
+        return raw ? JSON.parse(raw) : [];
+    } catch {
+        return [];
     }
 }
+
+function saveFieldHistory(docId, fieldKey, entries) {
+    localStorage.setItem(historyStorageKey(docId, fieldKey), JSON.stringify(entries));
+}
+
+function openEditModal(fieldKey, originalValue, currentValue) {
+    const docId = getCurrentDocId();
+    if (!docId) return;
+    editingContext = { docId, fieldKey, originalValue, currentValue };
+    $("editFieldLabel").textContent = fieldKey;
+    $("editOriginalValue").value = originalValue;
+    $("editNewValue").value = currentValue;
+    $("editReason").value = "";
+    $("editFieldError").hidden = true;
+    $("editFieldModal").showModal();
+}
+
+function openHistoryModal(fieldKey) {
+    const docId = getCurrentDocId();
+    const history = loadFieldHistory(docId, fieldKey);
+    $("historyFieldSubtitle").textContent = `Field: ${fieldKey}`;
+    const tbody = $("fieldHistoryRows");
+    tbody.replaceChildren();
+
+    if (!history.length) {
+        $("historyEmpty").hidden = false;
+        $("fieldHistoryTable").hidden = true;
+    } else {
+        $("historyEmpty").hidden = true;
+        $("fieldHistoryTable").hidden = false;
+        for (const entry of [...history].reverse()) {
+            const tr = tbody.insertRow();
+            [
+                new Date(entry.timestamp).toLocaleString("vi-VN"),
+                entry.actor || "Maker",
+                entry.previousValue,
+                entry.newValue,
+                entry.reason
+            ].forEach(val => {
+                tr.insertCell().textContent = val == null || val === "" ? "—" : String(val);
+            });
+        }
+    }
+    $("fieldHistoryModal").showModal();
+}
+
+function row(label, value, confidence = "—") {
+    const tr = $("fields").insertRow();
+    const docId = getCurrentDocId();
+    const originalStr = value == null ? "" : String(value);
+    const history = docId ? loadFieldHistory(docId, label) : [];
+    const latestValue = history.length ? String(history[history.length - 1].newValue) : originalStr;
+
+    tr.insertCell().textContent = label == null ? "—" : String(label);
+
+    const valCell = tr.insertCell();
+    valCell.textContent = latestValue === "" ? "—" : latestValue;
+    if (history.length) {
+        const tag = document.createElement("span");
+        tag.className = "edited-tag";
+        tag.textContent = "Edited";
+        valCell.append(tag);
+    }
+
+    tr.insertCell().textContent = confidence == null ? "—" : String(confidence);
+
+    const actionCell = tr.insertCell();
+    const wrap = document.createElement("div");
+    wrap.className = "row-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-table-action";
+    editBtn.textContent = "Edit";
+    editBtn.onclick = () => openEditModal(label, originalStr, latestValue);
+
+    const histBtn = document.createElement("button");
+    histBtn.type = "button";
+    histBtn.className = "btn-table-action";
+    histBtn.textContent = history.length ? `History (${history.length})` : "History";
+    histBtn.onclick = () => openHistoryModal(label);
+
+    wrap.append(editBtn, histBtn);
+    actionCell.append(wrap);
+}
+
+// Gắn event cho 2 modal (gọi 1 lần ở cuối file hoặc trong init())
+$("closeEditModal")?.addEventListener("click", () => $("editFieldModal").close());
+$("cancelEditField")?.addEventListener("click", () => $("editFieldModal").close());
+$("closeHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
+$("doneHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
+
+$("editFieldForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!editingContext) return;
+
+    const newValue = $("editNewValue").value; // Giữ nguyên string để không mất số 0 đầu
+    const reason = $("editReason").value.trim();
+
+    if (!reason) {
+        $("editFieldError").textContent = "Reason for change is required.";
+        $("editFieldError").hidden = false;
+        return;
+    }
+
+    const { docId, fieldKey, currentValue } = editingContext;
+    const history = loadFieldHistory(docId, fieldKey);
+    history.push({
+        timestamp: new Date().toISOString(),
+        actor: getTabAuth()?.employeeId || "Maker",
+        previousValue: currentValue,
+        newValue,
+        reason
+    });
+    saveFieldHistory(docId, fieldKey, history);
+
+    $("editFieldModal").close();
+    loadDocument();
+});
 
 function validationStatus(evidenceData) {
     const el = $("validationStatus");
@@ -205,14 +339,20 @@ async function init() {
     try {
         let cases = list(await apiRequest("/dossiers"));
         if (!cases.length) cases = list(await apiRequest("/dossiers?status=DRAFT"));
+
+        const caseLabel = dossier =>
+            `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
+
         $("caseSelect").replaceChildren(new Option("Select a case", ""));
         for (const dossier of cases) {
-            $("caseSelect").add(new Option(`${dossier.applicationId || dossier.id} – ${dossier.applicantName || ""}`, dossier.id));
+            $("caseSelect").add(new Option(caseLabel(dossier), dossier.id));
         }
         const requested = new URLSearchParams(location.search).get("caseId");
         if (requested && !cases.some(d => d.id === requested)) {
             const dossier = await apiRequest(`/dossiers/${encode(requested)}`);
-            if (dossier?.id === requested) $("caseSelect").add(new Option(`${dossier.applicationId || dossier.id} – ${dossier.applicantName || ""}`, dossier.id));
+            if (dossier?.id === requested) {
+                $("caseSelect").add(new Option(caseLabel(dossier), dossier.id));
+            }
         }
         $("caseSelect").value = requested || cases[0]?.id || "";
         await loadCase();

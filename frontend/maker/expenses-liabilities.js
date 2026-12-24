@@ -21,8 +21,8 @@ function getDossierId(dossier) {
 
 function getCaseLabel(dossier) {
     const id = dossier.applicationId || dossier.id;
-    const name = dossier.applicantName || dossier.applicantId || "Applicant";
-    return `${id} – ${name}`;
+    const applicantId = dossier.applicantId ? ` – ${dossier.applicantId}` : "";
+    return `${id}${applicantId}`;
 }
 
 function showNotice(message, type = "info") {

@@ -158,7 +158,7 @@ function render() {
     }
 
     // 1. Customer and dossier information
-    val('customerName', dossier.applicantName);
+   // val('customerName', dossier.applicantName);
     val('customerId', dossier.applicantId);
     val('loanProduct', dossier.loanProduct);
     val('loanAmount', money(dossier.requestedAmount));
@@ -397,7 +397,7 @@ async function loadCases() {
         rows.forEach(item => {
             select.add(
                 new Option(
-                    `${item.applicationId || String(item.id).slice(0, 8)} – ${item.applicantName || 'Unknown customer'}`,
+                    `${item.applicationId || String(item.id).slice(0, 8)}${item.applicantId ? ` – ${item.applicantId}` : ''}`,
                     item.id
                 )
             );
@@ -405,9 +405,8 @@ async function loadCases() {
 
         select.disabled = rows.length === 0;
 
-        const requested = new URLSearchParams(
-            location.search
-        ).get('caseId');
+        const params = new URLSearchParams(location.search);
+        const requested = params.get('caseId') || params.get('dossierId');
 
         const chosen =
             rows.find(c => c.id === requested)?.id ||

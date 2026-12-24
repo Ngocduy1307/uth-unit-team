@@ -102,7 +102,36 @@ $('normalizeBtn').onclick = async () => {
     }
 };
 $('addPayrollBtn').onclick = () => { if (!locked() && !busy && id) { $('payrollForm').reset(); $('payrollPeriod').value = ''; $('payrollNetSalary').value = ''; text('payrollError', ''); $('payrollDialog').showModal() } }; $('cancelPayrollBtn').onclick = () => $('payrollDialog').close(); $('payrollForm').onsubmit = e => { e.preventDefault(); action(async () => { if (locked()) return; const gross = $('payrollGrossSalary').value; await createPayrollRecord(id, { employerName: $('payrollEmployer').value.trim(), payPeriod: $('payrollPeriod').value, netSalary: Number($('payrollNetSalary').value), ...(gross ? { grossSalary: Number(gross) } : {}), notes: $('payrollNotes').value.trim() }); $('payrollDialog').close(); reconciliation(await fetchIncomeReconciliation(id)); summary = await matchIncome(id); render(); notice('Payroll saved.') }) };
-async function init() { if (!await requireRole('maker')) return; controls(); try { let list = await fetchAllDossiers().catch(() => []); if (!Array.isArray(list) || !list.length) list = await fetchDossiersByStatus('DRAFT'); const sel = $('caseSelect'); sel.replaceChildren(new Option('Select a case', '')); for (const d of list || []) sel.add(new Option(`${d.applicationId || d.id} – ${d.applicantName || ''}`, d.id)); const requested = new URLSearchParams(location.search).get('caseId'); if (requested) { if (!Array.from(sel.options).some(o => o.value === requested)) { const d = await fetchDossierById(requested); if (d?.id) sel.add(new Option(`${d.applicationId || d.id} – ${d.applicantName || ''}`, d.id)) } sel.value = requested } if (sel.value) { id = sel.value; await action(load) } else render() } catch (e) { notice(e.message, true) } }
-// Selecting the first case must work even before an active ID exists.
+async function init() {
+    if (!await requireRole('maker')) return;
+    controls();
+    try {
+        let list = await fetchAllDossiers().catch(() => []);
+        if (!Array.isArray(list) || !list.length) list = await fetchDossiersByStatus('DRAFT');
+        const sel = $('caseSelect');
+        sel.replaceChildren(new Option('Select a case', ''));
+        const labelOf = d => `${d.applicationId || d.id}${d.applicantId ? ` – ${d.applicantId}` : ''}`;
+
+        for (const d of list || []) {
+            sel.add(new Option(labelOf(d), d.id));
+        }
+        const requested = new URLSearchParams(location.search).get('caseId');
+        if (requested) {
+            if (!Array.from(sel.options).some(o => o.value === requested)) {
+                const d = await fetchDossierById(requested);
+                if (d?.id) sel.add(new Option(labelOf(d), d.id));
+            }
+            sel.value = requested;
+        }
+        if (sel.value) {
+            id = sel.value;
+            await action(load);
+        } else {
+            render();
+        }
+    } catch (e) {
+        notice(e.message, true);
+    }
+}
 $('caseSelect').onchange = () => { id = $('caseSelect').value; if (id) action(load); else load().catch(e => notice(e.message, true)) };
 init().catch(e => notice(e.message, true));
