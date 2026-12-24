@@ -199,7 +199,6 @@ function renderQueue() {
 
         const searchable = `
             ${c.applicationId || ""}
-            ${c.applicantName || ""}
             ${c.applicantId || ""}
             ${c.id}
         `.toLowerCase();
@@ -218,7 +217,7 @@ function renderQueue() {
 
         row.insertCell().append(
             node("strong", c.applicationId || c.id),
-            node("small", c.applicantName || "—")
+            node("small", c.applicantId || "—")
         );
 
         row.insertCell().textContent =
@@ -532,7 +531,7 @@ async function openCase(id) {
         };
 
         $("case-title").textContent =
-            `${dossier.applicationId || dossier.id} – ${dossier.applicantName || "—"}`;
+            `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
 
         $("case-date").textContent =
             "Created Date: " + date(dossier.createdAt);
@@ -605,22 +604,7 @@ function scheduleRefresh(token, id) {
 function backToQueue() {
 
     clearTimeout(timer);
-
-    current = null;
-
-    $("detail").hidden = true;
-
-    $("queue").hidden = false;
-
-    const url = new URL(location.href);
-
-    url.searchParams.delete("caseId");
-
-    url.searchParams.delete("dossierId");
-
-    history.replaceState(null, "", url);
-
-    loadQueue();
+    location.href = "./customer-cases.html";
 }
 
 // ================= EVENTS =================

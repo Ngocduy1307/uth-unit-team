@@ -47,7 +47,7 @@
                         </section>
                         <section class="extracted">
                             <h2>AI-Extracted Information</h2>
-                            <div class="table-wrap"><table><thead><tr><th>Field</th><th>Extracted Value</th><th>Confidence</th></tr></thead><tbody id="fields"></tbody></table></div>
+                            <div class="table-wrap"><table><thead><tr><th>Field</th><th>Extracted Value</th><th>Confidence</th><th>Action</th></tr></thead><tbody id="fields"></tbody></table></div>
                             <p id="warning" class="warning" hidden></p>
                             <p id="reviewState" role="status"></p>
                             <details id="rawDetails" hidden><summary>Raw OCR payload</summary><pre id="raw"></pre></details>
@@ -82,5 +82,73 @@
             </div>
         </main>
     </div>
+    <!-- MODAL: EDIT EXTRACTED FIELD -->
+<dialog id="editFieldModal" class="audit-dialog">
+    <form id="editFieldForm" method="dialog">
+        <div class="audit-dialog-header">
+            <h3>Edit Extracted Value</h3>
+            <button type="button" id="closeEditModal" class="audit-icon-btn" aria-label="Close">×</button>
+        </div>
+
+        <div class="audit-dialog-body">
+            <div class="audit-field">
+                <label>Field</label>
+                <strong id="editFieldLabel">—</strong>
+            </div>
+
+            <div class="audit-field">
+                <label>Original AI Value (read-only)</label>
+                <input type="text" id="editOriginalValue" readonly class="audit-readonly">
+            </div>
+
+            <div class="audit-field">
+                <label for="editNewValue">Normalized / Updated Value <span class="audit-req">*</span></label>
+                <input type="text" id="editNewValue" required placeholder="Enter corrected value (keeps leading zeros)">
+            </div>
+
+            <div class="audit-field">
+                <label for="editReason">Reason for change <span class="audit-req">*</span></label>
+                <textarea id="editReason" rows="3" required placeholder="Explain why this value is being edited..."></textarea>
+            </div>
+
+            <p id="editFieldError" class="audit-error" hidden></p>
+        </div>
+
+        <div class="audit-dialog-footer">
+            <button type="button" id="cancelEditField" class="secondary-btn">Cancel</button>
+            <button type="submit" id="saveEditField" class="primary-btn">Save Change</button>
+        </div>
+    </form>
+</dialog>
+<!-- MODAL: FIELD EDIT HISTORY -->
+<dialog id="fieldHistoryModal" class="audit-dialog audit-dialog-wide">
+    <div class="audit-dialog-header">
+        <div>
+            <h3>Edit History</h3>
+            <p id="historyFieldSubtitle" class="audit-subtitle">—</p>
+        </div>
+        <button type="button" id="closeHistoryModal" class="audit-icon-btn" aria-label="Close">×</button>
+    </div>
+
+    <div class="audit-dialog-body">
+        <div id="historyEmpty" class="audit-empty">No edits recorded for this field.</div>
+        <table id="fieldHistoryTable" class="audit-history-table" hidden>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Actor</th>
+                    <th>Previous Value</th>
+                    <th>New Value</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody id="fieldHistoryRows"></tbody>
+        </table>
+    </div>
+
+    <div class="audit-dialog-footer">
+        <button type="button" id="doneHistoryModal" class="secondary-btn">Close</button>
+    </div>
+</dialog>
 </body>
 </html>

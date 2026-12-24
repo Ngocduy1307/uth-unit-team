@@ -135,10 +135,11 @@ async function loadCases() {
         return;
     }
     dossiers.forEach(dossier => select.add(new Option(
-        `${dossier.applicationId || dossier.id} · ${dossier.applicantName || 'Applicant'} · ${dossier.status || ''}`,
+        `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` · ${dossier.applicantId}` : ''}${dossier.status ? ` · ${dossier.status}` : ''}`,
         dossier.id
     )));
-    const queryId = new URLSearchParams(location.search).get('dossierId');
+    const params = new URLSearchParams(location.search);
+    const queryId = params.get('caseId') || params.get('dossierId');
     select.value = dossiers.some(d => d.id === queryId) ? queryId : dossiers[0].id;
     await loadCase(select.value);
 }

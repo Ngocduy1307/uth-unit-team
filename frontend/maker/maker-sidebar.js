@@ -4,6 +4,17 @@ const sidebar = document.querySelector("#maker-sidebar");
 
 if (sidebar) {
   const page = location.pathname.split("/").pop();
+  const workflowPages = [
+    "customer-cases.html",
+    "document-upload.html",
+    "document-review.html",
+    "income-analysis.html",
+    "expenses-liabilities.html",
+    "affordability-analysis.html",
+    "review-submit.html",
+  ];
+
+  // Tinh gọn menu: chỉ đi theo luồng chính từ Customer Cases
   const links = [
     ["dashboard.html", "Dashboard", "house"],
     ["customer-cases.html", "Customer Cases", "folder"],
@@ -32,7 +43,11 @@ if (sidebar) {
     const link = document.createElement("a");
     link.href = "./" + href;
     if (id) link.id = id;
-    if (page === href) link.setAttribute("aria-current", "page");
+
+    const isActive =
+      page === href ||
+      (href === "customer-cases.html" && workflowPages.includes(page));
+    if (isActive) link.setAttribute("aria-current", "page");
 
     const icon = document.createElement("i");
     icon.dataset.lucide = iconName;
@@ -45,4 +60,5 @@ if (sidebar) {
   sidebar.replaceChildren(brand, nav);
   window.lucide?.createIcons();
 }
+
 import("../services/logout-menu.js");

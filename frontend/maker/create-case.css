@@ -130,6 +130,12 @@ body {
     background: #eee5fa;
     font-size: 19px;
 }
+.subsection-title {
+    margin: 14px 10px 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #4b3d8f;
+}
 
 .section-title svg {
     width: 22px;
