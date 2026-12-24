@@ -14,10 +14,13 @@ import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
+import vn.unit.affordability.financial.model.CalculationResult;
+import vn.unit.affordability.financial.repository.CalculationResultRepository;
 import vn.unit.affordability.financial.service.IncomeAggregationService;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.statement.service.StatementService;
 import vn.unit.affordability.workflow.service.DossierWorkflowService;
 
@@ -50,6 +53,9 @@ class DossierServiceTest {
     private StatementService statementService;
 
     @Mock
+    private CalculationResultRepository calculationResultRepository;
+
+    @Mock
     private AuditLogRepository auditLogRepository;
 
     @Mock
@@ -63,6 +69,7 @@ class DossierServiceTest {
                 dossierRepository,
                 incomeAggregationService,
                 statementService,
+                calculationResultRepository,
                 auditLogRepository,
                 dossierWorkflowService
         );
@@ -103,6 +110,7 @@ class DossierServiceTest {
                 .applicantName("Nguyen Van A")
                 .bankCode("VCB")
                 .status("DRAFT")
+                .version(1L)
                 .build();
 
         when(dossierRepository.findById("dos-1")).thenReturn(Optional.of(dossier));
@@ -113,6 +121,14 @@ class DossierServiceTest {
                         .verifiedMonths(6)
                         .build()
         );
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-1"))
+                .thenReturn(Optional.of(CalculationResult.builder()
+                        .id("calc-1")
+                        .dossierId("dos-1")
+                        .analysisVersion(1)
+                        .dossierVersion(1L)
+                        .status("VALID")
+                        .build()));
         when(dossierWorkflowService.startApprovalProcess(any(Dossier.class))).thenReturn(10001L);
         when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
         when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -144,6 +160,55 @@ class DossierServiceTest {
 
         assertThrows(BusinessValidationException.class,
                 () -> dossierService.submitDossier("dos-2", "maker01"));
+    }
+
+    @Test
+    @DisplayName("Should block submit when calculation is missing, FAILED, or STALE (KAN-311)")
+    void shouldBlockSubmitWhenCalculationMissingFailedOrStale() {
+        Dossier dossier = Dossier.builder()
+                .id("dos-calc")
+                .status("DRAFT")
+                .version(3L)
+                .build();
+
+        when(dossierRepository.findById("dos-calc")).thenReturn(Optional.of(dossier));
+        when(incomeAggregationService.getIncomeSummary("dos-calc")).thenReturn(
+                IncomeSummaryResponse.builder()
+                        .dossierId("dos-calc")
+                        .eligibleMonthlyIncome(new BigDecimal("25000000.00"))
+                        .verifiedMonths(6)
+                        .build()
+        );
+
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-calc"))
+                .thenReturn(Optional.empty());
+        assertThrows(BusinessValidationException.class,
+                () -> dossierService.submitDossier("dos-calc", "maker01"));
+
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-calc"))
+                .thenReturn(Optional.of(CalculationResult.builder()
+                        .id("calc-fail")
+                        .dossierId("dos-calc")
+                        .analysisVersion(1)
+                        .dossierVersion(3L)
+                        .status("FAILED")
+                        .build()));
+        assertThrows(BusinessValidationException.class,
+                () -> dossierService.submitDossier("dos-calc", "maker01"));
+
+        CalculationResult staleCalc = CalculationResult.builder()
+                .id("calc-stale")
+                .dossierId("dos-calc")
+                .analysisVersion(2)
+                .dossierVersion(2L)
+                .status("VALID")
+                .build();
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-calc"))
+                .thenReturn(Optional.of(staleCalc));
+        assertThrows(ResourceConflictException.class,
+                () -> dossierService.submitDossier("dos-calc", "maker01"));
+        assertEquals("STALE", staleCalc.getStatus());
+        verify(calculationResultRepository).save(staleCalc);
     }
 
     @Test

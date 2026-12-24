@@ -93,6 +93,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/transactions/*").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/transactions/*/adjust").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/obligations", "/api/v1/financial/evaluate").hasAnyRole("MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/calculations").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/income/match").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dossiers/*/payroll").hasAnyRole("MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST,
