@@ -15,6 +15,7 @@ import vn.unit.affordability.dossier.repository.EvidenceRecordRepository;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 
 import java.io.IOException;
@@ -91,6 +92,16 @@ public class DossierDocumentService {
         byte[] fileBytes;
         try {
             fileBytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to read uploaded file: " + ex.getMessage(), ex);
+        }
+
+        String fileHash = computeSha256(fileBytes);
+        if (evidenceRecordRepository.findByDossierIdAndFileHash(dossierId, fileHash).isPresent()) {
+            throw new ResourceConflictException("Duplicate document file hash in dossier: " + fileHash);
+        }
+
+        try {
             Files.createDirectories(dossierDir);
             Files.write(targetPath, fileBytes);
         } catch (IOException ex) {
@@ -104,7 +115,7 @@ public class DossierDocumentService {
         EvidenceRecord evidence = createLinkedEvidence(
                 dossierId,
                 safeFileName,
-                computeSha256(fileBytes),
+                fileHash,
                 normalizedDocType,
                 targetPath.toString(),
                 actorId,
@@ -139,7 +150,8 @@ public class DossierDocumentService {
 
     public List<DossierDocumentResponse> getDocuments(String dossierId) {
         requireDossier(dossierId);
-        List<DossierDocument> documents = dossierDocumentRepository.findByDossierIdOrderByUploadedAtDesc(dossierId);
+        List<DossierDocument> documents =
+                dossierDocumentRepository.findByDossierIdAndStatusNotOrderByUploadedAtDesc(dossierId, "DELETED");
         List<String> evidenceIds = documents.stream()
                 .map(DossierDocument::getEvidenceId)
                 .filter(Objects::nonNull)
@@ -159,25 +171,20 @@ public class DossierDocumentService {
         Dossier dossier = requireDossier(dossierId);
         requireEditableDossier(dossier);
 
-        DossierDocument document = dossierDocumentRepository.findByIdAndDossierId(docId, dossierId)
+        DossierDocument document = dossierDocumentRepository.findByIdAndDossierIdAndStatusNot(docId, dossierId, "DELETED")
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found: " + docId));
 
-        if (document.getStoragePath() != null && !document.getStoragePath().isBlank()) {
-            try {
-                Files.deleteIfExists(Path.of(document.getStoragePath()));
-            } catch (IOException ignored) {
-            }
-        }
-
-        dossierDocumentRepository.delete(document);
+        String previousStatus = document.getStatus();
+        document.setStatus("DELETED");
+        dossierDocumentRepository.save(document);
         recordAudit(
                 dossierId,
                 docId,
                 "DELETE",
-                document.getDocumentType() + ":" + document.getFileName(),
-                null,
+                previousStatus + ":" + document.getDocumentType() + ":" + document.getFileName(),
+                "DELETED:" + document.getDocumentType() + ":" + document.getFileName(),
                 actorId,
-                "Maker deleted dossier document"
+                "Maker archived dossier document"
         );
     }
 
@@ -267,6 +274,8 @@ public class DossierDocumentService {
             for (EvidenceRecord existing : existingVersions) {
                 if (Boolean.TRUE.equals(existing.getIsLatest())) {
                     existing.setIsLatest(false);
+                    existing.setStatus("SUPERSEDED");
+                    existing.setUpdatedBy(actorId);
                     evidenceRecordRepository.save(existing);
                 }
             }

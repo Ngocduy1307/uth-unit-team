@@ -22,4 +22,8 @@ public class UpdateIncomeSourceStatusRequest {
 
     @Size(max = 500)
     private String note;
+
+    @NotBlank(message = "reason is required")
+    @Size(max = 500)
+    private String reason;
 }

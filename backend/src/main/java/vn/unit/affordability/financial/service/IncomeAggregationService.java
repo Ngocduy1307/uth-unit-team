@@ -133,13 +133,12 @@ public class IncomeAggregationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Income source not found: " + normalizedKey));
 
         String oldStatus = target.getStatus();
+        String auditReason = request.getReason().trim();
         target.setStatus(newStatus);
         if (request.getNote() != null && !request.getNote().isBlank()) {
             target.setNote(request.getNote().trim());
-        } else if ("VERIFIED".equals(newStatus)) {
-            target.setNote("Confirmed by Maker");
         } else {
-            target.setNote("Excluded by Maker");
+            target.setNote(auditReason);
         }
         target.setReviewedBy(actorId);
         target.setReviewedAt(OffsetDateTime.now());
@@ -158,7 +157,7 @@ public class IncomeAggregationService {
                 newStatus,
                 actorId,
                 "MAKER",
-                target.getNote()
+                auditReason
         );
 
         return computeSummary(dossierId, split, resolvedSources);
@@ -411,6 +410,12 @@ public class IncomeAggregationService {
             BigDecimal avgSalary,
             BigDecimal declaredMonthlyIncome) {
 
+        if (hasDuplicateSalaryInSameMonth(salaryCredits)) {
+            return new MatchEvaluation(
+                    "NEEDS_REVIEW",
+                    "Duplicate salary credit detected in the same month; please review to avoid double counting");
+        }
+
         boolean hasSalaryKeyword = salaryCredits.stream().anyMatch(tx -> {
             if (Boolean.TRUE.equals(tx.getIsRecurringSalary())) {
                 return true;
@@ -437,6 +442,22 @@ public class IncomeAggregationService {
             return new MatchEvaluation("VERIFIED", "Verified recurring salary credits from bank statement");
         }
         return new MatchEvaluation("NEEDS_REVIEW", "Confirm whether bank credit is regular salary");
+    }
+
+    private boolean hasDuplicateSalaryInSameMonth(List<TransactionRecord> salaryCredits) {
+        Set<YearMonth> seenMonths = new HashSet<>();
+        for (TransactionRecord tx : salaryCredits) {
+            if (Boolean.TRUE.equals(tx.getIsDuplicate())) {
+                continue;
+            }
+            if (tx.getTransactionDate() != null) {
+                YearMonth ym = YearMonth.from(tx.getTransactionDate());
+                if (!seenMonths.add(ym)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private Set<YearMonth> extractLookbackMonths(List<TransactionRecord> credits) {
