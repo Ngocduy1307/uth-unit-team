@@ -14,10 +14,13 @@ import vn.unit.affordability.dossier.dto.UpdateDossierStatusRequest;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
 import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
+import vn.unit.affordability.financial.model.CalculationResult;
+import vn.unit.affordability.financial.repository.CalculationResultRepository;
 import vn.unit.affordability.financial.service.IncomeAggregationService;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 import vn.unit.affordability.shared.security.service.CustomUserDetails;
 import vn.unit.affordability.statement.service.StatementService;
@@ -26,6 +29,7 @@ import vn.unit.affordability.workflow.service.DossierWorkflowService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -36,6 +40,7 @@ public class DossierService {
     private final DossierRepository dossierRepository;
     private final IncomeAggregationService incomeAggregationService;
     private final StatementService statementService;
+    private final CalculationResultRepository calculationResultRepository;
     private final AuditLogRepository auditLogRepository;
     private final DossierWorkflowService dossierWorkflowService;
 
@@ -133,6 +138,31 @@ public class DossierService {
         return findReviewHistory(id);
     }
 
+    private void validateCalculationSnapshotForSubmit(Dossier dossier) {
+        CalculationResult latestCalc = calculationResultRepository
+                .findFirstByDossierIdOrderByAnalysisVersionDesc(dossier.getId())
+                .orElseThrow(() -> new BusinessValidationException(
+                        "Cannot submit dossier: no calculation result found. Please run affordability calculation first."));
+
+        if ("FAILED".equalsIgnoreCase(latestCalc.getStatus())) {
+            throw new BusinessValidationException(
+                    "Cannot submit dossier: latest calculation result is FAILED. Please recalculate.");
+        }
+
+        Long currentVersion = dossier.getVersion() != null ? dossier.getVersion() : 0L;
+        if ("STALE".equalsIgnoreCase(latestCalc.getStatus())
+                || !Objects.equals(latestCalc.getDossierVersion(), currentVersion)) {
+            if ("VALID".equalsIgnoreCase(latestCalc.getStatus())) {
+                latestCalc.setStatus("STALE");
+                calculationResultRepository.save(latestCalc);
+            }
+            throw new ResourceConflictException(
+                    "Cannot submit dossier: calculation result is STALE (dossierVersion=" + currentVersion
+                            + ", calculatedForVersion=" + latestCalc.getDossierVersion()
+                            + "). Please recalculate before submitting.");
+        }
+    }
+
     private List<ReviewHistoryItemResponse> findReviewHistory(String dossierId) {
         return auditLogRepository.findByDossierIdAndActionInOrderByCreatedAtDesc(dossierId, REVIEW_HISTORY_ACTIONS)
                 .stream()
@@ -161,6 +191,8 @@ public class DossierService {
             throw new BusinessValidationException(
                     "Dossier must have verified eligible monthly income before submitting for approval");
         }
+
+        validateCalculationSnapshotForSubmit(dossier);
 
         String oldStatus = dossier.getStatus();
         String effectiveMaker = (actorId != null && !actorId.isBlank()) ? actorId.trim() : resolveCurrentMakerId();
