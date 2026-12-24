@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import json
 import struct
 from pathlib import Path
@@ -65,7 +66,8 @@ def _settings(tmp_path, **overrides):
         "storage_encryption_key_reference": "kms://storage-key/versions/3",
         "export_encryption_provider": "PLATFORM_MANAGED_KMS",
         "export_encryption_key_reference": "kms://export-key/versions/2",
-        "required_flyway_version": "27",
+        "required_flyway_version": "28",
+        "customer_name_keys": __import__("cryptography.fernet",fromlist=["Fernet"]).Fernet.generate_key().decode(),
         "require_scope_consent": True,
         "storage_dir": storage,
         "export_dir": exports,
@@ -132,7 +134,14 @@ def test_v952_clamav_unknown_reply_is_a_hard_failure(monkeypatch, tmp_path):
 
 def test_v952_production_preflight_requires_tls_scanner_tokens_kms_and_private_volumes(tmp_path):
     good = _settings(tmp_path)
-    assert production_configuration_issues(good) == []
+    # The real production policy stays fail-closed on non-POSIX hosts.
+    good_issues = production_configuration_issues(good)
+    if os.name == "posix":
+        assert good_issues == []
+    else:
+        assert good_issues == [
+            "Production private volume permission verification requires POSIX/Linux; native Windows is local development only"
+        ]
 
     bad = _settings(
         tmp_path / "bad",
@@ -281,11 +290,17 @@ def test_v952_verified_processing_copy_hashes_bytes_and_uses_private_read_only_c
     copied = service._verified_processing_copy(doc)
     try:
         assert copied.read_bytes() == content
-        assert stat.S_IMODE(copied.stat().st_mode) == 0o400
+        if os.name == "posix":
+            assert stat.S_IMODE(copied.stat().st_mode) == 0o400
+        else:
+            # Windows chmod controls read-only, not POSIX group/world bits.
+            assert not (copied.stat().st_mode & stat.S_IWRITE)
         source.write_bytes(b"%PDF-1.7\nchanged after scan")
         assert copied.read_bytes() == content
     finally:
-        copied.unlink(missing_ok=True)
+        service.remove_processing_copy(copied)
+    assert not copied.exists()
+    assert source.read_bytes() == b"%PDF-1.7\nchanged after scan"
 
 
 def test_v952_verified_processing_copy_rejects_storage_hash_drift(monkeypatch, tmp_path):
@@ -323,11 +338,22 @@ def test_v952_image_upload_rejects_dimension_bomb(monkeypatch):
         service.validate_upload_content("oversized.png", b"\x89PNG\r\n\x1a\n" + b"x" * 64)
 
 
+def _create_symlink_or_skip(link, target):
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        # Only skip the real OS capability check when Windows denies creating
+        # a symlink. The simulated security checks run on every platform.
+        if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows account lacks symlink creation privilege (WinError 1314)")
+        raise
+
+
 def test_v952_clamav_refuses_symlink_instead_of_scanning_followed_target(tmp_path):
     target = tmp_path / "real.csv"
     target.write_text("a,b\n1,2", encoding="utf-8")
     link = tmp_path / "alias.csv"
-    link.symlink_to(target)
+    _create_symlink_or_skip(link, target)
     with pytest.raises(MalwareScannerUnavailable):
         scan_file(link, host="clamav.internal", port=3310)
 
@@ -342,7 +368,7 @@ def test_v952_processing_copy_refuses_symlinked_evidence_path(monkeypatch, tmp_p
     content = b"%PDF-1.7\nsource"
     target.write_bytes(content)
     link = case_dir / "linked.pdf"
-    link.symlink_to(target)
+    _create_symlink_or_skip(link, target)
     monkeypatch.setattr(service.settings, "storage_dir", storage)
     doc = SimpleNamespace(stored_path=str(link), original_filename="statement.pdf",
                           file_size=len(content), sha256=hashlib.sha256(content).hexdigest(), id="doc-1")

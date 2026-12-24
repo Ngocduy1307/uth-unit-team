@@ -359,8 +359,14 @@ class IdempotencyMiddleware:
                 statement = insert(ApiIdempotencyRecord).values(**values)
 
             try:
-                result = db.execute(statement)
-                if result.rowcount == 1:
+                # PostgreSQL/psycopg may report rowcount=-1 for ORM INSERT.
+                # RETURNING is authoritative: one row means this request owns
+                # the reservation; zero rows means the unique key already exists.
+                if dialect in {"postgresql", "sqlite"}:
+                    inserted = db.execute(statement.returning(ApiIdempotencyRecord.id)).scalar_one_or_none() is not None
+                else:
+                    inserted = db.execute(statement).rowcount == 1
+                if inserted:
                     db.commit()
                     return {"kind": "OWNER"}
                 row = db.query(ApiIdempotencyRecord).filter_by(

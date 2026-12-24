@@ -1,13 +1,14 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-DATA_AI_SCHEMA_VERSION = "27"
+DATA_AI_SCHEMA_VERSION = "28"
 from pathlib import Path
 from pydantic import Field
 
 class Settings(BaseSettings):
     # Host-run API uses localhost; Docker API overrides this with DATABASE_URL_DOCKER.
     database_url: str = "postgresql+psycopg://data_ai:data_ai_dev_password@localhost:5432/income_assistant?options=-csearch_path%3Ddata_ai"
+    customer_name_keys: str = Field(default="", repr=False)
     storage_dir: Path = Path("./storage")
     max_file_mb: int = 20
     max_files_per_case: int = 10

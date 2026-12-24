@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "IncomeMonth": {
+      "additionalProperties": false,
+      "properties": {
+        "month": {
+          "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$",
+          "title": "Month",
+          "type": "string"
+        },
+        "observed_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Vnd"
+        },
+        "excluded_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Excluded Vnd"
+        },
+        "eligible_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Eligible Vnd"
+        },
+        "document_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Document Ids",
+          "type": "array"
+        },
+        "exclusion_codes": {
+          "items": {
+            "pattern": "^[A-Z][A-Z0-9_]{1,79}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Exclusion Codes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "month",
+        "observed_vnd",
+        "excluded_vnd",
+        "eligible_vnd",
+        "document_ids"
+      ],
+      "title": "IncomeMonth",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "months": {
+          "items": {
+            "$ref": "#/$defs/ScenarioMonth"
+          },
+          "maxItems": 36,
+          "minItems": 6,
+          "title": "Months",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reference",
+        "months"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "ScenarioMonth": {
+      "additionalProperties": false,
+      "properties": {
+        "month": {
+          "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])$",
+          "title": "Month",
+          "type": "string"
+        },
+        "eligible_income_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Eligible Income Vnd"
+        },
+        "living_expenses_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Living Expenses Vnd"
+        },
+        "existing_debt_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Existing Debt Vnd"
+        },
+        "proposed_payment_vnd": {
+          "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+          "title": "Proposed Payment Vnd",
+          "type": "string"
+        },
+        "residual_vnd": {
+          "anyOf": [
+            {
+              "pattern": "^-?(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,6})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Residual Vnd"
+        },
+        "debt_service_ratio": {
+          "anyOf": [
+            {
+              "pattern": "^(?:0|[1-9][0-9]{0,17})(?:\\.[0-9]{1,12})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Debt Service Ratio"
+        },
+        "policy_indicator": {
+          "enum": [
+            "MET",
+            "EXCEPTION",
+            "REVIEW"
+          ],
+          "title": "Policy Indicator",
+          "type": "string"
+        },
+        "document_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Document Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "month",
+        "eligible_income_vnd",
+        "living_expenses_vnd",
+        "existing_debt_vnd",
+        "proposed_payment_vnd",
+        "residual_vnd",
+        "debt_service_ratio",
+        "policy_indicator",
+        "document_ids"
+      ],
+      "title": "ScenarioMonth",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "ENGINE_OUTPUT_V1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "income_bridge": {
+      "items": {
+        "$ref": "#/$defs/IncomeMonth"
+      },
+      "maxItems": 6,
+      "minItems": 6,
+      "title": "Income Bridge",
+      "type": "array"
+    },
+    "liability_gap_codes": {
+      "items": {
+        "pattern": "^[A-Z][A-Z0-9_]{1,79}$",
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Liability Gap Codes",
+      "type": "array"
+    },
+    "limitation_codes": {
+      "items": {
+        "pattern": "^[A-Z][A-Z0-9_]{1,79}$",
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Limitation Codes",
+      "type": "array"
+    },
+    "scenarios": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Scenario"
+      },
+      "propertyNames": {
+        "enum": [
+          "BASELINE",
+          "STRESS_1",
+          "STRESS_2"
+        ]
+      },
+      "title": "Scenarios",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "income_bridge",
+    "liability_gap_codes",
+    "limitation_codes",
+    "scenarios"
+  ],
+  "title": "EngineOutput",
+  "type": "object"
+}

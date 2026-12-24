@@ -103,7 +103,7 @@ def test_assertion_nonce_shape_is_enforced():
 
 def test_v10_migration_creates_persistent_nonce_registry():
     from pathlib import Path
-    migration = Path("db/migration/V10__signed_service_assertion_replay_protection.sql").read_text()
+    migration = Path("db/migration/V10__signed_service_assertion_replay_protection.sql").read_text(encoding="utf-8")
     assert "CREATE TABLE IF NOT EXISTS service_assertion_nonces" in migration
     assert "nonce VARCHAR(128) PRIMARY KEY" in migration
     assert "expires_at TIMESTAMPTZ NOT NULL" in migration

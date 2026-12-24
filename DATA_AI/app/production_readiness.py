@@ -19,6 +19,10 @@ def _is_placeholder(value: str | None) -> bool:
     return not normalized or any(marker in normalized for marker in _PLACEHOLDER_MARKERS)
 
 
+def _supports_posix_permissions() -> bool:
+    return os.name == "posix"
+
+
 def production_configuration_issues(settings) -> list[str]:
     env = str(settings.app_env).strip().lower()
     if env not in PRODUCTION_ENVS:
@@ -72,6 +76,15 @@ def production_configuration_issues(settings) -> list[str]:
         issues.append("Export volume encryption must be platform-managed KMS with a non-placeholder key reference")
     if str(getattr(settings, "required_flyway_version", "")) != DATA_AI_SCHEMA_VERSION:
         issues.append(f"REQUIRED_FLYWAY_VERSION must be {DATA_AI_SCHEMA_VERSION} for this DATA-AI database release")
+    try:
+        from cryptography.fernet import Fernet
+        keys = [k.strip() for k in getattr(settings, "customer_name_keys", "").split(",") if k.strip()]
+        if not keys:
+            raise ValueError("missing")
+        for k in keys:
+            Fernet(k.encode("ascii"))
+    except (ValueError, UnicodeError):
+        issues.append("CUSTOMER_NAME_KEYS must contain a valid secret-manager Fernet keyring")
     if getattr(settings, "require_scope_consent", False) is not True:
         issues.append("REQUIRE_SCOPE_CONSENT must be true so OCR cannot run before Backend scope/consent attestation")
 
@@ -79,6 +92,12 @@ def production_configuration_issues(settings) -> list[str]:
     exports = Path(settings.export_dir).resolve()
     if storage == exports or storage in exports.parents or exports in storage.parents:
         issues.append("STORAGE_DIR and EXPORT_DIR must be separate protected volumes")
+
+    # Native Windows chmod/stat do not validate owner/group/world ACLs.
+    # The deployment contract is Linux/POSIX; do not waive the security gate.
+    if not _supports_posix_permissions():
+        issues.append("Production private volume permission verification requires POSIX/Linux; native Windows is local development only")
+        return issues
 
     for label, directory in (("STORAGE_DIR", storage), ("EXPORT_DIR", exports)):
         try:

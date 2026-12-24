@@ -189,4 +189,29 @@ public class DataAiClient {
             throw new IllegalStateException("Cannot construct stable multipart boundary", ex);
         }
     }
+
+    // Controller must derive scope from the logged-in principal, not browser parameters.
+    public String listCaseSummaries(int limit, int offset, String actorId, String roles, String bankCode) {
+        if (limit < 1 || limit > 200 || offset < 0) throw new IllegalArgumentException("Invalid pagination");
+        return resilient(() -> client.get().uri(b -> b.path("/api/v1/case-summaries")
+            .queryParam("limit", limit).queryParam("offset", offset).build())
+            .header("X-Actor-Id", actorId).header("X-Actor-Roles", roles).header("X-Bank-Id", bankCode)
+            .retrieve().body(String.class));
+    }
+
+    public String getCaseDetail(String caseId, String actorId, String roles, String bankCode) {
+        return resilient(() -> client.get().uri("/api/v1/cases/{caseId}/detail", caseId)
+            .header("X-Actor-Id", actorId).header("X-Actor-Roles", roles).header("X-Bank-Id", bankCode)
+            .retrieve().body(String.class));
+    }
+
+
+    public String getCaseTransactions(String caseId, int limit, int offset, String actorId, String roles, String bankCode) {
+        if (limit < 1 || limit > 500 || offset < 0) throw new IllegalArgumentException("Invalid pagination");
+        return resilient(() -> client.get().uri(b -> b.path("/api/v1/cases/{caseId}/transaction-details")
+            .queryParam("limit", limit).queryParam("offset", offset).build(caseId))
+            .header("X-Actor-Id", actorId).header("X-Actor-Roles", roles).header("X-Bank-Id", bankCode)
+            .retrieve().body(String.class));
+    }
+
 }

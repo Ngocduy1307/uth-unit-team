@@ -12,6 +12,8 @@ from decimal import Decimal
 from typing import Any
 
 PIPELINE_VERSION = "0.6.0"
+# Keep the existing document idempotency identity; stamp new results separately.
+QUALITY_RULE_REVISION = "V28.2"
 FIELD_CATALOG_VERSION = "2026-12-18.1"
 LAYOUT_CATALOG_VERSION = "2026-11-26.1"
 FIELD_CONFIDENCE_THRESHOLD = 0.85
@@ -19,11 +21,12 @@ CLASSIFICATION_CONFIDENCE_THRESHOLD = 0.65
 
 # Provisional document families, not bank-approved layouts.
 DOCUMENT_FAMILIES = {
-    "BANK_STATEMENT": ("sao ke", "statement", "transaction history", "lich su giao dich", "lịch sử giao dịch"),
-    "PAYSLIP": ("phieu luong", "bảng lương", "bang luong", "payslip", "salary slip"),
-    "EMPLOYMENT_CERTIFICATE": ("xac nhan cong tac", "xác nhận công tác", "employment certificate"),
-    "IDENTITY_DOCUMENT": ("can cuoc cong dan", "căn cước công dân", "chung minh nhan dan", "identity card"),
-    "LOAN_DOCUMENT": ("hop dong tin dung", "hợp đồng tín dụng", "loan agreement"),
+    "BANK_STATEMENT": ("sao ke", "statement", "transaction history", "lich su giao dich", "so du dau ky", "so du cuoi ky"),
+    "PAYSLIP": ("phieu luong", "bang luong", "payslip", "salary slip", "luong gross", "luong net", "thuc linh"),
+    "EMPLOYMENT_CERTIFICATE": ("xac nhan cong tac", "employment certificate", "chuc vu", "ngay vao lam"),
+    "IDENTITY_DOCUMENT": ("can cuoc cong dan", "chung minh nhan dan", "identity card", "noi thuong tru"),
+    "LOAN_DOCUMENT": ("hop dong tin dung", "loan agreement", "liability schedule", "nghia vu no"),
+    "APPLICANT_BUDGET": ("applicant budget", "ke khai chi phi", "living expenses", "chi phi sinh hoat"),
 }
 
 # These six generic integration profiles are deliberately NOT represented as
@@ -37,7 +40,7 @@ LAYOUT_PROFILES: tuple[dict[str, Any], ...] = (
      "approval_status": "PENDING_BANK_PO_SIGNOFF", "profile_status": "PROVISIONAL"},
     {"profile_id": "GENERIC_EMPLOYMENT_CERTIFICATE", "document_family": "EMPLOYMENT_CERTIFICATE", "format": "PDF_OR_IMAGE",
      "approval_status": "PENDING_BANK_PO_SIGNOFF", "profile_status": "PROVISIONAL"},
-    {"profile_id": "GENERIC_IDENTITY_DOCUMENT", "document_family": "IDENTITY_DOCUMENT", "format": "PDF_OR_IMAGE",
+    {"profile_id": "GENERIC_APPLICANT_BUDGET", "document_family": "APPLICANT_BUDGET", "format": "PDF_OR_IMAGE",
      "approval_status": "PENDING_BANK_PO_SIGNOFF", "profile_status": "PROVISIONAL"},
     {"profile_id": "GENERIC_LOAN_DOCUMENT", "document_family": "LOAN_DOCUMENT", "format": "PDF_OR_IMAGE",
      "approval_status": "PENDING_BANK_PO_SIGNOFF", "profile_status": "PROVISIONAL"},
@@ -59,11 +62,11 @@ FIELD_PATTERNS: dict[str, list[str]] = {
     "pay_period_start": [r"(?:tu ngay|từ ngày|from date|period start|start date)\s*[:：-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"],
     "pay_period_end": [r"(?:den ngay|đến ngày|to date|period end|end date)\s*[:：-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"],
     "employer_name": [r"(?:cong ty|công ty|employer|company)\s*[:：-]\s*([^\n]{3,120})"],
-    "employee_name": [r"(?:ho va ten|họ và tên|employee name|nhan vien|nhân viên)\s*[:：-]\s*([^\n]{3,100})"],
+    "employee_name": [r"^\s*(?:ho va ten|họ và tên|employee name|nhan vien|nhân viên)\s*[:：-]\s*([^\n]{3,100})"],
     "employee_id": [r"(?:ma nhan vien|mã nhân viên|employee id)\s*[:：-]?\s*([A-Za-z0-9_-]{2,40})"],
     "tax_code": [r"(?:ma so thue|mã số thuế|tax code)\s*[:：-]?\s*([0-9-]{8,20})"],
     "identity_number_masked": [r"(?:so can cuoc|số căn cước|cccd|identity no\.?)\s*[:：-]?\s*([0-9Xx* -]{8,20})"],
-    "document_date": [r"(?:ngay lap|ngày lập|date)\s*[:：-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"],
+    "document_date": [r"^\s*(?:ngay lap|ngày lập|date)\s*[:：-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})"],
     "currency": [r"\b(VND|VNĐ|USD)\b"],
     "phone_number": [r"(?:dien thoai|điện thoại|phone|mobile)\s*[:：-]?\s*(0\d{9,10})"],
     "branch_name": [r"(?:chi nhanh|chi nhánh|branch)\s*[:：-]\s*([^\n]{2,100})"],
@@ -130,9 +133,16 @@ def normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
+def _classification_text(value: str) -> str:
+    folded = unicodedata.normalize("NFD", normalize_text(value).casefold()).replace("đ", "d")
+    return re.sub(r"[^\w]+|_", " ", "".join(ch for ch in folded if not unicodedata.combining(ch))).strip()
+
+
 def classify_document(text: str, filename: str = "") -> dict[str, Any]:
-    haystack = normalize_text(f"{filename} {text}").casefold()
-    scores = {family: sum(1 for keyword in keywords if keyword.casefold() in haystack)
+    # Name alone is not evidence; repeated accent variants are one signal.
+    haystack = _classification_text(text)
+    scores = {family: sum(1 for keyword in {_classification_text(k) for k in keywords}
+                          if re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", haystack))
               for family, keywords in DOCUMENT_FAMILIES.items()}
     max_score = max(scores.values(), default=0)
     winners = [family for family, score in scores.items() if score == max_score and score > 0]
@@ -153,6 +163,10 @@ def classify_document(text: str, filename: str = "") -> dict[str, Any]:
                 "candidate_document_type": family, "confidence": round(confidence, 4),
                 "classification_status": "ABSTAINED", "abstain_reason": "LOW_CLASSIFICATION_CONFIDENCE",
                 "confidence_basis": "KEYWORD_HEURISTIC", "scores": scores}
+    if family == "IDENTITY_DOCUMENT":
+        return {"document_type":"UNKNOWN","layout_code":"UNKNOWN","layout_profile_id":None,"candidate_document_type":family,
+                "confidence":round(confidence,4),"classification_status":"ABSTAINED","abstain_reason":"OUTSIDE_CORE_LAYOUT_SCOPE",
+                "confidence_basis":"KEYWORD_HEURISTIC","scores":scores}
     profile_id = f"GENERIC_{family}"
     if family == "BANK_STATEMENT":
         profile_id = "GENERIC_BANK_STATEMENT_PDF"

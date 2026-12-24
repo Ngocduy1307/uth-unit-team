@@ -130,3 +130,11 @@ python -c "import json; from app.main import app; json.dump(app.openapi(), open(
 
 The trailing newline may be added by the editor. The V9.2 regression test compares parsed JSON,
 so whitespace formatting does not affect the contract check.
+
+## V28.2 final review — legacy lists and financial receipt validation
+
+- GET `/api/v1/cases/{case_id}/documents` is now an explicitly typed staff metadata list. It intentionally no longer exposes `stored_path`, storage object keys, encryption key references, or other internal ORM implementation fields. `created_at` and `deleted_at` are explicit metadata; original filename, source format, file size, SHA-256 and scan/processing status remain.
+- GET `/api/v1/cases/{case_id}/transactions` remains a JSON array, with `amount_vnd` a decimal **string or null** (no conversion to JavaScript Number for arithmetic). Prefer paginated `/transaction-details` for larger cases.
+- Both routes retain signed actor and bank scope. Actual FE/BE should regenerate clients from OpenAPI and validate the legacy response adaptation.
+- New ENGINE_OUTPUT_V1 receipts reject negative expenses, existing debt or proposed payments, and non-consecutive monthly schedule periods. This validates the Financial Engine contract, not the arithmetic or lending policy; historical immutable output is not rewritten.
+- New OCR/CSV processing summaries include `quality_rule_revision=V28.2`. Existing completed pipeline runs and output keys retain their identity; do not rerun or reclassify historical evidence automatically.

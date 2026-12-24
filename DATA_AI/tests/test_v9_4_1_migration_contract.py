@@ -97,7 +97,7 @@ def test_v14_guard_list_covers_every_case_scoped_orm_table_except_audit_and_gove
         "customer_liability_declarations", "customer_salary_accounts",
         "customer_declaration_revisions", "consent_events", "evidence_manifest_entries",
         "transaction_duplicate_candidates", "evidence_reconciliation_runs",
-        "evidence_review_decisions", "document_security_events", "ocr_field_corrections",
+        "evidence_review_decisions", "document_security_events", "ocr_field_corrections", "document_replacements",
     }
     excluded = {"audit_events", "case_analysis_versions", "case_governance_events",
                 "case_audit_entries", "case_override_requests", "case_override_events",
@@ -119,10 +119,13 @@ def test_v14_guard_list_covers_every_case_scoped_orm_table_except_audit_and_gove
     mapped_case_tables.update({"cases", "extracted_fields", "document_security_events"})
     assert mapped_case_tables - excluded == protected
     sql = MIGRATION.read_text(encoding="utf-8")
-    for table_name in protected - {"ocr_field_corrections"}:
+    for table_name in protected - {"ocr_field_corrections", "document_replacements"}:
         assert f"'{table_name}'" in sql
     # V27 is additive: its new append-only table is explicitly attached to the
     # same frozen-input guard rather than retroactively changing V14 history.
     v27 = (ROOT / "db" / "migration" / "V27__shadow_quality_and_ocr_corrections.sql").read_text(encoding="utf-8")
     assert "trg_guard_frozen_ocr_field_corrections" in v27
     assert "guard_case_data_when_frozen()" in v27
+
+    v28 = (ROOT / "db/migration/V28__week9_customer_privacy_and_engine_outputs.sql").read_text(encoding="utf-8")
+    assert "trg_guard_frozen_document_replacements" in v28

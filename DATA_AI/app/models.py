@@ -5,6 +5,7 @@ from sqlalchemy import String, Text, DateTime, Date, ForeignKey, ForeignKeyConst
 from sqlalchemy.dialects.postgresql import UUID, JSONB, INET
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
+from app.pii import EncryptedName, ApplicantFormJSON
 
 def uuid_pk():
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -175,7 +176,7 @@ class ApplicantSubmission(Base):
     case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     applicant_ref: Mapped[str] = mapped_column(String(120), index=True)
     form_version: Mapped[str] = mapped_column(String(40), default="1")
-    form_data: Mapped[dict] = mapped_column(JSONB, default=dict)
+    form_data: Mapped[dict] = mapped_column(ApplicantFormJSON(), default=dict)
     consent_reference: Mapped[str | None] = mapped_column(String(160), nullable=True)
     submitted_by: Mapped[str] = mapped_column(String(120), default="backend")
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -349,7 +350,7 @@ class CustomerProfile(Base):
     bank_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), nullable=True, index=True)
     customer_code: Mapped[str] = mapped_column(String(100), unique=True)
     external_identity_id: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True)
-    full_name: Mapped[str] = mapped_column(String(200))
+    full_name: Mapped[str] = mapped_column(EncryptedName())
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     gender: Mapped[str | None] = mapped_column(String(30), nullable=True)
     nationality: Mapped[str] = mapped_column(String(80), default="Vietnamese")
@@ -552,7 +553,7 @@ class CustomerSalaryAccount(Base):
     case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     bank_name: Mapped[str] = mapped_column(String(160))
     bank_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    account_holder_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    account_holder_name: Mapped[str | None] = mapped_column(EncryptedName(), nullable=True)
     account_number_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="VND")
     statement_start: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -1421,6 +1422,7 @@ class CaseBusinessEngineReceipt(Base):
     policy_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     result_status: Mapped[str] = mapped_column(String(24), nullable=False)
     scenario_references: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    calculation_output: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     output_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     received_by: Mapped[str] = mapped_column(String(160), nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -1434,4 +1436,19 @@ class CaseBusinessEngineReceipt(Base):
         ForeignKeyConstraint(["bundle_id", "case_id"], ["case_financial_input_bundles.id", "case_financial_input_bundles.case_id"], name="fk_business_engine_receipt_bundle_case", ondelete="RESTRICT"),
         ForeignKeyConstraint(["schedule_reference_id", "case_id"], ["case_proposed_schedule_references.id", "case_proposed_schedule_references.case_id"], name="fk_business_engine_receipt_schedule_case", ondelete="RESTRICT"),
         Index("ix_business_engine_receipt_case_received", "case_id", "received_at"),
+    )
+
+
+class DocumentReplacement(Base):
+    __tablename__ = "document_replacements"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"))
+    old_document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    new_document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    reason: Mapped[str] = mapped_column(Text)
+    replaced_by: Mapped[str] = mapped_column(String(160))
+    replaced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (
+        ForeignKeyConstraint(["old_document_id","case_id"], ["documents.id","documents.case_id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(["new_document_id","case_id"], ["documents.id","documents.case_id"], ondelete="RESTRICT"),
     )

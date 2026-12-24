@@ -8,13 +8,14 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from sqlalchemy.orm import Session
 from app.config import settings
+from app.file_safety import is_link_or_reparse, open_regular_readonly, remove_processing_copy
 from app import models
 from app.ocr import extract_words
 from app.classifier import classify_transaction
 from app.normalizer import parse_vnd, normalize_date
 from app.document_intelligence import (
     classify_document, classify_source_format, extract_labeled_fields, PIPELINE_VERSION,
-    FIELD_CATALOG_VERSION, LAYOUT_CATALOG_VERSION, FIELD_CONFIDENCE_THRESHOLD,
+    FIELD_CATALOG_VERSION, LAYOUT_CATALOG_VERSION, FIELD_CONFIDENCE_THRESHOLD, QUALITY_RULE_REVISION,
 )
 from app.evidence_reconciliation import (
     calculate_manifest_entry_hash, transaction_fingerprint, duplicate_pair_key, verify_manifest_chain,
@@ -81,7 +82,7 @@ def validate_upload_content(filename: str, content: bytes) -> tuple[str, str]:
 
 def sha256_file(path: Path):
     h = hashlib.sha256()
-    with path.open("rb") as f:
+    with os.fdopen(open_regular_readonly(path), "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -182,7 +183,7 @@ def save_upload(db: Session, case: models.Case, filename: str, content: bytes, a
         append_evidence_manifest_entry(db, case, obj, actor_id or "data-ai-service")
         db.add(models.AuditEvent(case_id=case.id, actor=(actor_id or "data-ai-service")[:100],
             action="DOCUMENT_RECEIVED", entity_type="document", entity_id=digest,
-            details={"filename": obj.original_filename, "size": len(content), "manifested": True}))
+            details={"document_sha256": digest, "manifested": True}))
         if commit:
             db.commit()
     except Exception as commit_error:
@@ -225,18 +226,20 @@ def _verified_processing_copy(doc: models.Document) -> Path:
     window.
     """
     source = Path(doc.stored_path)
-    if source.is_symlink():
-        raise EvidenceIntegrityError("Evidence storage path is a symbolic link")
     root = settings.storage_dir.resolve()
     try:
+        if is_link_or_reparse(source.lstat()):
+            raise EvidenceIntegrityError("Evidence storage path is a symbolic link or reparse point")
         resolved = source.resolve(strict=True)
         resolved.relative_to(root)
+    except EvidenceIntegrityError:
+        raise
     except (OSError, RuntimeError, ValueError) as exc:
         raise EvidenceIntegrityError("Evidence storage object is missing or outside the protected storage root") from exc
     processing_dir = root / "_processing"
     processing_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if processing_dir.is_symlink():
-        raise EvidenceIntegrityError("Processing temp directory must not be a symbolic link")
+    if is_link_or_reparse(processing_dir.lstat()):
+        raise EvidenceIntegrityError("Processing temp directory must not be a symbolic link or reparse point")
     processing_dir = processing_dir.resolve(strict=True)
     try:
         processing_dir.relative_to(root)
@@ -250,9 +253,8 @@ def _verified_processing_copy(doc: models.Document) -> Path:
     suffix = Path(doc.original_filename or "").suffix.lower()
     if suffix not in ALLOWED:
         raise ValueError("Document extension is not supported for processing")
-    source_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        source_fd = os.open(str(resolved), source_flags)
+        source_fd = open_regular_readonly(resolved)
     except OSError as exc:
         raise EvidenceIntegrityError("Evidence storage object cannot be opened safely") from exc
     temp_fd = -1
@@ -285,8 +287,15 @@ def _verified_processing_copy(doc: models.Document) -> Path:
         temp_path.chmod(0o400)
         return temp_path
     except Exception:
+        # Windows cannot remove a still-open or read-only file.
+        if source_fd >= 0:
+            os.close(source_fd)
+            source_fd = -1
+        if temp_fd >= 0:
+            os.close(temp_fd)
+            temp_fd = -1
         if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
+            remove_processing_copy(temp_path)
         raise
     finally:
         if source_fd >= 0:
@@ -553,8 +562,8 @@ def create_payroll_evidence_candidates(
                 suggestion.match_reasons = ["PAYROLL_EVIDENCE_REFRESHED", "TRANSACTION_UNAVAILABLE"]
                 suggestion.review_status = "STALE"
                 continue
-            payroll_date = payroll.payment_date or payroll.pay_period_end
-            payroll_amount = payroll.net_amount or payroll.gross_amount
+            payroll_date = payroll.payment_date
+            payroll_amount = payroll.net_amount
             if payroll_date is None or payroll_amount is None:
                 suggestion.similarity_score = 0
                 suggestion.match_reasons = ["PAYROLL_EVIDENCE_REFRESHED", "PAYROLL_DATE_OR_AMOUNT_MISSING"]
@@ -584,6 +593,8 @@ def create_payroll_evidence_candidate(
     return rows[0] if rows else None
 
 def process_document(db: Session, case: models.Case, doc: models.Document):
+    if getattr(doc, "evidence_status", None) == "SUPERSEDED":
+        raise ValueError("Superseded evidence cannot be processed")
     if settings.require_scope_consent:
         attestation = (db.query(models.CaseScopeConsentAttestation).filter_by(case_id=case.id)
                       .order_by(models.CaseScopeConsentAttestation.attested_at.desc(),
@@ -603,6 +614,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
     # Serialize processing attempts for this document. PostgreSQL holds this row
     # lock until the pipeline transaction commits or rolls back, so a concurrent
     # worker re-checks PipelineRun only after the first worker has finished.
+    _lock_case_for_write(db, case.id)
     locked_doc = (db.query(models.Document)
                   .filter(models.Document.id == doc.id, models.Document.case_id == case.id)
                   .with_for_update()
@@ -611,6 +623,8 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
     if locked_doc is None:
         raise ValueError("Document does not belong to the supplied case or no longer exists")
     doc = locked_doc
+    if doc.evidence_status == "SUPERSEDED":
+        raise ValueError("Superseded evidence cannot be processed")
 
     idempotency_key = f"document:{doc.id}:{doc.sha256}:{PIPELINE_VERSION}"
     previous = db.query(models.PipelineRun).filter_by(idempotency_key=idempotency_key).first()
@@ -618,7 +632,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
         # Even an idempotent replay must not trust mutable storage bytes. The
         # stored result is stable, but a storage integrity check is still due.
         verified_path = _verified_processing_copy(doc)
-        verified_path.unlink(missing_ok=True)
+        remove_processing_copy(verified_path)
         return {"document_id": str(doc.id), "status": "COMPLETED", "already_processed": True,
                 **(previous.metrics or {})}
 
@@ -741,7 +755,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
 
         doc.processing_status = "COMPLETED"
         abstained_fields = [item for item in extracted if item.get("extraction_decision") == "ABSTAIN"]
-        summary = {"ocr_word_count": len(words), "page_count": page_count,
+        summary = {"quality_rule_revision": QUALITY_RULE_REVISION, "ocr_word_count": len(words), "page_count": page_count,
             "source_format": source_format,
             "format_classifier_status": "OBSERVED_PROCESSING_FORMAT_ONLY",
             "document_type": classification["document_type"], "layout_code": classification["layout_code"],
@@ -795,7 +809,7 @@ def process_document(db: Session, case: models.Case, doc: models.Document):
             db.commit()
         raise
     finally:
-        path.unlink(missing_ok=True)
+        remove_processing_copy(path)
 
 def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path):
     inserted = 0
@@ -1006,7 +1020,7 @@ def process_csv(db: Session, case: models.Case, doc: models.Document, path: Path
     doc.source_format = "CSV"
     doc.layout_code = "GENERIC_BANK_CSV"
     doc.processing_status = "COMPLETED"
-    summary = {"transaction_rows_imported": inserted, "transaction_rows_reused": reused_rows,
+    summary = {"quality_rule_revision": QUALITY_RULE_REVISION, "transaction_rows_imported": inserted, "transaction_rows_reused": reused_rows,
         "reprocess_conflicts": reprocess_conflicts, "duplicate_candidates": duplicate_candidates,
         "missing_or_invalid_dates": missing_date, "missing_or_invalid_amounts": missing_amount,
         "source_format": "CSV",

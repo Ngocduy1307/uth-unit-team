@@ -33,7 +33,7 @@ def _bool(value: str, *, field: str, row_number: int) -> bool:
 
 
 def _safe_ratio(numerator: int, denominator: int) -> float | None:
-    return round(numerator / denominator, 6) if denominator else None
+    return numerator / denominator if denominator else None
 
 
 def _macro_f1(rows: list[dict]) -> dict:
@@ -50,7 +50,7 @@ def _macro_f1(rows: list[dict]) -> dict:
         per_class[label] = {"tp": tp, "fp": fp, "fn": fn, "precision": precision,
                             "recall": recall, "f1": round(f1, 6)}
         f1_values.append(f1)
-    return {"document_count": len(rows), "macro_f1": round(sum(f1_values) / len(f1_values), 6) if f1_values else None,
+    return {"document_count": len(rows), "macro_f1": sum(f1_values) / len(f1_values) if f1_values else None,
             "per_class": per_class}
 
 
@@ -58,7 +58,7 @@ def _field_metrics(rows: list[dict]) -> dict:
     attempted = [r for r in rows if r["attempted"]]
     readable = [r for r in rows if r["readable_in_scope"]]
     attempted_readable = [r for r in attempted if r["readable_in_scope"]]
-    correct = sum(r["expected_value"] == r["predicted_value"] for r in attempted)
+    correct = sum(r["readable_in_scope"] and bool(r["expected_value"]) and r["expected_value"] == r["predicted_value"] for r in attempted)
     return {
         "readable_in_scope": len(readable), "attempted": len(attempted),
         "attempted_readable_in_scope": len(attempted_readable), "correct_attempts": correct,
@@ -80,6 +80,11 @@ def evaluate(rows: Iterable[dict]) -> dict:
     parsed = list(rows)
     # The 400-case acceptance set must be independently identified as at least
     # 200 complete supported and 200 materially unresolved/out-of-scope cases.
+    item_ids = [(r["case_id"], r["record_type"], r.get("item_id", "")) for r in parsed]
+    identified = [key for key in item_ids if key[2]]
+    if len(identified) != len(set(identified)):
+        raise ValueError("Duplicate gold item_id within case and record_type")
+    identity_gate = "PASS" if parsed and len(identified) == len(parsed) else "NOT_EVALUABLE"
     case_classes: dict[str, set[str]] = defaultdict(set)
     for row in parsed:
         case_classes[row["case_id"]].add(row["case_class"])
@@ -92,7 +97,7 @@ def evaluate(rows: Iterable[dict]) -> dict:
         if label not in class_counts:
             raise ValueError(f"unsupported case_class {label!r}; expected FULL_SUPPORTED or MATERIAL_UNRESOLVED")
         class_counts[label] += 1
-    case_split_gate = "PASS" if min(class_counts.values()) >= 200 else "FAIL" if case_classes else "NOT_EVALUABLE"
+    case_split_gate = "PASS" if len(case_classes)==400 and min(class_counts.values()) >= 200 else "FAIL" if case_classes else "NOT_EVALUABLE"
     doc_rows = [r for r in parsed if r["record_type"] == "DOC_CLASS"]
     field_rows = [r for r in parsed if r["record_type"] == "FIELD"]
     match_rows = [r for r in parsed if r["record_type"] == "PAYROLL_MATCH"]
@@ -113,7 +118,24 @@ def evaluate(rows: Iterable[dict]) -> dict:
     doc = _macro_f1(doc_rows)
     fields = _field_metrics(field_rows)
     matches = _match_metrics(match_rows)
-    return {
+    per_case = {}
+    for case_id in sorted(case_classes):
+        fm = _field_metrics([r for r in field_rows if r["case_id"]==case_id])
+        mm = _match_metrics([r for r in match_rows if r["case_id"]==case_id])
+        # Include unevaluable cases in overall counts; do not hide them.
+        per_case[case_id] = {"fields":fm,"matches":mm}
+    f_ok = sum(x["fields"]["accuracy_on_attempted"] is not None and x["fields"]["accuracy_on_attempted"]>=.95 and
+               x["fields"]["coverage_on_readable_in_scope"] is not None and x["fields"]["coverage_on_readable_in_scope"]>=.8 for x in per_case.values())
+    m_ok = sum(x["matches"]["precision"] is not None and x["matches"]["precision"]>=.98 and
+               x["matches"]["recall"] is not None and x["matches"]["recall"]>=.8 for x in per_case.values())
+    report = {
+        "gold_item_identity_gate": identity_gate,
+        "meeting_case_level_metrics": {"case_count":len(per_case),"field_cases_meeting_targets":f_ok,
+            "field_case_ratio":_safe_ratio(f_ok,len(per_case)),"matching_cases_meeting_targets":m_ok,
+            "matching_case_ratio":_safe_ratio(m_ok,len(per_case)),
+            "field_case_gate": "PASS" if per_case and f_ok / len(per_case) >= .8 else "FAIL" if per_case else "NOT_EVALUABLE",
+            "matching_case_gate": "PASS" if per_case and m_ok / len(per_case) >= .8 else "FAIL" if per_case else "NOT_EVALUABLE",
+            "note":"Additional week 9 per-case view; RFP aggregate accuracy/coverage and precision/recall remain distinct."},
         "evaluation_basis": "independently_adjudicated_gold_labels",
         "dataset_case_count": len(case_classes),
         "dataset_case_split": {**class_counts, "target_each": 200, "gate": case_split_gate},
@@ -128,6 +150,14 @@ def evaluate(rows: Iterable[dict]) -> dict:
         "metrics_by_source_format": by_format,
         "interpretation": "Only adjudicated labels count as truth. Empty denominators are NOT_EVALUABLE; OCR confidence is not an accuracy metric.",
     }
+
+    # An overall acceptance verdict needs independent confirmation of completeness,
+    # source corpus, approved layouts and labels; a CSV alone cannot prove that.
+    gates = [report[name]["gate"] for name in ("dataset_case_split", "document_classification", "field_extraction", "payroll_matching")]
+    gates += [identity_gate, report["meeting_case_level_metrics"]["field_case_gate"], report["meeting_case_level_metrics"]["matching_case_gate"]]
+    report["numeric_targets_gate"] = "FAIL" if "FAIL" in gates else "NOT_EVALUABLE" if "NOT_EVALUABLE" in gates else "PASS"
+    report["acceptance_status"] = "PENDING_INDEPENDENT_CORPUS_AND_SIGNOFF"
+    return report
 
 
 def load_csv(path: Path) -> list[dict]:

@@ -28,6 +28,32 @@ class DocumentOut(BaseModel):
     processing_status: str
     page_count: int
 
+
+class StaffDocumentOut(DocumentOut):
+    """Staff-facing evidence metadata only; never expose storage internals."""
+    file_size: int
+    mime_type: str
+    malware_scan_status: str
+    created_at: datetime | None = None
+    deleted_at: datetime | None = None
+
+
+class StaffTransactionOut(BaseModel):
+    id: UUID
+    case_id: UUID
+    document_id: UUID | None
+    source_row: int
+    source_page: int | None
+    transaction_date: date | None
+    description: str
+    amount_vnd: str | None
+    direction: str
+    category: str
+    classification_confidence: float
+    is_income_eligible: bool
+    review_status: str
+    created_at: datetime
+
 from typing import Any
 from pydantic import Field
 
@@ -613,6 +639,8 @@ class ProposedScheduleReferenceIn(BaseModel):
     currency: Literal["VND"] = "VND"
 
 
+from app.ai_explanation import EngineOutput
+
 class BusinessEngineReceiptIn(BaseModel):
     bundle_id: _UUID
     schedule_reference_id: _UUID | None = None
@@ -628,6 +656,7 @@ class BusinessEngineReceiptIn(BaseModel):
     result_status: Literal["COMPLETED", "HOLD", "FAILED"]
     scenario_references: dict[str, str] = Field(default_factory=dict)
     output_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    calculation_output: EngineOutput | None = None
     received_at: datetime
 
     @field_validator("received_at")

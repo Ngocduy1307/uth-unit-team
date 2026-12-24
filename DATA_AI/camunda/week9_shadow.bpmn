@@ -1,0 +1,186 @@
+<?xml version='1.0' encoding='utf-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="UNIT_Week9" targetNamespace="urn:unit:week9">
+  <bpmn:process id="unit_income_review_week9" name="UNIT income review - Shadow" isExecutable="true">
+    <bpmn:startEvent id="Start" name="Start" />
+    <bpmn:serviceTask id="Intake" name="Intake and consent check">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-intake-scope" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Scope" default="scope_hold" />
+    <bpmn:serviceTask id="Scan" name="Scan and process evidence">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-scan-extract" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ScanGate" default="scan_hold" />
+    <bpmn:userTask id="MakerInputs" name="Maker reviews evidence, I/E/D inputs">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="=[&quot;MAKER&quot;]" />
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Readiness" name="Evaluate data readiness">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-readiness" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:businessRuleTask id="Route" name="Route readiness">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="unit_readiness_route" resultVariable="route" />
+      </bpmn:extensionElements>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="ReadinessGate" default="route_hold" />
+    <bpmn:serviceTask id="Request" name="Persist evidence request">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-evidence-request" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="EvidenceWait" name="Re-submit or close evidence request">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="=[&quot;MAKER&quot;]" />
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="EvidenceTimer" attachedToRef="EvidenceWait" cancelActivity="true">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>= evidenceWaitDuration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Expire" name="Persist expiry">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-expire" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Expired" name="Expired" />
+    <bpmn:serviceTask id="Reopen" name="Validate new evidence and reopen">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-reopen-evidence" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Engine" name="Request exact Financial Engine output">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-financial-engine" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="EngineGate" default="engine_hold" />
+    <bpmn:serviceTask id="Explain" name="Generate hash-bound explanation">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-explanation" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="MakerResults" name="Maker review result and freeze proposal">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="=[&quot;MAKER&quot;]" />
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Freeze" name="Verify maker freeze in domain service">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-freeze" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="FreezeGate" default="freeze_hold" />
+    <bpmn:userTask id="Checker" name="Independent Checker review">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="=[&quot;CHECKER&quot;]" />
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="VerifyChecker" name="Read domain checker decision">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-checker-state" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="CheckerGate" default="checker_hold" />
+    <bpmn:serviceTask id="Rework" name="Governed reopen after return">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-reopen-review" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Authority" name="Named authority override">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="=[&quot;NAMED_AUTHORITY&quot;]" />
+      </bpmn:extensionElements>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="VerifyAuthority" name="Validate approved override receipt">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-override-state" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="AuthorityGate" default="authority_hold" />
+    <bpmn:serviceTask id="Export" name="Export exact confirmed Shadow version">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="unit-export-shadow" retries="3" />
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Shadow" name="Shadow" />
+    <bpmn:endEvent id="Hold" name="Hold" />
+    <bpmn:endEvent id="OutOfScope" name="OutOfScope" />
+    <bpmn:sequenceFlow id="f_Start_Intake" sourceRef="Start" targetRef="Intake" />
+    <bpmn:sequenceFlow id="f_Intake_Scope" sourceRef="Intake" targetRef="Scope" />
+    <bpmn:sequenceFlow id="f_Scan_ScanGate" sourceRef="Scan" targetRef="ScanGate" />
+    <bpmn:sequenceFlow id="f_MakerInputs_Readiness" sourceRef="MakerInputs" targetRef="Readiness" />
+    <bpmn:sequenceFlow id="f_Readiness_Route" sourceRef="Readiness" targetRef="Route" />
+    <bpmn:sequenceFlow id="f_Route_ReadinessGate" sourceRef="Route" targetRef="ReadinessGate" />
+    <bpmn:sequenceFlow id="f_Request_EvidenceWait" sourceRef="Request" targetRef="EvidenceWait" />
+    <bpmn:sequenceFlow id="f_EvidenceWait_Reopen" sourceRef="EvidenceWait" targetRef="Reopen" />
+    <bpmn:sequenceFlow id="f_Reopen_Scan" sourceRef="Reopen" targetRef="Scan" />
+    <bpmn:sequenceFlow id="f_EvidenceTimer_Expire" sourceRef="EvidenceTimer" targetRef="Expire" />
+    <bpmn:sequenceFlow id="f_Expire_Expired" sourceRef="Expire" targetRef="Expired" />
+    <bpmn:sequenceFlow id="f_Engine_EngineGate" sourceRef="Engine" targetRef="EngineGate" />
+    <bpmn:sequenceFlow id="f_Explain_MakerResults" sourceRef="Explain" targetRef="MakerResults" />
+    <bpmn:sequenceFlow id="f_MakerResults_Freeze" sourceRef="MakerResults" targetRef="Freeze" />
+    <bpmn:sequenceFlow id="f_Freeze_FreezeGate" sourceRef="Freeze" targetRef="FreezeGate" />
+    <bpmn:sequenceFlow id="f_Checker_VerifyChecker" sourceRef="Checker" targetRef="VerifyChecker" />
+    <bpmn:sequenceFlow id="f_VerifyChecker_CheckerGate" sourceRef="VerifyChecker" targetRef="CheckerGate" />
+    <bpmn:sequenceFlow id="f_Rework_MakerInputs" sourceRef="Rework" targetRef="MakerInputs" />
+    <bpmn:sequenceFlow id="f_Authority_VerifyAuthority" sourceRef="Authority" targetRef="VerifyAuthority" />
+    <bpmn:sequenceFlow id="f_VerifyAuthority_AuthorityGate" sourceRef="VerifyAuthority" targetRef="AuthorityGate" />
+    <bpmn:sequenceFlow id="f_Export_Shadow" sourceRef="Export" targetRef="Shadow" />
+    <bpmn:sequenceFlow id="scope_ok" sourceRef="Scope" targetRef="Scan">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "IN_SCOPE_GRANTED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="scope_out" sourceRef="Scope" targetRef="OutOfScope">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "OUT_OF_SCOPE"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="scope_hold" sourceRef="Scope" targetRef="Hold" />
+    <bpmn:sequenceFlow id="scan_ok" sourceRef="ScanGate" targetRef="MakerInputs">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "PROCESSED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="scan_hold" sourceRef="ScanGate" targetRef="Hold" />
+    <bpmn:sequenceFlow id="route_ready" sourceRef="ReadinessGate" targetRef="Engine">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= route = "ENGINE"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="route_evidence" sourceRef="ReadinessGate" targetRef="Request">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= route = "EVIDENCE"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="route_review" sourceRef="ReadinessGate" targetRef="MakerInputs">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= route = "REVIEW"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="route_hold" sourceRef="ReadinessGate" targetRef="Hold" />
+    <bpmn:sequenceFlow id="engine_ok" sourceRef="EngineGate" targetRef="Explain">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "ENGINE_COMPLETED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="engine_hold" sourceRef="EngineGate" targetRef="Hold" />
+    <bpmn:sequenceFlow id="freeze_ok" sourceRef="FreezeGate" targetRef="Checker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "FROZEN"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="freeze_hold" sourceRef="FreezeGate" targetRef="Hold" />
+    <bpmn:sequenceFlow id="checker_return" sourceRef="CheckerGate" targetRef="Rework">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "RETURNED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="checker_override" sourceRef="CheckerGate" targetRef="Authority">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "OVERRIDE_REQUIRED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="checker_ok" sourceRef="CheckerGate" targetRef="Export">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "CHECKER_CONFIRMED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="checker_hold" sourceRef="CheckerGate" targetRef="Hold" />
+    <bpmn:sequenceFlow id="authority_ok" sourceRef="AuthorityGate" targetRef="Export">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= status = "OVERRIDE_APPLIED"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="authority_hold" sourceRef="AuthorityGate" targetRef="Hold" />
+  </bpmn:process>
+</bpmn:definitions>

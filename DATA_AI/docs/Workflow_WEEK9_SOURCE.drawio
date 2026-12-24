@@ -1,0 +1,695 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Trang-1" id="53ARnYqkFnsg5FB8F1Ps">
+    <mxGraphModel dx="10956" dy="6469" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="legend-box" parent="1" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;startSize=24;" value="CHÚ THÍCH VAI TRÒ &amp; LOẠI TÁC VỤ (CAMUNDA 8)" vertex="1">
+          <mxGeometry height="72" width="800" x="-135" y="-321" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-sys" parent="legend-box" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=11;" value="Hệ thống [Service / DMN]" vertex="1">
+          <mxGeometry height="28" width="140" x="10" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-maker" parent="legend-box" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" value="Maker [User Task]" vertex="1">
+          <mxGeometry height="28" width="115" x="160" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-checker" parent="legend-box" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" value="Checker [User Task]" vertex="1">
+          <mxGeometry height="28" width="120" x="285" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-auth" parent="legend-box" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="Cấp thẩm quyền [Escalation]" vertex="1">
+          <mxGeometry height="28" width="145" x="415" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-gw" parent="legend-box" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" value="Cổng rẽ nhánh" vertex="1">
+          <mxGeometry height="36" width="100" x="570" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-err" parent="legend-box" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;fontSize=11;" value="Lỗi / Degradation" vertex="1">
+          <mxGeometry height="27" width="110" x="680" y="35" as="geometry" />
+        </mxCell>
+        <mxCell id="1f0bi5SYKTcXxS2jtoLU-2" edge="1" parent="1" source="start" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="1f0bi5SYKTcXxS2jtoLU-1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="start" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;" value="Bắt đầu" vertex="1">
+          <mxGeometry height="60" width="100" x="-292" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-4" edge="1" parent="1" source="n-intake" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n-intake" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tiếp nhận hồ sơ &amp; chứng từ&#xa;(Tạo Manifest &amp; Hash - INC 01)" vertex="1">
+          <mxGeometry height="60" width="210" x="60" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-6" edge="1" parent="1" source="n-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="n-outscope" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-8" edge="1" parent="1" source="n-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-7" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n-scope" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[DMN] Kiểm tra phạm vi hỗ trợ &amp;&#xa;Quyền xử lý dữ liệu (Consent - SEC 02)" vertex="1">
+          <mxGeometry height="60" width="210" x="60" y="135" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-2" edge="1" parent="1" source="gw-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.912;entryY=0.042;entryDx=0;entryDy=0;entryPerimeter=0;" target="FuAwZ5jr09W2tgv4x7wt-3">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="42" y="659" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gw-scope" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Hợp lệ phạm vi &amp;&#xa;đủ Consent?" vertex="1">
+          <mxGeometry height="80" width="150" x="90" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-4" edge="1" parent="1" source="n-outscope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="FuAwZ5jr09W2tgv4x7wt-6">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="926.9036144578313" y="147.74698795180734" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-outscope" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Chuyển quy trình chuyên trách&#xa;ngân hàng (Out of Scope)" vertex="1">
+          <mxGeometry height="55" width="190" x="340" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="end-outscope" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Out of Scope)" vertex="1">
+          <mxGeometry height="60" width="110" x="580" y="187.5" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-5" edge="1" parent="1" source="n-no-consent" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.25;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.5;entryY=1;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" x="0.0007" as="geometry">
+            <Array as="points">
+              <mxPoint x="530" y="261" />
+              <mxPoint x="1253.4" y="261" />
+              <mxPoint x="1253.4" y="123" />
+            </Array>
+            <mxPoint x="433" y="260" as="sourcePoint" />
+            <mxPoint x="1449.5" y="123" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-no-consent" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="Chặn / Tạm giữ xử lý&#xa;(Thiếu Consent / Quyền dữ liệu - SEC 02)" vertex="1">
+          <mxGeometry height="55" width="190" x="340" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="end-no-consent" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Chặn xử lý)" vertex="1">
+          <mxGeometry height="60" width="110" x="580" y="272.5" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-11" edge="1" parent="1" source="n-safe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-10" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="n-safe" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Kiểm tra an toàn, toàn vẹn&#xa;(Hash), định dạng &amp; giới hạn file (INC 02)" vertex="1">
+          <mxGeometry height="60" width="210" x="60" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-file" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Trạng thái file?" vertex="1">
+          <mxGeometry height="80" width="140" x="95" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="n-quarantine" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Cách ly / Từ chối file&#xa;&amp; Ghi nhận lỗi (Zero silent loss)" vertex="1">
+          <mxGeometry height="60" width="180" x="340" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-14" edge="1" parent="1" source="n-maker-verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-13" value="">
+          <mxGeometry relative="1" x="0.5303" as="geometry">
+            <Array as="points">
+              <mxPoint x="-390" y="636.9" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-maker-verify" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="[User] Maker xác minh sở hữu TK, kỳ sao kê,&#xa;khớp tổng PDF–CSV &amp; việc làm hiện tại (INC 03)" vertex="1">
+          <mxGeometry height="65" width="240" x="45" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-verify" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Xác minh hợp lệ?" vertex="1">
+          <mxGeometry height="80" width="140" x="95" y="729" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-18" edge="1" parent="1" source="n-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="474" y="879" />
+            </Array>
+            <mxPoint x="474" y="1390.0000000000005" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-extract" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Phân loại &amp; trích xuất dữ liệu&#xa;(M AI 01-02; Abstain khi mờ/không rõ)" vertex="1">
+          <mxGeometry height="60" width="220" x="49" y="849" as="geometry" />
+        </mxCell>
+        <mxCell id="n-manual-extract" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;" value="[Degradation - ARC 07] Lỗi trích xuất:&#xa;Giữ Intake an toàn &amp; chuyển Maker&#xa;review/nhập thủ công" vertex="1">
+          <mxGeometry height="70" width="200" x="-284" y="816" as="geometry" />
+        </mxCell>
+        <mxCell id="n-inc" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tổng hợp thu nhập (I)&#xa;(Sao kê &amp; Bảng lương)" vertex="1">
+          <mxGeometry height="65" width="155" x="-116" y="959" as="geometry" />
+        </mxCell>
+        <mxCell id="n-exp" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tổng hợp chi phí (E)&#xa;(So kê khai với sàn tối thiểu;&#xa;thiếu không tự rơi về sàn - AFF 02)" vertex="1">
+          <mxGeometry height="65" width="195" x="61.5" y="961" as="geometry" />
+        </mxCell>
+        <mxCell id="n-debt" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tổng hợp nghĩa vụ nợ (D)&#xa;(Kê khai, CIC &amp; Khấu trừ lương)" vertex="1">
+          <mxGeometry height="65" width="170" x="274" y="959" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-20" edge="1" parent="1" source="n-inc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.714;entryY=0.007;entryDx=0;entryDy=0;entryPerimeter=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="csVtUJNxlD1GEOs_C1w4-19" value="">
+          <mxGeometry relative="1" x="0.8317" as="geometry">
+            <Array as="points">
+              <mxPoint x="-214.4" y="991.5" />
+              <mxPoint x="-214.4" y="1189.9" />
+              <mxPoint x="-212.7" y="1189.9" />
+              <mxPoint x="-212.7" y="1227.4" />
+            </Array>
+            <mxPoint x="-214.4000000000001" y="986" as="sourcePoint" />
+            <mxPoint x="-213.06899999999996" y="1275.02" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-28" edge="1" parent="1" source="n-maker-reconcile" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="csVtUJNxlD1GEOs_C1w4-27" value="">
+          <mxGeometry relative="1" x="0.2433" as="geometry">
+            <Array as="points">
+              <mxPoint x="-14.4" y="1099" />
+              <mxPoint x="-14.4" y="1270" />
+            </Array>
+            <mxPoint x="-14.400000000000091" y="1319" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-maker-reconcile" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="[User] Maker đối chiếu chéo, khử trùng lặp &amp; xác nhận&#xa;dữ liệu đầu vào (I - E - D) (AFF 01, AFF 04)" vertex="1">
+          <mxGeometry height="60" width="300" x="9" y="1069" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-36" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.75;exitY=1;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-38">
+          <mxGeometry relative="1" x="-0.0201" as="geometry">
+            <Array as="points">
+              <mxPoint x="264.5" y="1180" />
+            </Array>
+            <mxPoint x="205.99999999999955" y="1180" as="sourcePoint" />
+            <mxPoint x="264.5" y="1876" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-schedule" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tiếp nhận lịch trả nợ đề xuất (P)&#xa;(Validate tổng &amp; Product Version - AFF 05)" vertex="1">
+          <mxGeometry height="60" width="220" x="49" y="1169" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-35" edge="1" parent="1" source="gw-complete" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.448;entryY=0.003;entryDx=0;entryDy=0;entryPerimeter=0;" target="csVtUJNxlD1GEOs_C1w4-34">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="775.420289855073" y="1389.840579710145" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gw-complete" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="[DMN] Dữ liệu đầy đủ&#xa;&amp; đã xác nhận?" vertex="1">
+          <mxGeometry height="80" width="160" x="560" y="1110" as="geometry" />
+        </mxCell>
+        <mxCell id="n-short-hist" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="[User] Chuyển review riêng / Gắn nhãn&#xa;Insufficient Evidence (Lịch sử &lt; 6 tháng)" vertex="1">
+          <mxGeometry height="60" width="220" x="530" y="1245" as="geometry" />
+        </mxCell>
+        <mxCell id="end-short-hist" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Insufficient Evidence)" vertex="1">
+          <mxGeometry height="60" width="130" x="795" y="1245" as="geometry" />
+        </mxCell>
+        <mxCell id="n-provisional" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;dashed=1;" value="[Service] Hiển thị Kịch bản tạm thời&#xa;(Provisional Scenario - Chưa hoàn tất)" vertex="1">
+          <mxGeometry height="60" width="200" x="540" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-39" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;endArrow=classic;endFill=1;" target="csVtUJNxlD1GEOs_C1w4-40">
+          <mxGeometry relative="1" x="-0.9414" as="geometry">
+            <Array as="points">
+              <mxPoint x="1014.7" y="720" />
+            </Array>
+            <mxPoint x="686" y="720.0000000000005" as="sourcePoint" />
+            <mxPoint x="1002.4" y="1718.86" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-awaiting" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[DMN Routing] Yêu cầu bổ sung chứng từ&#xa;(Trạng thái: Awaiting Evidence)" vertex="1">
+          <mxGeometry height="60" width="200" x="540" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-timer" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Quá hạn bổ sung?&#xa;(Camunda Timer / DMN)" vertex="1">
+          <mxGeometry height="80" width="160" x="560" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="n-exp-wait" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Đánh dấu Hết hạn&#xa;(Expired)" vertex="1">
+          <mxGeometry height="60" width="130" x="810" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="end-exp-wait" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Expired)" vertex="1">
+          <mxGeometry height="60" width="110" x="820" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="n-resubmit" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Message] Tiếp nhận chứng từ bổ sung&#xa;(Tạo Version mới &amp; Impact List)" vertex="1">
+          <mxGeometry height="60" width="200" x="540" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-42" edge="1" parent="1" source="n-calc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="csVtUJNxlD1GEOs_C1w4-45" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1425" y="1453" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-calc" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tính residual (R) &amp; tỷ lệ nợ (Q)&#xa;từng tháng (I &lt;= 0 -&gt; Q = undefined - AFF 06)" vertex="1">
+          <mxGeometry height="60" width="240" x="1030" y="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="n-calc-hold" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;dashed=1;" value="[Degradation - ARC 07 / CAM 03]&#xa;Lỗi tính toán: Tạm giữ (Hold),&#xa;Bounded Retry &amp; Báo Incident" vertex="1">
+          <mxGeometry height="65" width="220" x="1040" y="1235" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-43" edge="1" parent="1" source="n-stress" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="csVtUJNxlD1GEOs_C1w4-44">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1732.9277108433735" y="1559.795180722892" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-stress" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Phân tích Baseline &amp;&#xa;2 kịch bản Stress Scenarios (AFF 08)" vertex="1">
+          <mxGeometry height="60" width="220" x="1040" y="1017" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-47" edge="1" parent="1" source="n-policy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="">
+          <mxGeometry relative="1" x="-0.3253" as="geometry">
+            <mxPoint x="2010.69" y="1451.83" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-policy" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[DMN] Đối chiếu ngưỡng &amp; Gán nhãn chính sách&#xa;(AFF 07: Met / Exception / Review nếu Q undefined)" vertex="1">
+          <mxGeometry height="65" width="245" x="1025" y="912" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-49" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-51" value="">
+          <mxGeometry relative="1" x="-0.8964" as="geometry">
+            <mxPoint x="1260.6" y="872" as="sourcePoint" />
+            <mxPoint x="2263.05" y="1452.57" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="n-explain" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="[Service] Tạo diễn giải theo template&#xa;(M AI 03: Income bridge, khoản loại trừ,&#xa;khoảng trống nợ &amp; narrative)" vertex="1">
+          <mxGeometry height="65" width="230" x="1035" y="807" as="geometry" />
+        </mxCell>
+        <mxCell id="n-maker-review" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="[User] Maker rà soát kết quả phân tích,&#xa;ngưỡng &amp; đề xuất Override (nếu có)" vertex="1">
+          <mxGeometry height="60" width="220" x="1040" y="707" as="geometry" />
+        </mxCell>
+        <mxCell id="n-freeze" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontStyle=1;" value="[App Service] Freeze version &amp;&#xa;Kiểm tra Maker ≠ Checker (CAM 05)" vertex="1">
+          <mxGeometry height="60" width="220" x="1040" y="607" as="geometry" />
+        </mxCell>
+        <mxCell id="n-checker" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="[User] Checker kiểm tra độc lập&#xa;(Đầu vào, loại trừ, ngưỡng, stress)" vertex="1">
+          <mxGeometry height="60" width="220" x="1040" y="507" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-checker" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Checker xác nhận?" vertex="1">
+          <mxGeometry height="80" width="140" x="1325" y="497" as="geometry" />
+        </mxCell>
+        <mxCell id="n-reject-back" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="[User] Trả lại Maker&#xa;(Tạo Version mới / Superseded bản cũ)" vertex="1">
+          <mxGeometry height="60" width="190" x="1300" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="n-maker-edit" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="[User] Maker chỉnh sửa dữ liệu đầu vào&#xa;(Lưu vết sửa &amp; lý do)" vertex="1">
+          <mxGeometry height="60" width="190" x="1300" y="877" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-override" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Có Override /&#xa;Policy Exception?" vertex="1">
+          <mxGeometry height="80" width="150" x="1535" y="497" as="geometry" />
+        </mxCell>
+        <mxCell id="n-escalation" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="[User - Escalation / CAT 01]&#xa;Cấp thẩm quyền ngân hàng (Named Authority)&#xa;phê duyệt Override &amp; ghi lý do (Annex B)" vertex="1">
+          <mxGeometry height="70" width="240" x="1490" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-esc-ok" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Chấp thuận&#xa;Override?" vertex="1">
+          <mxGeometry height="80" width="130" x="1830" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="n-export" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontStyle=1;" value="[Service] Hoàn tất &amp; Xuất gói phân tích&#xa;(JSON/CSV &amp; PDF - Gắn Hash với Applicant,&#xa;Product, Policy &amp; Calc Version - ARC 06)" vertex="1">
+          <mxGeometry height="70" width="250" x="1770" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-mode" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Chế độ vận hành?&#xa;(Release Gates G3/G4)" vertex="1">
+          <mxGeometry height="80" width="150" x="2060" y="497" as="geometry" />
+        </mxCell>
+        <mxCell id="n-shadow" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Lưu đối chiếu song song&#xa;(Không dùng quyết định tín dụng - G3)" vertex="1">
+          <mxGeometry height="60" width="210" x="2030" y="345" as="geometry" />
+        </mxCell>
+        <mxCell id="end-shadow" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Shadow)" vertex="1">
+          <mxGeometry height="60" width="110" x="2080" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="n-oper" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Bàn giao quy trình quyết định&#xa;tín dụng ngân hàng (Sau G4)" vertex="1">
+          <mxGeometry height="60" width="200" x="2290" y="507" as="geometry" />
+        </mxCell>
+        <mxCell id="end-oper" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Operational)" vertex="1">
+          <mxGeometry height="60" width="110" x="2335" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-post" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="Event Sub-process&#xa;sau hoàn tất?" vertex="1">
+          <mxGeometry height="85" width="160" x="1815" y="655" as="geometry" />
+        </mxCell>
+        <mxCell id="n-post-exp" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Đánh dấu Hết hạn&#xa;(Expired - Historical Snapshot)" vertex="1">
+          <mxGeometry height="60" width="200" x="2088" y="667.5" as="geometry" />
+        </mxCell>
+        <mxCell id="end-post-exp" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" value="Kết thúc&#xa;(Expired)" vertex="1">
+          <mxGeometry height="60" width="110" x="2133" y="785" as="geometry" />
+        </mxCell>
+        <mxCell id="n-reopen-pol" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Vô hiệu hóa bản cũ (Snapshot)&#xa;&amp; Mở lại (Reopened - Đổi chính sách / P)" vertex="1">
+          <mxGeometry height="60" width="230" x="1530" y="810" as="geometry" />
+        </mxCell>
+        <mxCell id="n-reopen-ev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="Vô hiệu hóa bản cũ (Snapshot)&#xa;&amp; Mở lại (Reopened - Đổi chứng từ)" vertex="1">
+          <mxGeometry height="60" width="220" x="1785" y="807" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="n-intake" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-scope">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="n-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-scope">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4a" edge="1" parent="1" source="gw-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-outscope" value="Out of Scope">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5a" edge="1" parent="1" source="n-outscope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-outscope">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4b" edge="1" parent="1" source="gw-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-no-consent" value="Thiếu Consent">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5b" edge="1" parent="1" source="n-no-consent" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-no-consent">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="gw-scope" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-safe" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="n-safe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-file">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="gw-file" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-quarantine" value="Quarantined / Rejected">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="n-quarantine" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" target="n-awaiting">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="gw-file" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-maker-verify" value="Accepted">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="n-maker-verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-verify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="gw-verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-awaiting" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-extract" value="Có">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="159" y="809" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13-err" edge="1" parent="1" source="n-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#d79b00;" target="n-manual-extract" value="Outage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13-rec" edge="1" parent="1" source="n-manual-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#d79b00;exitX=0.5;exitY=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="n-maker-reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="n-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-inc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="n-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-exp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="n-extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-debt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" edge="1" parent="1" source="n-inc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-maker-reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" edge="1" parent="1" source="n-exp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-maker-reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" edge="1" parent="1" source="n-debt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-maker-reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" edge="1" parent="1" source="n-maker-reconcile" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-schedule">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e21" edge="1" parent="1" source="n-schedule" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-complete">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22a" edge="1" parent="1" source="gw-complete" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-provisional" value="Thiếu (Có thể bổ sung)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22b" edge="1" parent="1" source="gw-complete" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-short-hist" value="Lịch sử &lt; 6 tháng">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22c" edge="1" parent="1" source="n-short-hist" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-short-hist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23" edge="1" parent="1" source="n-provisional" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-awaiting">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e24" edge="1" parent="1" source="n-awaiting" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-timer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e25" edge="1" parent="1" source="gw-timer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-exp-wait" value="Có (Hết hạn)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e26" edge="1" parent="1" source="n-exp-wait" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-exp-wait">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e27" edge="1" parent="1" source="gw-timer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-resubmit" value="Không (Đã bổ sung)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e28" edge="1" parent="1" source="n-resubmit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-safe">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" edge="1" parent="1" source="gw-complete" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-calc" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29-err" edge="1" parent="1" source="n-calc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#d79b00;exitX=0.25;exitY=1;entryX=0.25;entryY=0;" target="n-calc-hold" value="Lỗi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29-rec" edge="1" parent="1" source="n-calc-hold" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#d79b00;exitX=0.75;exitY=0;entryX=0.75;entryY=1;" target="n-calc" value="Đã xử lý Incident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e30" edge="1" parent="1" source="n-calc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-stress">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e31" edge="1" parent="1" source="n-stress" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-policy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e31b" edge="1" parent="1" source="n-policy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-explain">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e32" edge="1" parent="1" source="n-explain" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-maker-review">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e32b" edge="1" parent="1" source="n-maker-review" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-freeze">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e33" edge="1" parent="1" source="n-freeze" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-checker">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34" edge="1" parent="1" source="n-checker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-checker">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e35" edge="1" parent="1" source="gw-checker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-reject-back" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e37" edge="1" parent="1" source="n-reject-back" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="n-maker-edit" value="Sai số liệu / Tính lại">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1395" y="822" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e38" edge="1" parent="1" source="n-maker-edit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;" target="gw-complete" value="Kiểm tra lại đầu vào (ARC 05)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1395" y="1350" />
+              <mxPoint x="960" y="1350" />
+              <mxPoint x="960" y="1170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e40" edge="1" parent="1" source="gw-checker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-override" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40a" edge="1" parent="1" source="gw-override" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-export" value="Không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40b" edge="1" parent="1" source="gw-override" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-escalation" value="Có (Escalation)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40c" edge="1" parent="1" source="n-escalation" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-esc-ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40d" edge="1" parent="1" source="gw-esc-ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-export" value="Có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40e" edge="1" parent="1" source="gw-esc-ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;entryX=0.929;entryY=0.019;entryDx=0;entryDy=0;entryPerimeter=0;exitDx=0;exitDy=0;" target="n-reject-back" value="Không">
+          <mxGeometry relative="1" x="0.1486" as="geometry">
+            <Array as="points">
+              <mxPoint x="1895" y="285" />
+              <mxPoint x="1476.5" y="285" />
+            </Array>
+            <mxPoint x="1856.48" y="330" as="sourcePoint" />
+            <mxPoint x="1450.89" y="593.58" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e41" edge="1" parent="1" source="n-export" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="gw-mode">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e42" edge="1" parent="1" source="gw-mode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-shadow" value="Shadow Pilot (Mặc định)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e43" edge="1" parent="1" source="n-shadow" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-shadow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e44" edge="1" parent="1" source="gw-mode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-oper" value="Operational (Sau G4)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e45" edge="1" parent="1" source="n-oper" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-oper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e46" edge="1" parent="1" source="n-export" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;" target="gw-post" value="Event Sub-process">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e47" edge="1" parent="1" source="gw-post" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-post-exp" value="Hết hạn độ mới">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e48" edge="1" parent="1" source="n-post-exp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="end-post-exp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e49a" edge="1" parent="1" source="gw-post" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-reopen-pol" value="Đổi chính sách / P">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e49b" edge="1" parent="1" source="gw-post" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="n-reopen-ev" value="Đổi chứng từ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e50a" edge="1" parent="1" source="n-reopen-pol" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" target="n-calc" value="Tính lại (Impact List)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1645" y="1150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e50b" edge="1" parent="1" source="n-reopen-ev" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" target="n-resubmit" value="Rework (Nộp lại file)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1895" y="1390" />
+              <mxPoint x="980" y="1390" />
+              <mxPoint x="980" y="395" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="1f0bi5SYKTcXxS2jtoLU-3" edge="1" parent="1" source="1f0bi5SYKTcXxS2jtoLU-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="n-intake">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-2" edge="1" parent="1" source="1f0bi5SYKTcXxS2jtoLU-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-1" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="-65" y="136.9" />
+              <mxPoint x="-620.5" y="136.9" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="1f0bi5SYKTcXxS2jtoLU-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="[User] Maker tạo hồ sơ" vertex="1">
+          <mxGeometry height="60" width="154" x="-142" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;bank_organizations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Danh mục ngân hàng quản lý hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;bank_branches&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Chi nhánh ngân hàng tiếp nhận hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;staff_users&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Thông tin nhân viên Maker.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_profiles&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Thông tin định danh và liên hệ khách hàng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_addresses&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Địa chỉ cư trú/liên hệ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_employments&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Công việc và thu nhập khách hàng tự khai báo.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;loan_applications&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Số tiền vay, sản phẩm, thời hạn và mục đích vay.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;applicant_submissions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu bản chụp dữ liệu biểu mẫu theo từng phiên bản.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Hồ sơ trung tâm để DATA–AI xử lý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Metadata của từng file chứng từ được tải lên.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận tài liệu vào danh sách bằng chứng và chuỗi hash.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;api_idempotency_records&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ngăn một yêu cầu gửi lặp tạo dữ liệu trùng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại sự kiện tiếp nhận và xử lý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;pipeline_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi lượt chạy pipeline xử lý dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="573" width="540" x="-940" y="177" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu metadata của từng tài liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận tài liệu vào danh sách bằng chứng của hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;api_idempotency_records&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Chống việc gửi cùng một yêu cầu nhiều lần gây tạo dữ liệu trùng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện tiếp nhận hồ sơ và chứng từ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;pipeline_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi lần chạy xử lý dữ liệu; có thể được khởi tạo khi bắt đầu pipeline.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="284" width="423" x="326" y="-161" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;consent_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu sự kiện khách hàng đồng ý hoặc thay đổi sự đồng ý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_scope_consent_attestations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu xác nhận về phạm vi hồ sơ và quyền xử lý dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định hồ sơ đang được kiểm tra.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;service_assertion_nonces&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Chống việc sử dụng lại yêu cầu xác thực nội bộ đã được ký.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="214" width="397" x="-385" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;UPDATE trạng thái xử lý, hash và metadata&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;document_security_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;INSERT từng sự kiện kiểm tra&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đối chiếu hash nguồn&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận vấn đề&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận hoạt động&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="244" width="384" x="-378.5" y="386" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_salary_accounts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Thông tin tài khoản nhận lương&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_declaration_revisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bản khai tài khoản, công việc và các thông tin khác&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quyết định xác minh của Maker&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_reconciliation_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kết quả đối chiếu PDF/CSV&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quyết định kiểm tra đối chiếu&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_declaration_evidence_links&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết khai báo với chứng từ&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="388" width="409" x="-737" y="792" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;File nguồn&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;extracted_fields&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Các trường OCR&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;transactions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Giao dịch chuẩn hóa&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;payroll_evidence&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bằng chứng bảng lương&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;processing_results&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kết quả từng lần xử lý&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;pipeline_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lịch sử chạy pipeline&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lỗi dữ liệu&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;source_inventory&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Danh mục nguồn&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;field_mapping_registry&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ánh xạ dữ liệu nguồn&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="508" width="317" x="285" y="1341" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-22" edge="1" parent="1" source="csVtUJNxlD1GEOs_C1w4-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-21" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;strong&gt;A. Income: Thu nhập&lt;/strong&gt;&lt;/code&gt;&lt;/p&gt;&lt;p&gt;&lt;code&gt;payroll_evidence&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;Bằng chứng bảng lương&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;transactions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Giao dịch tiền vào&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;earning_match_candidates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghép bảng lương với giao dịch&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi thu nhập quan sát theo tháng&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;extracted_fields&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Truy xuất nguồn OCR&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác nhận của Maker&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="340" width="343" x="-459" y="1225" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-24" edge="1" parent="1" source="csVtUJNxlD1GEOs_C1w4-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="csVtUJNxlD1GEOs_C1w4-23" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;strong&gt;B. Expense: Chi phí&lt;/strong&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;customer_expense_declarations&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_declaration_revisions&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_declaration_evidence_links&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;extracted_fields&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/td&gt;&lt;td&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="340" width="343" x="-459" y="1645" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-23" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;strong&gt;C. Debt: Nghĩa vụ nợ&lt;/strong&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;ul&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;customer_liability_declarations&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_declaration_revisions&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_declaration_evidence_links&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;transactions&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p style=&quot;text-align: left;&quot;&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/td&gt;&lt;td&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="340" width="343" x="-459" y="2065" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;earning_match_candidates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xem ứng viên ghép lương&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;transaction_duplicate_candidates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xem giao dịch nghi trùng&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_reconciliation_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xem kết quả đối chiếu&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi quyết định đối chiếu&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi xác nhận dữ liệu đầu vào&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi từng tháng&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra lỗi còn tồn tại&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="465" width="335" x="-100" y="1270" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-34" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ngày phân tích&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Tài liệu có đủ và đáng tin không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;document_security_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;File đã được kiểm tra an toàn chưa&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;payroll_evidence&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Có bằng chứng lương không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;transactions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Có giao dịch ngân hàng không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Có dữ liệu từng tháng không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;earning_match_candidates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Có xác nhận ghép lương không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_reconciliation_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;PDF/CSV đã đối chiếu chưa&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kết quả đối chiếu đã được duyệt chưa&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Maker đã xác nhận chưa&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_declaration_revisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Có đủ thông tin khai báo không&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="694" width="329" x="629" y="1341" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-38" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_proposed_schedule_references&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu tham chiếu lịch trả nợ, mã sản phẩm, phiên bản sản phẩm, thời hạn vay và hash lịch trả nợ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_financial_input_bundles&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu gói dữ liệu tài chính đầu vào tương ứng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;loan_applications&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết với thông tin khoản vay khách hàng đề nghị.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định hồ sơ đang tiếp nhận lịch trả nợ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="309" width="429" x="101" y="1891" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-40" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_evidence_requests&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu yêu cầu bổ sung&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Sự kiện yêu cầu được gửi sang Camunda&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_inbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Nhận phản hồi/sự kiện&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_resubmissions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lần bổ sung&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu tài liệu mới&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận tài liệu mới&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_bindings&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết với process instance&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản dữ liệu&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_reopens&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý việc mở lại hồ sơ nếu cần&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="590" width="281" x="985" y="1453" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-44" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;policy_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp phiên bản tham số chính sách, chẳng hạn mức giảm thu nhập hoặc tăng lãi suất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;monthly_affordability_metrics&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp chỉ số khả năng chi trả của kịch bản cơ sở.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;stress_test_results&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả tính toán các kịch bản Stress.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;affordability_scenarios&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Tên bảng thay thế được Workflow đề cập để lưu kịch bản khả năng chi trả.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="491" width="281" x="1571" y="1453" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-45" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp thu nhập I đã xác nhận theo từng tháng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_expense_declarations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp dữ liệu chi phí E.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;customer_liability_declarations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp dữ liệu nghĩa vụ nợ D.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_proposed_schedule_references&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp tham chiếu lịch trả nợ P.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;monthly_affordability_metrics&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu các chỉ số khả năng chi trả theo tháng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;affordability_calculations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bảng tính toán khả năng chi trả nếu hệ thống Financial Engine sử dụng tên này.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="790" width="281" x="1278" y="1445" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-48" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;policy_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lấy bộ ngưỡng và phiên bản chính sách áp dụng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;monthly_affordability_metrics&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc các chỉ số R và Q của Baseline.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;stress_test_results&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc các chỉ số của Stress Scenarios.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;policy_evaluations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả đối chiếu chính sách.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;affordability_assessments&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bảng thay thế được Workflow đề cập để lưu kết quả đánh giá.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="590" width="281" x="1864" y="1453" as="geometry" />
+        </mxCell>
+        <mxCell id="csVtUJNxlD1GEOs_C1w4-51" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp dữ liệu thu nhập theo tháng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;monthly_affordability_metrics&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp các chỉ số khả năng chi trả.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;policy_evaluations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp kết quả đánh giá chính sách.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp các vấn đề chất lượng và khoảng trống dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;analysis_narratives&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bảng dự kiến lưu nội dung diễn giải.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;explanation_artifacts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Bảng thay thế được Workflow đề cập để lưu tài liệu giải thích.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="590" width="281" x="2161" y="1453" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-1" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Text" vertex="1">
+          <mxGeometry height="30" width="60" x="1520" y="1690" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra hồ sơ thuộc phạm vi hỗ trợ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;consent_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra trạng thái đồng ý của khách hàng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_scope_consent_attestations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra xác nhận phạm vi và quyền xử lý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="145" width="414.5" x="-332" y="662" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cập nhật hoặc ghi nhận trạng thái hồ sơ ngoài phạm vi.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại lý do và sự kiện chuyển hướng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi sự kiện cần gửi sang hệ thống hoặc quy trình khác, nếu có tích hợp.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="167" width="404" x="780" y="-36" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;consent_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra sự kiện đồng ý của khách hàng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_scope_consent_attestations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra xác nhận phạm vi xử lý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận trạng thái chặn hoặc tạm giữ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lý do chặn xử lý.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="190" width="419" x="1201" y="-59" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;Trạng thái file:&lt;/code&gt;&lt;/p&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;br&gt;&lt;/p&gt;&lt;p&gt;Đọc trạng thái hiện tại của file.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;document_security_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả kiểm tra an toàn.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra các lỗi đã phát hiện.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry height="388" width="409" x="-2135" y="352" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;Xác minh hợp lệ?&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Gateway kiểm tra Maker đã xác minh thông tin tài khoản, kỳ sao kê, PDF/CSV và việc làm hay chưa.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả xác minh thông tin khai báo.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả kiểm tra chứng từ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_reconciliation_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả đối chiếu PDF/CSV.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="388" width="409" x="-2135" y="799.5" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;[User] Chuyển review riêng / Gắn nhãn Insufficient Evidence (Lịch sử &amp;lt; 6 tháng)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu lịch sử dữ liệu thu nhập chưa đủ 6 tháng, hồ sơ được chuyển sang diện xem xét riêng và gắn nhãn thiếu bằng chứng. Không được tự coi dữ liệu thiếu là dữ liệu đầy đủ.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cập nhật trạng thái hồ sơ cần review riêng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;income_ledger_months&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra số tháng có dữ liệu thu nhập.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;payroll_evidence&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra bằng chứng bảng lương.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra các chứng từ liên quan.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận tình trạng thiếu dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả xác minh và lý do cần review riêng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="517" width="429" x="-2135" y="1240" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;Cách ly / Từ chối file &amp;amp; Ghi nhận lỗi (Zero silent loss)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;File không đạt yêu cầu sẽ bị cách ly hoặc từ chối. Hệ thống phải ghi nhận lỗi, không được âm thầm bỏ qua file.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cập nhật trạng thái file bị từ chối hoặc cách ly.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;document_security_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận lý do và kết quả kiểm tra.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu chi tiết lỗi phát hiện được.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử xử lý lỗi.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="388" width="409" x="-1622" y="352" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;[Degradation - ARC 07] Lỗi trích xuất: Giữ Intake an toàn &amp;amp; chuyển Maker review/nhập thủ công&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu OCR hoặc trích xuất dữ liệu thất bại, hệ thống vẫn giữ nguyên tài liệu gốc và chuyển cho Maker xem xét, xác minh hoặc nhập thủ công.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Giữ tài liệu nguồn.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;extracted_fields&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu các trường đã trích xuất được, nếu có.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;data_quality_issues&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận lỗi trích xuất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;processing_results&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận kết quả xử lý thất bại.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;pipeline_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi trạng thái pipeline.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả Maker xem xét.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại sự kiện lỗi và chuyển xử lý thủ công.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="561" width="419" x="-1615" y="816" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;[Service] Hiển thị Kịch bản tạm thời (Provisional Scenario - Chưa hoàn tất)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Hiển thị kịch bản phân tích tạm thời trong trường hợp dữ liệu chưa hoàn tất. Kết quả phải thể hiện rõ trạng thái chưa đủ bằng chứng, không được xem là kết quả phân tích cuối cùng.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;cases&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định trạng thái hồ sơ chưa hoàn tất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản phân tích.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_financial_input_bundles&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu gói dữ liệu đầu vào dùng cho phân tích.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận kết quả từ Financial/Business Engine nếu đã có kết quả trả về.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="439" x="-1615" y="1437" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;[DMN Routing] Yêu cầu bổ sung chứng từ (Trạng thái: Awaiting Evidence)&lt;/font&gt;&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Workflow làm gì?&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Tạo yêu cầu bổ sung chứng từ, gửi yêu cầu sang Camunda và chuyển hồ sơ sang trạng thái chờ khách hàng hoặc bên liên quan cung cấp thêm bằng chứng.&lt;/font&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Các bảng liên quan:&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Bảng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Chức năng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_evidence_requests&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Lưu yêu cầu bổ sung chứng từ.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;workflow_outbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Ghi sự kiện yêu cầu gửi sang Camunda.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;workflow_inbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Nhận sự kiện phản hồi từ Camunda.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_workflow_bindings&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Liên kết hồ sơ với Camunda process instance.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="679" width="482" x="-2161.5" y="1832" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Quá hạn bổ sung? (Camunda Timer / DMN)&lt;/font&gt;&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Workflow làm gì?&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Camunda Timer theo dõi thời hạn bổ sung chứng từ. Gateway kiểm tra yêu cầu bổ sung đã hết hạn hay chưa.&lt;/font&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Các bảng liên quan:&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Bảng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Chức năng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_evidence_requests&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Kiểm tra thời hạn và trạng thái yêu cầu bổ sung.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;workflow_inbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Tiếp nhận sự kiện liên quan đến thời hạn.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;workflow_outbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Ghi sự kiện gửi đi nếu cần xử lý tiếp.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_workflow_bindings&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Xác định process instance tương ứng.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="595" width="449" x="-1610" y="1970" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;Đánh dấu Hết hạn (Expired)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu khách hàng không bổ sung chứng từ đúng hạn, hệ thống cập nhật trạng thái yêu cầu bổ sung và ghi nhận hồ sơ hết hạn theo quy trình.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_evidence_requests&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cập nhật trạng thái yêu cầu bổ sung hết hạn.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_inbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu sự kiện hết hạn nhận từ Camunda.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_bindings&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết sự kiện với hồ sơ và quy trình.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại thời điểm và lý do hết hạn.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;h2&gt;&lt;div&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="633" width="449" x="-2145" y="2575" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; style=&quot;font-size: 10px;&quot;&gt;[Message] Tiếp nhận chứng từ bổ sung (Tạo Version mới &amp;amp; Impact List)&lt;/font&gt;&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Workflow làm gì?&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Khi khách hàng gửi bổ sung chứng từ, hệ thống tiếp nhận tài liệu mới, tạo phiên bản dữ liệu mới và xác định những phần phân tích bị ảnh hưởng bởi tài liệu bổ sung.&lt;/font&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Các bảng liên quan:&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Bảng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Chức năng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;case_resubmissions&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Lưu lần bổ sung hồ sơ.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;documents&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Lưu metadata của chứng từ mới.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;evidence_manifest_entries&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Ghi nhận tài liệu mới vào manifest.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;case_workflow_bindings&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Liên kết hồ sơ với quy trình Camunda.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;case_analysis_versions&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Quản lý phiên bản phân tích.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;case_workflow_reopens&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Quản lý việc mở lại hồ sơ khi cần.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;workflow_inbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Nhận sự kiện bổ sung.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;workflow_outbox_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font face=&quot;Times New Roman&quot; size=&quot;3&quot;&gt;Ghi sự kiện cần gửi sang quy trình.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;h2&gt;&lt;div&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="782" width="500" x="-1615" y="2613" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-18" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;h2&gt;&lt;code&gt;[Degradation - ARC 07 / CAM 03] Lỗi tính toán: Tạm giữ (Hold), Bounded Retry &amp;amp; Báo Incident&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu Financial Engine gặp lỗi khi tính toán, hệ thống phải tạm giữ kết quả, thực hiện retry trong giới hạn cho phép và ghi nhận sự cố. Không được tự tạo kết quả thay thế khi phép tính thất bại.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;pipeline_runs&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Theo dõi trạng thái xử lý và lần chạy.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;audit_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại sự kiện lỗi và trạng thái Hold.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận từ Financial Engine nếu có.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi sự kiện cần gửi sang Camunda hoặc hệ thống liên quan.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;h2&gt;&lt;div&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="722" width="574" x="-1115" y="1372" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[User] Maker rà soát kết quả phân tích, ngưỡng &amp;amp; đề xuất Override (nếu có)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Maker xem xét kết quả phân tích, kiểm tra dữ liệu đầu vào, các ngưỡng chính sách và kết quả Stress. Nếu phát hiện trường hợp ngoại lệ, Maker có thể đề xuất Override kèm lý do.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản kết quả phân tích.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu quyết định xác minh dữ liệu đầu vào.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện quản trị và rà soát hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu vết hoạt động liên quan đến hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_requests&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu yêu cầu đề xuất Override.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận các sự kiện liên quan đến Override.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả hoặc biên nhận được trả về từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="524" width="544" x="2664" y="619" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[App Service] Freeze version &amp;amp; Kiểm tra Maker ≠ Checker (CAM 05)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Đóng băng phiên bản phân tích để Checker kiểm tra độc lập. Đồng thời xác minh Maker và Checker là hai nhân sự khác nhau, tránh một người vừa tạo vừa tự duyệt kết quả.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu và quản lý phiên bản phân tích được đóng băng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện Freeze và kiểm soát Maker/Checker.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu vết thao tác đóng băng phiên bản.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;staff_users&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định tài khoản nhân viên.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;staff_user_roles&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra vai trò của nhân viên.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="437" x="3264" y="585" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[User] Checker kiểm tra độc lập (Đầu vào, loại trừ, ngưỡng, stress)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Checker kiểm tra độc lập toàn bộ kết quả mà Maker đã rà soát. Nội dung kiểm tra gồm dữ liệu đầu vào, khoản bị loại trừ, ngưỡng chính sách và các kịch bản Stress.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc phiên bản phân tích đã Freeze.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận quá trình Checker kiểm tra.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử kiểm tra.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả xác minh đầu vào.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc biên nhận kết quả phân tích từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="514" x="2698" y="1168" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Checker xác nhận?&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Gateway quyết định kết quả phân tích đã được Checker chấp thuận hay chưa.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc sự kiện và kết quả xác nhận của Checker.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản đang được kiểm tra.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra dấu vết xác nhận.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="335" x="3299" y="1143" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-23" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[User] Trả lại Maker (Tạo Version mới / Superseded bản cũ)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu Checker không xác nhận, hồ sơ được trả lại Maker. Maker phải chỉnh sửa dữ liệu hoặc kết quả và tạo phiên bản mới. Phiên bản cũ được đánh dấu không còn là phiên bản hiện hành.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Tạo phiên bản mới và quản lý phiên bản cũ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện Checker trả hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lý do trả lại.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_reopens&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý việc mở lại quy trình nếu cần.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi sự kiện gửi sang Camunda.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="424.5" x="2742.75" y="1676" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-24" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[User] Maker chỉnh sửa dữ liệu đầu vào (Lưu vết sửa &amp;amp; lý do)&lt;/code&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Maker chỉnh sửa những dữ liệu chưa chính xác hoặc còn thiếu theo yêu cầu của Checker. Mọi thay đổi cần lưu phiên bản và lý do chỉnh sửa để có thể truy vết.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_declaration_revisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu các phiên bản khai báo đầu vào.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_input_review_decisions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu kết quả xác minh lại dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản phân tích sau chỉnh sửa.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận lịch sử thay đổi.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện Maker chỉnh sửa.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="491" width="407" x="3264" y="1663" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-25" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;Có Override / Policy Exception?&lt;/font&gt;&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Workflow làm gì?&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Gateway kiểm tra hồ sơ có yêu cầu Override hoặc Policy Exception hay không. Nếu không có, quy trình tiếp tục theo nhánh thông thường. Nếu có, phải chuyển đến cấp thẩm quyền phê duyệt.&lt;/font&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;&lt;font size=&quot;3&quot;&gt;Các bảng liên quan:&lt;/font&gt;&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Bảng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Chức năng&lt;/font&gt;&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_override_requests&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Kiểm tra yêu cầu Override.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_override_events&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Kiểm tra các sự kiện liên quan đến Override.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;&lt;font size=&quot;3&quot;&gt;case_analysis_versions&lt;/font&gt;&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;&lt;font size=&quot;3&quot;&gt;Xác định phiên bản phân tích đang có đề xuất ngoại lệ.&lt;/font&gt;&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="526" width="489" x="3759" y="535" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-26" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[User - Escalation / CAT 01] Cấp thẩm quyền ngân hàng (Named Authority) phê duyệt Override &amp;amp; ghi lý do (Annex B)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu hồ sơ có đề xuất Override hoặc Policy Exception, cấp thẩm quyền được chỉ định của ngân hàng sẽ xem xét và quyết định. Người phê duyệt phải ghi rõ lý do, căn cứ và trách nhiệm phê duyệt.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_requests&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu yêu cầu cần phê duyệt.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu sự kiện phê duyệt hoặc từ chối.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi lại người phê duyệt và lý do.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản phân tích liên quan.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi sự kiện chuyển tiếp sang Camunda.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_inbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Nhận sự kiện phản hồi từ Camunda.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="777" width="598" x="3715" y="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Chấp thuận Override?&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Gateway kiểm tra cấp thẩm quyền ngân hàng đã chấp thuận Override hay chưa.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Đọc kết quả phê duyệt.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_requests&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định yêu cầu Override tương ứng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="465" width="437" x="3785" y="1913" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-28" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[Service] Hoàn tất &amp;amp; Xuất gói phân tích (JSON/CSV &amp;amp; PDF - Gắn Hash với Applicant, Product, Policy &amp;amp; Calc Version - ARC 06)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Khi hồ sơ hoàn tất, hệ thống tạo gói phân tích để bàn giao cho bên liên quan. Gói dữ liệu có thể bao gồm JSON, CSV và PDF, kèm hash để kiểm tra tính toàn vẹn và liên kết với phiên bản hồ sơ, sản phẩm, chính sách và kết quả tính toán.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_export_packages&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý gói dữ liệu xuất của quy trình.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản phân tích được xuất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_financial_input_bundles&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu gói dữ liệu tài chính đầu vào.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận kết quả từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_proposed_schedule_references&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu tham chiếu lịch trả nợ đề xuất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_override_application_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận áp dụng Override.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử liên quan đến quá trình xuất.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp danh sách bằng chứng và thông tin hash.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_scope_consent_attestations&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp thông tin xác nhận phạm vi và quyền xử lý dữ liệu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Cung cấp lịch sử quản trị và xác nhận hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="1097.5" width="893" x="4296" y="-27" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-29" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Chế độ vận hành? (Release Gates G3/G4)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Kiểm tra chế độ vận hành được phép trước khi bàn giao kết quả. Workflow phân biệt hai chế độ:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;p&gt;G3: Shadow, chỉ lưu và đối chiếu song song, không sử dụng để đưa ra quyết định tín dụng.&lt;/p&gt;&lt;/li&gt;&lt;li&gt;&lt;p&gt;G4: Operational, cho phép bàn giao kết quả sang quy trình quyết định tín dụng của ngân hàng theo điều kiện phát hành.&lt;/p&gt;&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_release_gates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu trạng thái và điều kiện Release Gate.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_export_packages&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định gói phân tích được phép phát hành.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản phân tích được sử dụng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Kiểm tra biên nhận kết quả từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="600" width="904" x="4354" y="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-30" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Lưu đối chiếu song song (Không dùng quyết định tín dụng - G3)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu đang ở chế độ G3, hệ thống lưu kết quả phân tích để đối chiếu song song với quy trình hiện tại. Kết quả không được sử dụng để đưa ra quyết định tín dụng.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_release_gates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận chế độ G3.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_export_packages&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu thông tin gói phân tích được xuất trong chế độ Shadow.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản phân tích được lưu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận lịch sử đối chiếu.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="572" width="701" x="4375" y="1782" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-31" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;[Service] Bàn giao quy trình quyết định tín dụng ngân hàng (Sau G4)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu được phép vận hành ở G4, hệ thống bàn giao gói phân tích cho quy trình quyết định tín dụng của ngân hàng.&lt;/p&gt;&lt;p&gt;Điểm quan trọng: DATA–AI cung cấp hồ sơ và dữ liệu phân tích; ngân hàng thực hiện quy trình quyết định tín dụng của mình.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_release_gates&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác nhận điều kiện vận hành G4.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_export_packages&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định gói dữ liệu bàn giao.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Xác định phiên bản phân tích được bàn giao.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi sự kiện gửi bàn giao sang quy trình ngân hàng.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="634" width="761" x="906" y="-1397" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-32" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Đánh dấu Hết hạn (Expired - Historical Snapshot)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Đánh dấu phiên bản hoặc snapshot cũ đã hết hiệu lực trong quá trình quản lý lịch sử hồ sơ. Dữ liệu lịch sử vẫn được giữ để truy vết, không xóa mất phiên bản cũ.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản phân tích cũ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện hết hạn hoặc thay đổi hiệu lực.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử hết hạn.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_bindings&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết trạng thái với quy trình Camunda.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="578" width="619" x="1705" y="-1341" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-33" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Vô hiệu hóa bản cũ (Snapshot) &amp;amp; Mở lại (Reopened - Đổi chứng từ)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu khách hàng bổ sung hoặc thay đổi chứng từ sau khi hồ sơ đã hoàn tất, hệ thống phải ghi nhận chứng từ mới, lưu lịch sử tài liệu cũ, xác định ảnh hưởng đến kết quả phân tích và mở lại hồ sơ khi cần.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_reopens&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý việc mở lại hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_resubmissions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lần bổ sung chứng từ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý phiên bản phân tích cũ và mới.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện mở lại.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;documents&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu metadata của chứng từ mới.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;evidence_manifest_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận tài liệu mới và hash.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử thay đổi và lý do mở lại.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="814" width="619" x="2400" y="-1368" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-34" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Event Sub-process sau hoàn tất?&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Sau khi hồ sơ hoàn tất, hệ thống tiếp tục theo dõi những sự kiện có thể làm thay đổi tình trạng hồ sơ, ví dụ có chứng từ mới, thay đổi chính sách hoặc yêu cầu mở lại hồ sơ.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_bindings&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Liên kết hồ sơ với Camunda process instance.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_inbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Nhận sự kiện từ Camunda hoặc hệ thống liên quan.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;workflow_outbox_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Gửi sự kiện cần xử lý tiếp.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_reopens&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý việc mở lại hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="524" width="737" x="930" y="-700" as="geometry" />
+        </mxCell>
+        <mxCell id="FuAwZ5jr09W2tgv4x7wt-35" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="&lt;h2&gt;&lt;code&gt;Vô hiệu hóa bản cũ (Snapshot) &amp;amp; Mở lại (Reopened - Đổi chính sách / P)&lt;/code&gt;&lt;/h2&gt;&lt;h2&gt;&lt;p&gt;&lt;strong&gt;Workflow làm gì?&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Nếu chính sách hoặc lịch trả nợ đề xuất P thay đổi, phiên bản phân tích cũ không còn phù hợp. Hệ thống phải lưu lại snapshot cũ, mở lại hồ sơ và tạo phiên bản phân tích mới.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Các bảng liên quan:&lt;/strong&gt;&lt;/p&gt;&lt;div&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th&gt;&lt;p&gt;Bảng&lt;/p&gt;&lt;/th&gt;&lt;th&gt;&lt;p&gt;Chức năng&lt;/p&gt;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_workflow_reopens&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý yêu cầu mở lại hồ sơ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_analysis_versions&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý snapshot cũ và phiên bản mới.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_governance_events&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Ghi nhận sự kiện thay đổi chính sách hoặc lịch trả nợ.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_audit_entries&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu lịch sử thay đổi.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_business_engine_receipts&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Lưu biên nhận kết quả phân tích cũ hoặc mới từ Financial Engine.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;&lt;p&gt;&lt;code&gt;case_proposed_schedule_references&lt;/code&gt;&lt;/p&gt;&lt;/td&gt;&lt;td&gt;&lt;p&gt;Quản lý tham chiếu lịch trả nợ và phiên bản sản phẩm.&lt;/p&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;&lt;/h2&gt;&lt;div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="785" width="645" x="1705" y="-685" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

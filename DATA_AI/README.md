@@ -265,3 +265,13 @@ Review `docs/WEEK9_JIRA_DATA_AI_CLOSEOUT_V27.md` for the KAN-469/468/467/466/437
 - V21 protects case-root history with `ON DELETE RESTRICT`; V22 pins function `search_path`; V23 drops three redundant case lookup indexes; V24 adds source-page/payroll-period and date/money type alignment; V25 drops the duplicate income-ledger index covered by its unique constraint; V26 records observed-ledger update time and source SHA-256 so a source change invalidates a previous Maker review; it also records the exact Maker-selected duplicate row, preserving its prior status for reversals. The Financial Engine payload advances to `DATA_AI_FINANCIAL_INPUT_V1_1`; V1 schema remains preserved and Backend/Engine sign-off is required.
 - Before production rollout, run the V17 append-only preflight, take a PostgreSQL backup and rehearse `flyway validate` / `flyway migrate` against a restored PostgreSQL 16 copy. This workspace did not have live PostgreSQL/Flyway available, so live migration execution is not claimed.
 - Keep the existing `.env`; the source archive intentionally excludes secrets.
+
+## V28 Week 9 integration handoff
+Read [docs/WEEK9_V28_HANDOFF_VI.md](docs/WEEK9_V28_HANDOFF_VI.md) first: key setup, Flyway V28, supported data privacy boundary, 100 synthetic shared test dossiers, exact-output explanation contract, Shadow evaluation and backup/restore. The archive intentionally excludes existing .env and local storage/venv. Run the staging preflight before upgrading an existing database.
+
+## Local 100 synthetic dossiers (V28.1, schema V28)
+See [LOCAL100_DEMO_VI](docs/LOCAL100_DEMO_VI.md) for safe local backup, V27 to V28, deterministic 100-case seed and staff API contract. Includes local PowerShell helper. Preview-only; never fake consent, scanner or review.
+
+## Final review V28.2 (schema remains Flyway V28)
+
+See [docs/FINAL_REVIEW_V28_2_VI.md](docs/FINAL_REVIEW_V28_2_VI.md) for the final technical review, validated tests, Jira/week 9 acceptance boundary and safe Windows update. No migration, reseed, or Word re-import is required for existing V28 databases. Install development dependencies with `python -m pip install -r requirements-dev.txt`; use the existing local environment and keys. Use only the source-only release for GitHub.

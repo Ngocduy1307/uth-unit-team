@@ -9,7 +9,7 @@ def _fold_vietnamese(value: str) -> str:
     value = unicodedata.normalize("NFKD", value or "")
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
     value = value.replace("đ", "d").replace("Đ", "D")
-    return re.sub(r"\s+", " ", value).casefold().strip()
+    return re.sub(r"[^\w]+|_", " ", value.casefold()).strip()
 
 
 def classify_transaction(description: str, amount: Decimal | int | str | None, direction: str):
@@ -24,7 +24,7 @@ def classify_transaction(description: str, amount: Decimal | int | str | None, d
         (("giai ngan", "khoan vay", "tien vay", "nhan tien vay", "disbursement", "loan proceeds"),
          "borrowing", 0.94),
         (("chuyen tien noi bo", "tu chuyen", "chuyen khoan cua toi", "chuyen khoan noi bo",
-          "chuyen tien", "transfer", "nap tien", "top up"),
+          "internal transfer", "self transfer", "nap tien", "top up"),
          "transfer", 0.86),
         (("hoan ung", "hoan chi", "cong tac phi", "chi phi cong tac", "reimbursement", "expense claim"),
          "reimbursement", 0.88),
@@ -32,8 +32,9 @@ def classify_transaction(description: str, amount: Decimal | int | str | None, d
          "variable_pay", 0.88),
         (("luong", "salary", "payroll", "net pay", "monthly pay"),
          "salary_candidate", 0.88),
+        (("chuyen tien", "chuyen khoan", "transfer"), "transfer", 0.86),
     ]
     for keywords, category, confidence in rules:
-        if any(keyword in text for keyword in keywords):
+        if any(re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", text) for keyword in keywords):
             return category, confidence, False
     return "unknown", 0.25, False

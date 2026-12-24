@@ -2,17 +2,19 @@ from uuid import UUID, uuid4
 from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
+from app.file_safety import is_link_or_reparse
 import secrets
 from contextlib import asynccontextmanager
 from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, Request, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
 from app.database import get_db, get_session_factory
 from app import models, repository, service
 from app.document_intelligence import _normalize_field as _normalize_ocr_field
-from app.schemas import (CaseCreate, CaseOut, DocumentOut, OCRCatalogOut, OCRFieldCorrectionIn,
+from app.schemas import (CaseCreate, CaseOut, DocumentOut, StaffDocumentOut, StaffTransactionOut, OCRCatalogOut, OCRFieldCorrectionIn,
                           EvidenceReconciliationIn, EvidenceReviewIn,
                           GovernanceFreezeIn, GovernanceCheckerReviewIn, OverrideRequestIn,
                           NamedAuthorityReviewIn, OverrideWithdrawIn, WorkflowBindingIn,
@@ -76,6 +78,17 @@ app = FastAPI(
     lifespan=app_lifespan,
 )
 
+
+@app.exception_handler(RequestValidationError)
+async def sanitized_validation_error(request: Request, exc: RequestValidationError):
+    # Pydantic input values can contain names/account numbers/raw evidence.
+    return JSONResponse(status_code=422, content={"detail":[
+        {"loc":list(err["loc"]), "type":err["type"]}
+        for err in exc.errors()]})
+
+@app.exception_handler(SQLAlchemyError)
+async def sanitized_database_error(request: Request, exc: SQLAlchemyError):
+    return JSONResponse(status_code=503,content={"detail":"Database operation failed; use request ID for investigation"})
 
 @app.middleware("http")
 async def request_correlation_middleware(request: Request, call_next):
@@ -218,6 +231,17 @@ async def require_internal_token(
     )
 
 
+from app.multipart_auth import MultipartAuthMiddleware
+
+# Registered before IdempotencyMiddleware: requests with a valid idempotency key
+# are already authenticated by the outer middleware; non-keyed multipart uploads
+# must be authenticated before form parsing too.
+app.add_middleware(
+    MultipartAuthMiddleware,
+    authenticator=_authenticate_request_for_idempotency,
+    max_request_bytes=min(settings.max_request_body_mb, settings.max_signed_request_mb) * 1024 * 1024,
+)
+
 app.add_middleware(
     IdempotencyMiddleware,
     session_factory=get_session_factory,
@@ -301,7 +325,7 @@ def get_case(case_id: UUID, db: Session = Depends(get_db), x_actor_id: str | Non
         raise HTTPException(404, "Case not found")
     _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
     return {"id": str(case.id), "external_case_id": case.external_case_id,
-            "bank_id": case.bank_id, "analysis_date": case.analysis_date,
+            "bank_id": case.bank_id, "customer_id": str(case.customer_id) if case.customer_id else None, "analysis_date": case.analysis_date,
             "status": case.status, "created_at": case.created_at}
 
 @app.post("/api/v1/cases/{case_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_internal_token)])
@@ -372,7 +396,7 @@ def scan_case_document(case_id: UUID, document_id: UUID, db: Session = Depends(g
             .with_for_update().first())
     document = (db.query(models.Document).filter_by(id=document_id, case_id=case_id)
                 .populate_existing().with_for_update().first())
-    if not case or not document or document.deleted_at is not None:
+    if not case or not document or document.deleted_at is not None or document.evidence_status == "SUPERSEDED":
         raise HTTPException(404, "Case/document not found")
     # Revalidate tenant scope after acquiring the row lock; do not rely on the
     # pre-lock Case instance if its bank assignment changed concurrently.
@@ -388,8 +412,8 @@ def scan_case_document(case_id: UUID, document_id: UUID, db: Session = Depends(g
 
     stored_path = Path(document.stored_path)
     try:
-        if stored_path.is_symlink():
-            raise ValueError("Evidence storage path must not be a symbolic link")
+        if is_link_or_reparse(stored_path.lstat()):
+            raise ValueError("Evidence storage path must not be a symbolic link or reparse point")
         storage_root = settings.storage_dir.resolve()
         resolved_path = stored_path.resolve(strict=True)
         resolved_path.relative_to(storage_root)
@@ -561,7 +585,7 @@ def process(case_id: UUID, document_id: UUID, db: Session = Depends(get_db),
         locked_doc.evidence_status = "QUARANTINED"
         db.add(models.DocumentSecurityEvent(
             document_id=locked_doc.id, event_type="STORAGE_INTEGRITY_FAILURE",
-            scan_status="ERROR", details={"reason": str(exc)[:240],
+            scan_status="ERROR", details={"reason_code": "EVIDENCE_INTEGRITY_FAILURE",
                                            "expected_sha256": locked_doc.sha256},
             recorded_by=x_actor_id or "data-ai-service"))
         db.add(models.AuditEvent(case_id=locked_case.id, actor=x_actor_id or "data-ai-service",
@@ -580,23 +604,23 @@ def process(case_id: UUID, document_id: UUID, db: Session = Depends(get_db),
         db.rollback()
         raise HTTPException(422, f"Processing failed: {type(exc).__name__}")
 
-@app.get("/api/v1/cases/{case_id}/documents", dependencies=[Depends(require_internal_token)])
+@app.get("/api/v1/cases/{case_id}/documents", response_model=list[StaffDocumentOut], dependencies=[Depends(require_internal_token)])
 def documents(case_id: UUID, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
               x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
     case = repository.get_case(db, case_id)
     if not case:
         raise HTTPException(404, "Case not found")
     _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
-    return repository.list_case_documents(db, case_id)
+    return [_staff_document_out(doc) for doc in repository.list_case_documents(db, case_id)]
 
-@app.get("/api/v1/cases/{case_id}/transactions", dependencies=[Depends(require_internal_token)])
+@app.get("/api/v1/cases/{case_id}/transactions", response_model=list[StaffTransactionOut], dependencies=[Depends(require_internal_token)])
 def transactions(case_id: UUID, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                  x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
     case = repository.get_case(db, case_id)
     if not case:
         raise HTTPException(404, "Case not found")
     _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
-    return repository.list_case_transactions(db, case_id)
+    return [_staff_transaction_out(row) for row in repository.list_case_transactions(db, case_id)]
 
 @app.get("/api/v1/cases/{case_id}/fields", dependencies=[Depends(require_internal_token)])
 def extracted_fields(case_id: UUID, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
@@ -882,8 +906,8 @@ def update_customer(customer_id: UUID, payload: CustomerUpdate, db: Session = De
             for key, value in employment_data.items(): setattr(employment, key, value)
     customer.updated_at = datetime.now(timezone.utc)
     db.add(models.ManagementAuditLog(bank_id=customer.bank_id, actor_external_id=x_actor_id or "backend", action="CUSTOMER_UPDATED",
-        target_type="customer", target_id=str(customer.id), before_data={k: str(v) if v is not None else None for k,v in before.items()},
-        after_data=payload.model_dump(exclude_unset=True, mode="json")))
+        target_type="customer", target_id=str(customer.id), before_data={"changed_fields": sorted(before)},
+        after_data={"changed_fields": sorted(payload.model_dump(exclude_unset=True))}))
     db.commit(); db.refresh(customer)
     return _customer_out(customer, db)
 
@@ -917,7 +941,7 @@ def create_customer_application(customer_id: UUID, payload: LoanApplicationCreat
         raise HTTPException(422, "Current salaried employment, positive declared income and NET/GROSS basis are required")
     if db.query(models.Case).filter_by(external_case_id=payload.external_case_id).first():
         raise HTTPException(409, "external_case_id already exists")
-    case = models.Case(external_case_id=payload.external_case_id, bank_id=payload.bank_id, customer_id=customer.id, status="SUBMITTED")
+    case = models.Case(external_case_id=payload.external_case_id, bank_id=payload.bank_id, bank_organization_id=bank.id, customer_id=customer.id, analysis_date=datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Ho_Chi_Minh")).date(), status="SUBMITTED")
     db.add(case); db.flush()
     application = models.LoanApplication(case_id=case.id, customer_id=customer.id,
         product_code=payload.product_code, requested_amount=payload.requested_amount,
@@ -1240,8 +1264,8 @@ def create_ocr_field_correction(
     if field.field_name not in FIELD_PATTERNS:
         raise HTTPException(409, "Only mapped OCR schema fields can receive Maker corrections")
     document = db.query(models.Document).filter_by(id=field.document_id, case_id=case_id).first()
-    if document is None:
-        raise HTTPException(404, "Source document not found in this case")
+    if document is None or document.evidence_status == "SUPERSEDED":
+        raise HTTPException(404, "Active source document not found in this case")
     try:
         normalized, validation_status = _normalize_ocr_field(field.field_name, payload.corrected_raw_value)
     except (ValueError, TypeError):
@@ -1249,8 +1273,10 @@ def create_ocr_field_correction(
     if normalized is None or validation_status != "VALID":
         raise HTTPException(422, "Corrected value does not satisfy the field's normalization contract")
 
+    latest_correction = (db.query(models.OCRFieldCorrection).filter_by(case_id=case_id,field_id=field.id)
+                         .order_by(models.OCRFieldCorrection.occurred_at.desc(),models.OCRFieldCorrection.id.desc()).first())
     before = {
-        "raw_value": field.raw_value,
+        "raw_value": latest_correction.corrected_raw_value if latest_correction else field.raw_value,
         "normalized_value": field.normalized_value,
         "validation_status": field.validation_status,
     }
@@ -1264,7 +1290,7 @@ def create_ocr_field_correction(
 
     correction = models.OCRFieldCorrection(
         case_id=case_id, document_id=document.id, field_id=field.id, field_name=field.field_name,
-        original_raw_value=field.raw_value, original_normalized_value=field.normalized_value,
+        original_raw_value=before["raw_value"], original_normalized_value=field.normalized_value,
         corrected_raw_value=payload.corrected_raw_value, corrected_normalized_value=normalized,
         original_value_sha256=sha256_json(before), corrected_value_sha256=sha256_json(after),
         reason=payload.reason, corrected_by=actor, training_eligible=False,
@@ -1322,8 +1348,8 @@ def create_ocr_field_correction(
         for candidate in candidates:
             payroll = payroll_by_id[candidate.payroll_evidence_id]
             transaction = transactions.get(candidate.transaction_id)
-            payroll_date = payroll.payment_date or payroll.pay_period_end
-            payroll_amount = payroll.net_amount if payroll.net_amount is not None else payroll.gross_amount
+            payroll_date = payroll.payment_date
+            payroll_amount = payroll.net_amount
             transaction_date = transaction.transaction_date if transaction else None
             try:
                 score, reasons = payroll_transaction_match_score(
@@ -3456,6 +3482,8 @@ def create_case_workflow_export_package(
         .order_by(models.CaseBusinessEngineReceipt.received_at.desc(), models.CaseBusinessEngineReceipt.id.desc()).first())
     if engine_receipt is None or engine_receipt.result_status != "COMPLETED":
         raise HTTPException(409, "Export requires the latest external Business Engine receipt to be COMPLETED")
+    if not engine_receipt.calculation_output or sha256_json(engine_receipt.calculation_output) != engine_receipt.output_sha256:
+        raise HTTPException(409, "Export requires hash-verified exact calculation output; obtain a new governed receipt for legacy hash-only results")
     input_bundle = db.query(models.CaseFinancialInputBundle).filter_by(
         id=engine_receipt.bundle_id, case_id=case_id).first()
     if (input_bundle is None or input_bundle.readiness_status != "READY_FOR_BUSINESS_ENGINE"
@@ -3584,6 +3612,8 @@ def create_case_workflow_export_package(
         "evidence_manifest_entries": version.snapshot_data.get("evidence_manifest_entries", []),
         "extracted_fields": version.snapshot_data.get("extracted_fields", []),
         "ocr_field_corrections": version.snapshot_data.get("ocr_field_corrections", []),
+        "document_replacements": version.snapshot_data.get("document_replacements", []),
+        "engine_explanation": __import__("app.ai_explanation",fromlist=["render_explanation"]).render_explanation(engine_receipt.calculation_output,engine_receipt.output_sha256),
         "transactions": version.snapshot_data.get("transactions", []),
         "payroll_evidence": version.snapshot_data.get("payroll_evidence", []),
         "earning_match_candidates": version.snapshot_data.get("earning_match_candidates", []),
@@ -3733,7 +3763,7 @@ def _v10_get_trusted_evidence_docs(db: Session, case_id: UUID, document_ids: lis
     docs = []
     for document_id in sorted(set(document_ids), key=str):
         doc = db.query(models.Document).filter_by(id=document_id, case_id=case_id).first()
-        if doc is None or doc.deleted_at is not None:
+        if doc is None or doc.deleted_at is not None or getattr(doc, "evidence_status", None) == "SUPERSEDED":
             raise HTTPException(422, f"Evidence document {document_id} does not belong to this case")
         if doc.malware_scan_status != "CLEAN" or doc.processing_status != "COMPLETED":
             raise HTTPException(409, f"Evidence document {document_id} is not scanned CLEAN and processed")
@@ -3933,6 +3963,7 @@ def create_case_input_review(
 ):
     case, actor, roles = _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER"})
     require_governance_role(actor, roles, "MAKER")
+    db.query(models.Case).filter_by(id=case_id).with_for_update().first()
     _v10_assert_case_mutable(db, case_id)
     target = None
     declaration_revision_id = None
@@ -3984,6 +4015,29 @@ def create_case_input_review(
             id=target.transaction_id, case_id=case_id).first()
         if payroll_source is None or transaction_source is None or not payroll_source.document_id or not transaction_source.document_id:
             raise HTTPException(409, "Payroll-to-bank match is missing a same-case source document")
+        if payload.decision_code == "CONFIRMED":
+            from app.ledger import is_salary_credit, INACTIVE_TRANSACTION_REVIEW_STATES
+            if (payroll_source.payment_date is None or payroll_source.net_amount is None
+                    or payroll_source.net_amount <= 0 or not is_salary_credit(transaction_source)):
+                raise HTTPException(409, "A confirmed payroll match requires positive net salary, payment date and a non-duplicate salary credit")
+            active_doc_ids = [d.id for d in db.query(models.Document).filter_by(case_id=case_id).all() if d.evidence_status != "SUPERSEDED" and d.deleted_at is None]
+            active_tx_ids = db.query(models.Transaction.id).filter(models.Transaction.case_id==case_id,models.Transaction.document_id.in_(active_doc_ids), models.Transaction.category=="salary_candidate", models.Transaction.direction=="CREDIT", models.Transaction.review_status.not_in(INACTIVE_TRANSACTION_REVIEW_STATES), models.Transaction.amount_vnd>0)
+            active_payroll_ids = db.query(models.PayrollEvidence.id).filter(models.PayrollEvidence.case_id==case_id,models.PayrollEvidence.document_id.in_(active_doc_ids))
+            same_period = db.query(models.PayrollEvidence.id).filter(models.PayrollEvidence.case_id==case_id,
+                models.PayrollEvidence.document_id.in_(active_doc_ids),
+                models.PayrollEvidence.pay_period_start==payroll_source.pay_period_start,
+                models.PayrollEvidence.pay_period_end==payroll_source.pay_period_end)
+            same_link = or_(models.EarningMatchCandidate.transaction_id==target.transaction_id,
+                           models.EarningMatchCandidate.payroll_evidence_id==target.payroll_evidence_id)
+            if payroll_source.pay_period_start and payroll_source.pay_period_end:
+                same_link = or_(same_link,models.EarningMatchCandidate.payroll_evidence_id.in_(same_period))
+            other = db.query(models.EarningMatchCandidate).filter(
+                models.EarningMatchCandidate.case_id==case_id,models.EarningMatchCandidate.id!=target.id,
+                models.EarningMatchCandidate.review_status=="MAKER_CONFIRMED",
+                models.EarningMatchCandidate.transaction_id.in_(active_tx_ids),
+                models.EarningMatchCandidate.payroll_evidence_id.in_(active_payroll_ids),same_link).first()
+            if other:
+                raise HTTPException(409,"Prior confirmed earning link must be returned before confirming an alternative")
         required_source_document_ids.update({payroll_source.document_id, transaction_source.document_id})
         target.review_status = {"CONFIRMED": "MAKER_CONFIRMED", "RETURNED": "RETURNED",
                                 "UNABLE_TO_VERIFY": "UNABLE_TO_VERIFY", "REJECTED": "MAKER_REJECTED"}[payload.decision_code]
@@ -3993,6 +4047,8 @@ def create_case_input_review(
             raise HTTPException(404, "Transaction not found in this case")
         if not target.document_id:
             raise HTTPException(409, "Transaction has no source statement document; Maker cannot confirm an unanchored row")
+        if target.review_status == "DUPLICATE":
+            raise HTTPException(409, "Return the duplicate evidence review before changing this transaction review")
         required_source_document_ids.add(target.document_id)
         target.review_status = {"CONFIRMED": "MAKER_REVIEWED", "RETURNED": "NEEDS_REVIEW",
                                 "UNABLE_TO_VERIFY": "UNABLE_TO_VERIFY", "REJECTED": "MAKER_REJECTED"}[payload.decision_code]
@@ -4021,8 +4077,9 @@ def create_case_input_review(
             models.Transaction.transaction_date >= target.period_month,
             models.Transaction.transaction_date < next_month,
         ).all()
-        source_ids = {row.document_id for row in related_payroll if row.document_id}
-        source_ids.update(row.document_id for row in related_transactions if row.document_id)
+        active_ids = {doc.id for doc in db.query(models.Document).filter_by(case_id=case_id).all() if doc.evidence_status != "SUPERSEDED"}
+        source_ids = {row.document_id for row in related_payroll if row.document_id in active_ids}
+        source_ids.update(row.document_id for row in related_transactions if row.document_id in active_ids)
         if not source_ids:
             raise HTTPException(409, "Income ledger month has no linked payroll or statement source documents")
         required_source_document_ids.update(source_ids)
@@ -4036,6 +4093,13 @@ def create_case_input_review(
     submitted_document_ids = {d.id for d in docs}
     if not required_source_document_ids.issubset(submitted_document_ids):
         raise HTTPException(422, "Maker review must cite every source document linked to the reviewed OCR, payroll, transaction or ledger target")
+    if payload.target_type == "TRANSACTION":
+        # The reviewed source set may have changed; invalidate the observed snapshot,
+        # not the historical Maker decision or Financial Engine acceptance.
+        from app.ledger import rebuild_observed_income_ledger, generate_payroll_match_candidates
+        db.flush()
+        rebuild_observed_income_ledger(db, case_id)
+        generate_payroll_match_candidates(db, case_id)
     evidence_refs = [{"document_id": str(d.id), "sha256": d.sha256} for d in docs]
     row = models.CaseInputReviewDecision(
         id=uuid4(), case_id=case_id, declaration_revision_id=declaration_revision_id,
@@ -4234,6 +4298,16 @@ def receive_business_engine_receipt(
         raise HTTPException(409, "Completed calculation receipt requires a schedule reference matching the submitted product and term")
     if payload.result_status == "COMPLETED" and payload.scenario_references.keys() != {"BASELINE", "STRESS_1", "STRESS_2"}:
         raise HTTPException(422, "Completed receipt must contain the baseline and two stress scenario references")
+    calculation_output = None
+    if payload.calculation_output is not None:
+        from app.ai_explanation import bind_output
+        if payload.result_status != "COMPLETED" or schedule is None:
+            raise HTTPException(422, "Only a completed result may carry calculation_output")
+        try:
+            calculation_output = bind_output(payload.calculation_output, bundle.bundle_data,
+                schedule.term_months, payload.scenario_references, payload.output_sha256)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     existing_receipt = db.query(models.CaseBusinessEngineReceipt).filter_by(
         calculation_reference=payload.calculation_reference).first()
     if existing_receipt is not None:
@@ -4249,7 +4323,8 @@ def receive_business_engine_receipt(
                 and existing_receipt.policy_sha256 == payload.policy_sha256
                 and existing_receipt.result_status == payload.result_status
                 and existing_receipt.scenario_references == payload.scenario_references
-                and existing_receipt.output_sha256 == payload.output_sha256)
+                and existing_receipt.output_sha256 == payload.output_sha256
+                and existing_receipt.calculation_output == calculation_output)
         if not same:
             raise HTTPException(409, "Calculation reference was already used with a different receipt payload")
         return {"id": str(existing_receipt.id), "case_id": str(existing_receipt.case_id),
@@ -4264,6 +4339,8 @@ def receive_business_engine_receipt(
                 "scenario_references": existing_receipt.scenario_references,
                 "output_sha256": existing_receipt.output_sha256, "idempotent_replay": True,
                 "credit_decision_made_by_data_ai": False}
+    if payload.result_status == "COMPLETED" and calculation_output is None:
+        raise HTTPException(422, "New COMPLETED receipts require the exact calculation_output (ENGINE_OUTPUT_V1)")
     row = models.CaseBusinessEngineReceipt(
         id=uuid4(), case_id=case_id, bundle_id=bundle.id,
         schedule_reference_id=schedule.id if schedule else None,
@@ -4274,7 +4351,7 @@ def receive_business_engine_receipt(
         product_code=payload.product_code, product_version=payload.product_version,
         product_sha256=payload.product_sha256, policy_sha256=payload.policy_sha256,
         result_status=payload.result_status, scenario_references=payload.scenario_references,
-        output_sha256=payload.output_sha256, received_by=actor, received_at=payload.received_at)
+        output_sha256=payload.output_sha256, calculation_output=calculation_output, received_by=actor, received_at=payload.received_at)
     db.add(row)
     db.add(models.AuditEvent(case_id=case_id, actor=actor[:100], action="BUSINESS_ENGINE_RECEIPT_RECEIVED",
         entity_type="case_business_engine_receipt", entity_id=str(row.id),
@@ -4320,3 +4397,229 @@ def list_business_engine_receipts(
              "policy_sha256": r.policy_sha256, "result_status": r.result_status,
              "scenario_references": r.scenario_references, "output_sha256": r.output_sha256,
              "received_at": r.received_at.isoformat()} for r in rows]
+
+
+@app.get("/api/v1/cases/{case_id}/business-engine-receipts/{receipt_id}/explanation",
+         tags=["financial-engine-handoff"], dependencies=[Depends(require_internal_token)])
+def get_calculation_explanation(case_id: UUID, receipt_id: UUID, db: Session = Depends(get_db),
+                                x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+                                x_bank_id: str | None = Header(default=None)):
+    _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER","CHECKER","BUSINESS_ENGINE"})
+    row = db.query(models.CaseBusinessEngineReceipt).filter_by(case_id=case_id,id=receipt_id).first()
+    if row is None:
+        raise HTTPException(404,"Calculation receipt not found")
+    if row.result_status != "COMPLETED" or row.calculation_output is None:
+        raise HTTPException(409,"Exact completed calculation output unavailable; no explanation can be generated")
+    from app.ai_explanation import render_explanation
+    try:
+        result=render_explanation(row.calculation_output,row.output_sha256)
+    except ValueError as exc:
+        raise HTTPException(409,"Calculation output integrity/contract failed") from exc
+    return {**result,"receipt_id":str(row.id),"calculation_reference":row.calculation_reference,
+            "calculation_version":row.calculation_version,"policy_version":row.policy_version}
+
+
+from pydantic import BaseModel, Field
+
+class DocumentReplacementIn(BaseModel):
+    new_document_id: UUID
+    reason: str = Field(min_length=8, max_length=2000)
+
+@app.post("/api/v1/cases/{case_id}/documents/{document_id}/replace", tags=["document-security"],
+          dependencies=[Depends(require_internal_token)])
+def replace_document(case_id: UUID, document_id: UUID, payload: DocumentReplacementIn,
+                     db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
+                     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
+    case, actor, roles = _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER"})
+    require_governance_role(actor, roles, "MAKER")
+    db.query(models.Case).filter_by(id=case_id).with_for_update().first()
+    _v10_assert_case_mutable(db, case_id)
+    previous = db.query(models.DocumentReplacement).filter_by(case_id=case_id, old_document_id=document_id).first()
+    if previous:
+        if previous.new_document_id == payload.new_document_id and previous.reason == payload.reason:
+            return {"id":str(previous.id),"status":"SUPERSEDED","idempotent_replay":True}
+        raise HTTPException(409,"Document already replaced")
+    old = db.query(models.Document).filter_by(id=document_id,case_id=case_id).with_for_update().first()
+    if old is None or old.evidence_status == "SUPERSEDED":
+        raise HTTPException(404,"Active old document not found")
+    if document_id == payload.new_document_id:
+        raise HTTPException(422,"Replacement must be a different uploaded document")
+    new = _v10_get_trusted_evidence_docs(db,case_id,[payload.new_document_id])[0]
+    if old.document_type not in {"UNKNOWN",new.document_type}:
+        raise HTTPException(422,"Replacement document family does not match")
+    if service.sha256_file(Path(new.stored_path)) != new.sha256:
+        raise HTTPException(409,"Replacement document hash mismatch")
+    if db.query(models.DocumentReplacement).filter_by(new_document_id=new.id).first():
+        raise HTTPException(409,"Replacement is already linked")
+    row = models.DocumentReplacement(id=uuid4(),case_id=case_id,old_document_id=old.id,new_document_id=new.id,
+                                     reason=payload.reason,replaced_by=actor)
+    db.add(row)
+    old.evidence_status="SUPERSEDED"
+    db.flush()
+    from app.ledger import rebuild_observed_income_ledger
+    rebuild_observed_income_ledger(db,case_id)
+    db.add(models.AuditEvent(case_id=case_id,actor=actor[:100],action="DOCUMENT_SUPERSEDED",
+                            entity_type="document",entity_id=str(old.id),details={"replacement_document_id":str(new.id)}))
+    _enqueue_case_workflow_event(db,case,"DOCUMENT_SUPERSEDED",
+        {"document_id":str(new.id),"reason_code":"DOCUMENT_SUPERSEDED"},idempotency_key=f"DOCUMENT_SUPERSEDED:{old.id}")
+    db.commit()
+    return {"id":str(row.id),"old_document_id":str(old.id),"new_document_id":str(new.id),"status":"SUPERSEDED","maker_re_review_required":True}
+    
+@app.get("/api/v1/cases", tags=["case-management"], dependencies=[Depends(require_internal_token)])
+def list_cases(limit: int = Query(100,ge=1,le=200), offset: int = Query(0,ge=0),
+               db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
+               x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
+    _, roles, bank = trusted_actor_context(x_actor_id,x_actor_roles,x_bank_id,require_bank=True)
+    require_any_role(roles,{"DATA_AI_SERVICE","SYSTEM_ADMIN","BANK_ADMIN","BANK_STAFF","MAKER","CHECKER","DATA_AI_STAFF"},message="No authorized case access role")
+    q=db.query(models.Case)
+    if "SYSTEM_ADMIN" not in roles:
+        q=q.filter(models.Case.bank_id==bank)
+    total=q.count()
+    items=q.order_by(models.Case.created_at.desc(),models.Case.id).offset(offset).limit(limit).all()
+    return {"total":total,"limit":limit,"offset":offset,"items":[
+        {"id":str(c.id),"external_case_id":c.external_case_id,"bank_id":c.bank_id,
+         "customer_id":str(c.customer_id) if c.customer_id else None,"status":c.status,"analysis_date":c.analysis_date} for c in items]}
+
+# ---- Staff read model: stable identifiers and precision-safe money strings ----
+def _money_string(value):
+    return format(value, "f") if value is not None else None
+
+
+def _staff_case_summary(case, customer, application):
+    return {
+        "id": str(case.id), "external_case_id": case.external_case_id,
+        "bank_id": case.bank_id, "customer_id": str(case.customer_id) if case.customer_id else None,
+        "status": case.status, "analysis_date": case.analysis_date,
+        "customer_name": customer.full_name if customer else None,
+        "customer_code": customer.customer_code if customer else None,
+        "application_id": str(application.id) if application else None,
+        "requested_amount": _money_string(application.requested_amount) if application else None,
+        "requested_term_months": application.requested_term_months if application else None,
+        "currency": "VND",
+        "synthetic_demo": case.bank_id == "DEMO-LOCAL100",
+    }
+
+
+def _staff_case_join(db):
+    from sqlalchemy import and_
+    return (db.query(models.Case, models.CustomerProfile, models.LoanApplication)
+            .outerjoin(models.CustomerProfile, and_(
+                models.CustomerProfile.id == models.Case.customer_id,
+                models.CustomerProfile.bank_id == models.Case.bank_organization_id))
+            .outerjoin(models.LoanApplication, and_(
+                models.LoanApplication.case_id == models.Case.id,
+                models.LoanApplication.customer_id == models.CustomerProfile.id)))
+
+
+@app.get("/api/v1/case-summaries", tags=["case-management"], dependencies=[Depends(require_internal_token)])
+def staff_case_summaries(limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0),
+                         db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
+                         x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
+    _, roles, bank = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id, require_bank=True)
+    require_any_role(roles, {"DATA_AI_SERVICE","SYSTEM_ADMIN","BANK_ADMIN","BANK_STAFF","MAKER","CHECKER","DATA_AI_STAFF"},
+                     message="No authorized case access role")
+    q = _staff_case_join(db)
+    if "SYSTEM_ADMIN" not in roles:
+        q = q.filter(models.Case.bank_id == bank)
+    total = q.count()
+    rows = q.order_by(models.Case.created_at.desc(), models.Case.id).offset(offset).limit(limit).all()
+    from app.word_intake import WORD_BANK_CODE, read_word_intakes
+    previews = read_word_intakes(db, [c.id for c, _, _ in rows if c.bank_id == WORD_BANK_CODE])
+    items = []
+    for c, customer, application in rows:
+        item = _staff_case_summary(c, customer, application)
+        if c.bank_id == WORD_BANK_CODE:
+            item["local_word_import"] = True
+            item["intake_preview"] = previews.get(str(c.id))
+        items.append(item)
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
+
+
+def _staff_transaction_out(t):
+    # Preserve the original list endpoint's fields, but never serialize money as float.
+    return {"id": t.id, "case_id": t.case_id, "document_id": t.document_id,
+            "source_row": t.source_row, "source_page": t.source_page,
+            "transaction_date": t.transaction_date, "description": t.description,
+            "amount_vnd": _money_string(t.amount_vnd), "direction": t.direction,
+            "category": t.category, "classification_confidence": float(t.classification_confidence or 0),
+            "is_income_eligible": t.is_income_eligible, "review_status": t.review_status,
+            "created_at": t.created_at}
+
+
+def _staff_document_out(doc):
+    return StaffDocumentOut.model_validate(doc).model_dump(mode="json")
+
+
+@app.get("/api/v1/cases/{case_id}/detail", tags=["case-management"], dependencies=[Depends(require_internal_token)])
+def staff_case_detail(case_id: UUID, db: Session = Depends(get_db),
+                      x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+                      x_bank_id: str | None = Header(default=None)):
+    # Check access before loading/decrypting personal information.
+    case = repository.get_case(db, case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    case, customer, application = _staff_case_join(db).filter(models.Case.id == case_id).one()
+    customer_out = _customer_out(customer, db) if customer else None
+    if customer_out:
+        customer_out.update(gender=customer.gender, identity_type=customer.identity_type,
+                            identity_last4=customer.identity_last4)
+        if customer_out["employment"]:
+            emp = customer_out["employment"]
+            emp["monthly_income_declared"] = _money_string(emp["monthly_income_declared"])
+    declarations = _v10_latest_declarations(db, case_id) if customer else {}
+    docs = repository.list_case_documents(db, case_id)
+    ledger = db.query(models.IncomeLedgerMonth).filter_by(case_id=case_id).order_by(models.IncomeLedgerMonth.period_month).all()
+    payroll = db.query(models.PayrollEvidence).filter_by(case_id=case_id).order_by(models.PayrollEvidence.pay_period_start).all()
+    from app.word_intake import WORD_BANK_CODE, read_word_intakes
+    case_summary = _staff_case_summary(case, customer, application)
+    word_preview = read_word_intakes(db, [case_id]).get(str(case_id)) if case.bank_id == WORD_BANK_CODE else None
+    if case.bank_id == WORD_BANK_CODE:
+        case_summary.update(local_word_import=True, intake_preview=word_preview)
+    return {
+        "case": case_summary,
+        "local_word_import": case.bank_id == WORD_BANK_CODE,
+        "intake_preview": word_preview,
+        "customer": customer_out,
+        "application": ({"id": str(application.id), "case_id": str(case_id), "customer_id": str(application.customer_id),
+                         "product_code": application.product_code, "requested_amount": _money_string(application.requested_amount),
+                         "requested_term_months": application.requested_term_months, "loan_purpose": application.loan_purpose,
+                         "application_status": application.application_status, "currency": "VND"} if application else None),
+        "declarations": {key: {**_v10_revision_out(row), "payload": row.payload}
+                         for key, row in declarations.items() if row.customer_id == customer.id},
+        "documents": [_staff_document_out(d) for d in docs],
+        "counts": {"documents": len(docs), "transactions": db.query(models.Transaction).filter_by(case_id=case_id).count(),
+                   "extracted_fields": db.query(models.ExtractedField).join(models.Document).filter(models.Document.case_id == case_id).count(),
+                   "payroll_periods": len(payroll),
+                   "match_candidates": db.query(models.EarningMatchCandidate).filter_by(case_id=case_id).count()},
+        "payroll": [{"id": str(p.id), "document_id": str(p.document_id) if p.document_id else None,
+                     "period_start": p.pay_period_start, "period_end": p.pay_period_end, "payment_date": p.payment_date,
+                     "gross_amount": _money_string(p.gross_amount), "net_amount": _money_string(p.net_amount),
+                     "evidence_status": p.evidence_status} for p in payroll],
+        "income_ledger": [{"period_month": x.period_month, "observed_amount": _money_string(x.observed_amount),
+                           "accepted_amount": _money_string(x.accepted_amount), "excluded_amount": _money_string(x.excluded_amount),
+                           "month_status": x.month_status} for x in ledger],
+        "synthetic_demo": case.bank_id == "DEMO-LOCAL100",
+        "demo_notice": ("Synthetic demo only; see per-document scan and review status; never a real credit decision." if case.bank_id == "DEMO-LOCAL100" else None),
+    }
+
+
+@app.get("/api/v1/cases/{case_id}/transaction-details", tags=["case-management"], dependencies=[Depends(require_internal_token)])
+def staff_transaction_details(case_id: UUID, limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0),
+                              db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
+                              x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
+    case = repository.get_case(db, case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    q = db.query(models.Transaction).filter_by(case_id=case_id)
+    total = q.count()
+    rows = q.order_by(models.Transaction.transaction_date.asc(), models.Transaction.source_row.asc(),
+                      models.Transaction.id.asc()).offset(offset).limit(limit).all()
+    return {"total": total, "limit": limit, "offset": offset, "currency": "VND", "items": [
+        {"id": str(t.id), "document_id": str(t.document_id) if t.document_id else None,
+         "case_id": str(case_id), "source_row": t.source_row, "source_page": t.source_page,
+         "transaction_date": t.transaction_date, "description": t.description,
+         "amount_vnd": _money_string(t.amount_vnd), "direction": t.direction, "category": t.category,
+         "classification_confidence": float(t.classification_confidence or 0),
+         "review_status": t.review_status, "is_income_eligible": t.is_income_eligible} for t in rows]}

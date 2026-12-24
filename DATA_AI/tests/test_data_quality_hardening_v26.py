@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
     ("18.500.000", "18500000"),
     ("18,50", "18.50"),
     ("1.234,56 VND", "1234.56"),
-    ("1,234.56 USD", "1234.56"),
+    ("1,234.56 VND", "1234.56"),
     ("1 234,5 đ", "1234.5"),
     ("(1.000.000)", "-1000000"),
     ("0", "0"),
@@ -520,3 +520,8 @@ def test_readiness_helper_ignores_identical_payroll_values_and_unanchored_fields
             return _Query(fields)
 
     assert _ambiguous_payroll_field_groups(FieldSession(), {document_id}) == []
+
+
+def test_out_of_scope_foreign_currency_is_not_normalized_to_vnd():
+    assert parse_vnd("1,234.56 USD") is None
+    assert parse_vnd("$123") is None

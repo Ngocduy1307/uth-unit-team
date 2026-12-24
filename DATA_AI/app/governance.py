@@ -92,7 +92,9 @@ def assess_snapshot_readiness(snapshot: dict) -> dict:
     """Readiness checks for technical Checker confirmation, never credit eligibility."""
     blockers: list[dict] = []
     warnings: list[dict] = []
-    documents = snapshot.get("documents", [])
+    historical_docs = {d.get("id") for d in snapshot.get("documents", []) if d.get("evidence_status") == "SUPERSEDED"}
+    documents = [d for d in snapshot.get("documents", []) if d.get("id") not in historical_docs]
+    historical_transactions = {t.get("id") for t in snapshot.get("transactions", []) if t.get("document_id") in historical_docs}
     manifest_document_ids = {item.get("document_id") for item in snapshot.get("evidence_manifest_entries", [])}
 
     if not documents:
@@ -140,7 +142,7 @@ def assess_snapshot_readiness(snapshot: dict) -> dict:
                          if d.get("target_type") == "TRANSACTION_DUPLICATE"
                          and d.get("decision_code") in {"CONFIRMED_DUPLICATE", "NOT_DUPLICATE"}}
     pending_duplicates = [c for c in snapshot.get("transaction_duplicate_candidates", [])
-                          if c.get("id") not in duplicate_reviews]
+                          if c.get("id") not in duplicate_reviews and c.get("left_transaction_id") not in historical_transactions and c.get("right_transaction_id") not in historical_transactions]
     if pending_duplicates:
         blockers.append({"code": "DUPLICATE_CANDIDATES_NOT_REVIEWED", "count": len(pending_duplicates),
                          "candidate_ids": [c.get("id") for c in pending_duplicates]})
@@ -149,13 +151,13 @@ def assess_snapshot_readiness(snapshot: dict) -> dict:
                               if d.get("target_type") == "RECONCILIATION_RUN"
                               and d.get("decision_code") in {"CONFIRMED_MATCH", "CONFIRMED_VARIANCE", "REJECTED"}}
     pending_reconciliations = [r for r in snapshot.get("evidence_reconciliation_runs", [])
-                               if r.get("id") not in reconciliation_reviews]
+                               if r.get("id") not in reconciliation_reviews and r.get("pdf_document_id") not in historical_docs and r.get("csv_document_id") not in historical_docs]
     if pending_reconciliations:
         blockers.append({"code": "RECONCILIATION_RUNS_NOT_REVIEWED", "count": len(pending_reconciliations),
                          "run_ids": [r.get("id") for r in pending_reconciliations]})
 
     open_critical = [q for q in snapshot.get("data_quality_issues", [])
-                     if str(q.get("severity", "")).upper() == "CRITICAL"
+                     if q.get("document_id") not in historical_docs and str(q.get("severity", "")).upper() == "CRITICAL"
                      and str(q.get("issue_status", "OPEN")).upper() not in {"RESOLVED", "CLOSED"}]
     if open_critical:
         blockers.append({"code": "CRITICAL_DATA_QUALITY_ISSUES_OPEN", "count": len(open_critical),
@@ -253,6 +255,7 @@ def build_case_snapshot(db: Session, case: models.Case) -> tuple[dict, dict]:
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
         "case": case_data,
         "documents": documents,
+        "document_replacements": _serialize_model_rows(db, models.DocumentReplacement, case.id, order_column=models.DocumentReplacement.replaced_at),
         "document_security_events": document_security_events,
         "evidence_manifest_entries": _serialize_model_rows(db, models.EvidenceManifestEntry, case.id,
                                                              order_column=models.EvidenceManifestEntry.sequence_no),

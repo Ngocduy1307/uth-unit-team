@@ -10,7 +10,7 @@ import math
 import warnings
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 import pytesseract
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from pytesseract import Output

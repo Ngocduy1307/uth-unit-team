@@ -32,6 +32,7 @@ def get_engine():
         pool_recycle=settings.db_pool_recycle_seconds,
         pool_use_lifo=True,
         connect_args=connect_args,
+        hide_parameters=True,
         future=True,
     )
 

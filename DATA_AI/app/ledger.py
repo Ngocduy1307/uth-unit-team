@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from sqlalchemy import or_, select
 import hashlib
 import json
 
@@ -52,6 +53,22 @@ def _source_month_hash(rows) -> str | None:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+INACTIVE_TRANSACTION_REVIEW_STATES = ("DUPLICATE", "MAKER_REJECTED", "UNABLE_TO_VERIFY")
+
+
+def is_salary_credit(transaction) -> bool:
+    """The current category and duplicate decision must support salary matching."""
+    return (transaction.direction == "CREDIT"
+            and getattr(transaction, "category", None) == "salary_candidate"
+            and getattr(transaction, "review_status", None) not in INACTIVE_TRANSACTION_REVIEW_STATES
+            and transaction.amount_vnd is not None and transaction.amount_vnd > 0)
+
+
+def _inactive_documents(models):
+    return select(models.Document.id).where(or_(
+        models.Document.evidence_status == "SUPERSEDED", models.Document.deleted_at.isnot(None)))
+
+
 def rebuild_observed_income_ledger(db, case_id) -> int:
     """Rebuild observed monthly salary candidates; invalidate stale Maker review.
 
@@ -72,9 +89,10 @@ def rebuild_observed_income_ledger(db, case_id) -> int:
         models.Transaction.case_id == case_id,
         models.Transaction.direction == "CREDIT",
         models.Transaction.category == "salary_candidate",
-        models.Transaction.review_status != "DUPLICATE",
+        models.Transaction.review_status.not_in(INACTIVE_TRANSACTION_REVIEW_STATES),
         models.Transaction.transaction_date.isnot(None),
-        models.Transaction.amount_vnd.isnot(None),
+        models.Transaction.amount_vnd > 0,
+        ~models.Transaction.document_id.in_(_inactive_documents(models)),
     ).all())
     totals: dict[date, Decimal] = defaultdict(Decimal)
     rows_by_month = defaultdict(list)
@@ -138,20 +156,23 @@ def rebuild_observed_income_ledger(db, case_id) -> int:
 def generate_payroll_match_candidates(db, case_id) -> int:
     """Suggest exact-amount payroll-to-credit matches; no match is auto-accepted."""
     from app import models
-    payroll_items = db.query(models.PayrollEvidence).filter_by(case_id=case_id).all()
-    transactions = db.query(models.Transaction).filter_by(case_id=case_id, direction="CREDIT").all()
+    payroll_items = db.query(models.PayrollEvidence).filter_by(case_id=case_id).filter(~models.PayrollEvidence.document_id.in_(_inactive_documents(models))).all()
+    transactions = db.query(models.Transaction).filter_by(
+        case_id=case_id, direction="CREDIT", category="salary_candidate").filter(
+        models.Transaction.review_status.not_in(INACTIVE_TRANSACTION_REVIEW_STATES), models.Transaction.amount_vnd > 0,
+        ~models.Transaction.document_id.in_(_inactive_documents(models))).all()
     existing_pairs = set(db.query(models.EarningMatchCandidate.payroll_evidence_id,
                                   models.EarningMatchCandidate.transaction_id)
                          .filter(models.EarningMatchCandidate.payroll_evidence_id.in_([p.id for p in payroll_items]))
                          .all()) if payroll_items else set()
     created = 0
     for payroll in payroll_items:
-        payroll_date = payroll.payment_date or payroll.pay_period_end
-        payroll_amount = payroll.net_amount if payroll.net_amount is not None else payroll.gross_amount
-        if payroll_date is None or payroll_amount is None:
+        payroll_date = payroll.payment_date
+        payroll_amount = payroll.net_amount
+        if payroll_date is None or payroll_amount is None or payroll_amount <= 0:
             continue
         for tx in transactions:
-            if tx.amount_vnd is None or not tx.transaction_date:
+            if not is_salary_credit(tx) or not tx.transaction_date:
                 continue
             try:
                 tx_date = _as_date(tx.transaction_date)

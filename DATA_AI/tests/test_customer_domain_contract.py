@@ -25,7 +25,7 @@ def test_customer_and_admin_routes_are_in_openapi():
 
 
 def test_flyway_v4_contains_customer_and_staff_tables():
-    migration = Path("db/migration/V4__customer_staff_and_application_domain.sql").read_text()
+    migration = Path("db/migration/V4__customer_staff_and_application_domain.sql").read_text(encoding="utf-8")
     for table in ("customer_profiles", "customer_addresses", "customer_employments", "loan_applications",
                   "staff_users", "access_roles", "staff_user_roles", "management_audit_logs",
                   "form_definitions", "form_field_definitions"):
@@ -56,7 +56,7 @@ def test_customer_input_rejects_invalid_identity_suffix_and_requires_consent_ref
 
 def test_every_orm_table_has_a_flyway_create_table_statement():
     import re
-    sql = "\n".join(p.read_text() for p in sorted(Path("db/migration").glob("V*.sql")))
+    sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(Path("db/migration").glob("V*.sql")))
     migrated = {name.split(".")[-1] for name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+((?:[a-zA-Z_][\w]*\.)?[a-zA-Z_][\w]*)", sql, re.I)}
     assert set(models.Base.metadata.tables).issubset(migrated)
 
@@ -84,7 +84,7 @@ def test_mvp_loan_term_is_limited_to_six_to_thirty_six_months():
 
 
 def test_customer_form_omits_nonessential_personal_questions():
-    form = Path("examples/frontend/CustomerApplicationForm.tsx").read_text()
+    form = Path("examples/frontend/CustomerApplicationForm.tsx").read_text(encoding="utf-8")
     for removed_field in ("gender", "maritalStatus", "dependentsCount", "identityLast4", "preferredContactMethod"):
         assert removed_field not in form
     for required_field in ("fullName", "dateOfBirth", "phone", "employerName", "monthlyIncome",
@@ -100,7 +100,7 @@ def test_customer_form_and_submission_default_to_v1_1():
 
 
 def test_v7_migration_contains_permission_catalog_and_role_history():
-    migration = Path("db/migration/V7__rbac_catalog_and_role_history.sql").read_text()
+    migration = Path("db/migration/V7__rbac_catalog_and_role_history.sql").read_text(encoding="utf-8")
     assert "CREATE TABLE IF NOT EXISTS permissions" in migration
     assert "CREATE TABLE IF NOT EXISTS role_permissions" in migration
     assert "CREATE TABLE IF NOT EXISTS staff_role_assignment_history" in migration
@@ -133,7 +133,7 @@ def test_internal_token_fails_closed_outside_development(monkeypatch):
 
 
 def test_v1_1_snapshot_is_allowlisted_not_full_legacy_profile():
-    source = Path("app/main.py").read_text()
+    source = Path("app/main.py").read_text(encoding="utf-8")
     assert '"gender": customer.gender' not in source
     assert '"identity_last4": customer.identity_last4' not in source
     assert '"marital_status": customer.marital_status' not in source

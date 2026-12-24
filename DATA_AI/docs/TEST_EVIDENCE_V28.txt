@@ -1,0 +1,91 @@
+V1__create_data_ai_core.sql
+V2__add_data_lineage_and_income_evidence.sql
+V3__applicant_submissions_and_export_audit.sql
+V4__customer_staff_and_application_domain.sql
+V5__complete_applicant_financial_profile.sql
+V6__minimal_customer_intake_v1_1.sql
+V7__rbac_catalog_and_role_history.sql
+V8__production_data_integrity_and_governance.sql
+V9__document_extraction_provenance.sql
+V10__signed_service_assertion_replay_protection.sql
+V11__api_idempotency_records.sql
+V12__ocr_layout_field_governance.sql
+V13__evidence_provenance_reconciliation.sql
+V14__case_analysis_version_governance_freeze.sql
+V15__audit_trail_override_authority.sql
+V16__camunda_workflow_integration_and_evidence_lifecycle.sql
+V17__production_security_scan_and_integrity.sql
+V18__data_ai_workflow_input_handoff.sql
+V19__ocr_output_idempotency.sql
+V20__repair_rbac_and_close_input_guards.sql
+V21__protect_case_history_from_cascade_delete.sql
+V22__fix_function_search_path.sql
+V23__remove_provably_redundant_indexes.sql
+V24__source_page_payroll_periods_and_financial_types.sql
+V25__drop_duplicate_income_ledger_index.sql
+V26__income_ledger_observation_freshness.sql
+V27__shadow_quality_and_ocr_corrections.sql
+V28__week9_customer_privacy_and_engine_outputs.sql
+{"dataset": "SYNTHETIC_WEEK9", "created": 100, "skipped_existing": 0, "total": 100, "bank_code": "DEMO-WEEK9", "status": "PENDING_REAL_SCANNER_AND_MAKER_REVIEW"}
+{"dataset": "SYNTHETIC_WEEK9", "created": 0, "skipped_existing": 100, "total": 100, "bank_code": "DEMO-WEEK9", "status": "PENDING_REAL_SCANNER_AND_MAKER_REVIEW"}
+{
+  "status": "PASS",
+  "checked_documents": 500,
+  "missing_document_ids": [],
+  "hash_mismatch_document_ids": [],
+  "unsafe_path_document_ids": [],
+  "storage_root": "<isolated test evidence volume>"
+}
+Case list same-bank 100; other-bank 0; customer links 100
+Encrypted 100 profile names + 100 submission names and authorized ORM decryption
+DB blocked original filename update
+All 500 document rows present
+ restored_cases 
+----------------
+            100
+(1 row)
+
+ restored_documents 
+--------------------
+                500
+(1 row)
+
+ restored_declarations 
+-----------------------
+                   500
+(1 row)
+
+{
+  "status": "PASS",
+  "checked_documents": 500,
+  "missing_document_ids": [],
+  "hash_mismatch_document_ids": [],
+  "unsafe_path_document_ids": [],
+  "storage_root": "<isolated test evidence volume>"
+}
+
+--- Regression ---
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 78%]
+........................................................................ [ 98%]
+.....                                                                    [100%]
+365 passed in 4.72s
+
+--- Native PDF smoke ---
+{"basis": "synthetic native PDF smoke only; not gold corpus or scanner/integration benchmark", "dossiers": 50, "expected_net_salary_fields": 300, "anchored_attempts": 300, "exact_matches": 300}
+
+--- Scanned smoke ---
+{"fixture": 52, "format": "PDF_SCANNED", "words": 53, "low_confidence_words": 2, "mapped_fields": 7, "language": "eng-only; no Vietnamese validation"}
+{"fixture": 53, "format": "PDF_SCANNED", "words": 53, "low_confidence_words": 11, "mapped_fields": 7, "language": "eng-only; no Vietnamese validation"}
+{"fixture": 54, "format": "PDF_SCANNED", "words": 53, "low_confidence_words": 1, "mapped_fields": 7, "language": "eng-only; no Vietnamese validation"}
+
+--- Final regression after last code changes ---
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 78%]
+........................................................................ [ 98%]
+.....                                                                    [100%]
+365 passed in 2.89s

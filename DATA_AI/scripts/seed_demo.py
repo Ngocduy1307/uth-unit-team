@@ -29,9 +29,9 @@ def main():
                 street_address="1 Demo Street", is_primary=True))
             db.add(models.CustomerEmployment(customer_id=CUSTOMER_ID, employment_type="SALARIED",
                 employer_name="Demo Company", job_title="Software Engineer", industry="Technology",
-                start_date=date(2022, 1, 1), monthly_income_declared=Decimal("25000000.00"), income_currency="VND"))
+                start_date=date(2022, 1, 1), monthly_income_declared=Decimal("25000000.00"), income_basis="NET", income_currency="VND"))
         if not db.query(models.Case).filter_by(id=CASE_ID).first():
-            db.add(models.Case(id=CASE_ID, external_case_id="DEMO-CASE-001", bank_id="DEMO-BANK",
+            db.add(models.Case(id=CASE_ID, external_case_id="DEMO-CASE-001", bank_id="DEMO-BANK", bank_organization_id=BANK_ID,
                 customer_id=CUSTOMER_ID, status="SUBMITTED"))
             db.flush()
             db.add(models.LoanApplication(id=APP_ID, case_id=CASE_ID, customer_id=CUSTOMER_ID,

@@ -1,10 +1,17 @@
 # Runtime dependencies for DATA-AI API and OCR
+# Keep schema generators aligned with the reviewed OpenAPI artifact.
+# Upgrade these together and explicitly review the regenerated contract.
 fastapi==0.115.12
+starlette==0.46.2
 uvicorn[standard]==0.34.0
 SQLAlchemy>=2.0.41,<3.0
 psycopg[binary]>=3.2,<4.0
-pydantic>=2.11,<3.0
-pydantic-settings>=2.8,<3.0
+pydantic==2.13.4
+pydantic-settings==2.15.0
+# Transitive typing utilities also participate in schema introspection.
+typing-inspection==0.4.3
+typing-extensions==4.16.0
+annotated-types==0.8.0
 python-multipart>=0.0.20,<1.0
 PyMuPDF>=1.25,<2.0
 Pillow>=11.0,<14.0
@@ -12,3 +19,7 @@ pytesseract>=0.3.13,<1.0
 openpyxl>=3.1,<4.0
 reportlab>=4.4,<6.0
 python-dotenv>=1.0,<2.0
+
+cryptography>=44,<51
+# IANA timezone database for Windows and minimal container images
+tzdata>=2025.2

@@ -25,3 +25,11 @@ test-*.db
 build/
 dist/
 *.egg-info/
+
+# Private local data/credentials and recovery artifacts
+DATA_AI_local_backups/
+*.dump
+*.private
+DATA_AI_word_patch_backups/
+*.backup
+*.dump.gz

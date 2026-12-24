@@ -279,7 +279,7 @@ def _six_month_window(case: models.Case) -> list[tuple[date, date]]:
 
 
 def _document_is_trusted(doc: models.Document | None, db: Session) -> bool:
-    if doc is None or doc.deleted_at is not None or doc.processing_status != "COMPLETED" or doc.malware_scan_status != "CLEAN":
+    if doc is None or doc.deleted_at is not None or getattr(doc, "evidence_status", None) == "SUPERSEDED" or doc.processing_status != "COMPLETED" or doc.malware_scan_status != "CLEAN":
         return False
     if not doc.sha256 or len(doc.sha256) != 64:
         return False
@@ -370,6 +370,10 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     """Return a deterministic DATA-AI input-readiness view, not credit eligibility."""
     blockers: list[dict] = []
     warnings: list[dict] = []
+    if getattr(case, "bank_id", None) == "DEMO-LOCAL100":
+        blockers.append({"code": "LOCAL_SYNTHETIC_PREVIEW_NOT_ELIGIBLE_FOR_HANDOFF"})
+    if getattr(case, "bank_id", None) == "DEMO-WORD100":
+        blockers.append({"code": "LOCAL_WORD_INTAKE_NOT_ELIGIBLE_FOR_HANDOFF"})
     attestation = latest_attestation(db, case.id)
     if attestation is None:
         blockers.append({"code": "SCOPE_CONSENT_ATTESTATION_MISSING"})
@@ -433,7 +437,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     if len(accounts) > 3:
         blockers.append({"code": "SALARY_ACCOUNT_LIMIT_EXCEEDED", "maximum": 3})
 
-    documents = {d.id: d for d in db.query(models.Document).filter_by(case_id=case.id).all()}
+    documents = {d.id: d for d in db.query(models.Document).filter_by(case_id=case.id).all() if getattr(d, "evidence_status", None) != "SUPERSEDED" and getattr(d, "deleted_at", None) is None}
     payroll_document_ids = {d.id for d in documents.values() if d.document_type == "PAYSLIP"}
     ambiguous_payroll_fields = _ambiguous_payroll_field_groups(db, payroll_document_ids)
     if ambiguous_payroll_fields:
@@ -444,7 +448,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
                       and __import__("pathlib").Path(d.original_filename).suffix.lower() == ".pdf"]
     csv_statements = [d for d in documents.values() if d.document_type == "BANK_STATEMENT"
                       and __import__("pathlib").Path(d.original_filename).suffix.lower() == ".csv"]
-    reconciliation_runs_for_docs = db.query(models.EvidenceReconciliationRun).filter_by(case_id=case.id).all()
+    reconciliation_runs_for_docs = [r for r in db.query(models.EvidenceReconciliationRun).filter_by(case_id=case.id).all() if r.pdf_document_id in documents and r.csv_document_id in documents]
     reconciled_document_ids = {row.pdf_document_id for row in reconciliation_runs_for_docs} | {row.csv_document_id for row in reconciliation_runs_for_docs}
     if pdf_statements and csv_statements:
         unreconciled_sources = [str(doc.id) for doc in (pdf_statements + csv_statements)
@@ -478,13 +482,19 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
 
     # Each target month needs a payslip evidence candidate and a Maker-confirmed
     # payroll-to-bank match. Absence is evidence absence, never a zero amount.
-    payrolls = db.query(models.PayrollEvidence).filter_by(case_id=case.id).all()
-    match_candidates = db.query(models.EarningMatchCandidate).filter_by(case_id=case.id).all()
+    payrolls = [p for p in db.query(models.PayrollEvidence).filter_by(case_id=case.id).all()
+                if p.document_id in documents]
+    active_payroll_ids = {p.id for p in payrolls}
+    from app.ledger import is_salary_credit
+    active_tx_ids = {t.id for t in db.query(models.Transaction).filter_by(case_id=case.id).all()
+                     if t.document_id in documents and is_salary_credit(t)}
+    match_candidates = [m for m in db.query(models.EarningMatchCandidate).filter_by(case_id=case.id).all()
+                        if m.payroll_evidence_id in active_payroll_ids and m.transaction_id in active_tx_ids]
     match_reviews = latest_review_map(db, case.id, target_type="EARNING_MATCH")
     payroll_reviews = latest_review_map(db, case.id, target_type="PAYROLL_EVIDENCE")
     payroll_by_month: dict[str, list[models.PayrollEvidence]] = {}
     for payroll in payrolls:
-        pay_date = payroll.payment_date or payroll.pay_period_end
+        pay_date = payroll.payment_date
         if pay_date:
             payroll_by_month.setdefault(pay_date.strftime("%Y-%m"), []).append(payroll)
     missing_payroll, payroll_pending = [], []
@@ -497,7 +507,8 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
             missing_match.append(key)
             continue
         confirmed_payrolls = [p for p in month_payrolls
-                              if payroll_reviews.get(str(p.id)) and payroll_reviews[str(p.id)].decision_code == "CONFIRMED"]
+                              if payroll_reviews.get(str(p.id)) and payroll_reviews[str(p.id)].decision_code == "CONFIRMED"
+                              and p.evidence_status == "MAKER_CONFIRMED"]
         if not confirmed_payrolls:
             payroll_pending.append(key)
         confirmed_payroll_ids = {p.id for p in confirmed_payrolls}
@@ -507,7 +518,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
             if candidate.payroll_evidence_id not in confirmed_payroll_ids:
                 continue
             decision = match_reviews.get(str(candidate.id))
-            if decision and decision.decision_code == "CONFIRMED":
+            if decision and decision.decision_code == "CONFIRMED" and candidate.review_status == "MAKER_CONFIRMED":
                 matched = True
                 break
             if decision is None or decision.decision_code in {"RETURNED", "UNABLE_TO_VERIFY"}:
@@ -545,7 +556,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     if ledger_review_pending:
         blockers.append({"code": "INCOME_LEDGER_REQUIRES_MAKER_REVIEW", "months": ledger_review_pending})
 
-    reconciliation_runs = db.query(models.EvidenceReconciliationRun).filter_by(case_id=case.id).all()
+    reconciliation_runs = [r for r in db.query(models.EvidenceReconciliationRun).filter_by(case_id=case.id).all() if r.pdf_document_id in documents and r.csv_document_id in documents]
     reconciliation_ids = [row.id for row in reconciliation_runs]
     reconciliation_reviews = {}
     if reconciliation_ids:
@@ -581,7 +592,7 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
         blockers.append({"code": "PDF_CSV_RECONCILIATION_VARIANCE_UNRESOLVED",
                          "reconciliation_run_ids": sorted(variance_reconciliations)})
 
-    duplicate_candidates = db.query(models.TransactionDuplicateCandidate).filter_by(case_id=case.id).all()
+    duplicate_candidates = [r for r in db.query(models.TransactionDuplicateCandidate).filter_by(case_id=case.id).all() if r.left_transaction_id in active_tx_ids and r.right_transaction_id in active_tx_ids]
     duplicate_ids = [row.id for row in duplicate_candidates]
     duplicate_reviews = {}
     duplicate_transaction_map = {}
@@ -688,6 +699,13 @@ def build_financial_input_payload(db: Session, case: models.Case, readiness: dic
     evidence_reviews = db.query(models.EvidenceReviewDecision).filter_by(case_id=case.id).order_by(models.EvidenceReviewDecision.created_at).all()
     duplicate_candidates = db.query(models.TransactionDuplicateCandidate).filter_by(case_id=case.id).order_by(models.TransactionDuplicateCandidate.created_at).all()
 
+    documents = [doc for doc in documents if getattr(doc, "evidence_status", None) != "SUPERSEDED" and doc.deleted_at is None]
+    active_doc_ids = {d.id for d in documents}
+    payrolls = [p for p in payrolls if p.document_id in active_doc_ids]
+    transactions = [t for t in transactions if t.document_id in active_doc_ids]
+    active_tx_ids = {t.id for t in transactions}
+    reconciliation_runs = [r for r in reconciliation_runs if r.pdf_document_id in active_doc_ids and r.csv_document_id in active_doc_ids]
+    duplicate_candidates = [r for r in duplicate_candidates if r.left_transaction_id in active_tx_ids and r.right_transaction_id in active_tx_ids]
     evidence_rows = [{"document_id": str(d.id), "sha256": d.sha256, "mime_type": d.mime_type,
                       "document_type": d.document_type, "processing_status": d.processing_status,
                       "page_count": d.page_count}

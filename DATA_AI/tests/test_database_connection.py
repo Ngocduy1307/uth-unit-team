@@ -78,7 +78,7 @@ def test_get_db_rolls_back_on_error_and_always_closes(monkeypatch):
 def test_compose_uses_separate_docker_database_url_and_flyway_environment():
     from pathlib import Path
 
-    compose = Path(__file__).resolve().parents[1].joinpath("docker-compose.yml").read_text()
+    compose = Path(__file__).resolve().parents[1].joinpath("docker-compose.yml").read_text(encoding="utf-8")
     assert "DATABASE_URL_DOCKER" in compose
     assert "FLYWAY_PASSWORD:" in compose
     assert "command: migrate" in compose
