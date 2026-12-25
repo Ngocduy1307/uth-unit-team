@@ -19,5 +19,7 @@ public interface DossierRepository extends JpaRepository<Dossier, String> {
 
     List<Dossier> findAllByOrderByUpdatedAtDesc();
 
+    List<Dossier> findByBankCodeOrderByUpdatedAtDesc(String bankCode);
+
     List<Dossier> findByMakerId(String makerId);
 }
