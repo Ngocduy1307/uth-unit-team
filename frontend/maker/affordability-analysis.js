@@ -1,12 +1,14 @@
 import { requireRole } from '../services/auth-guard.js';
 import { apiRequest } from '../services/api.js';
 import { getTabAuth } from '../auth-config.js';
+import { formatVnd, renderScenarioWorkspace } from '../services/affordability-results.js?v=kan207';
 
 const $ = id => document.getElementById(id);
-const amount = value => value == null ? '—' : `${Math.round(Number(value)).toLocaleString('vi-VN')} ₫`;
+const amount = formatVnd;
 const numeric = value => Number(value || 0);
 let activeDossierId = null;
 let dossierDetail = null;
+let caseRequest=0, resultRequest=0, resultVersions=[];
 
 function notify(message, error = false) {
     $('statusMessage').textContent = message || '';
@@ -23,7 +25,11 @@ function addCells(tbody, values) {
     values.forEach(value => row.insertCell().textContent = value ?? '—');
 }
 function percent(value) {
-    return value == null ? '—' : `${(numeric(value) * 100).toFixed(1)}%`;
+    return value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:2}).format(Number(value));
+}
+function baselineRatio(snapshot) {
+    const income=snapshot?.eligibleNetIncome;
+    return income!=null && income!=='' && Number.isFinite(Number(income)) && Number(income)<=0 ? 'Không xác định' : percent(snapshot?.baselineDti);
 }
 function showSnapshot(snapshot) {
     const body = $('snapshotRows');
@@ -46,18 +52,18 @@ function showSnapshot(snapshot) {
         ['Proposed loan amount', amount(snapshot.proposedLoanAmount), `${snapshot.proposedLoanTenorMonths ?? '—'} months`],
         ['Proposed monthly payment', amount(snapshot.proposedLoanPayment), 'Calculated installment'],
         ['Baseline residual', amount(snapshot.baselineResidual), 'Residual after expenses and debt payments'],
-        ['Baseline DTI', percent(snapshot.baselineDti), 'Backend policy limit'],
-        ['Stress 1 residual', amount(snapshot.stress1Residual), 'Income reduced by 20%'],
-        ['Stress 1 DTI', percent(snapshot.stress1Dti), 'Income reduced by 20%'],
-        ['Stress 2 residual', amount(snapshot.stress2Residual), 'Income -20%, expenses +10%'],
-        ['Stress 2 DTI', percent(snapshot.stress2Dti), 'Income -20%, expenses +10%'],
+        ['Baseline DTI', baselineRatio(snapshot), 'Stored baseline ratio'],
+        ['Stress 1 residual', amount(snapshot.stress1Residual), 'Stored stress settings'],
+        ['Stress 1 DTI', percent(snapshot.stress1Dti), 'Stored stress settings'],
+        ['Stress 2 residual', amount(snapshot.stress2Residual), 'Stored stress settings'],
+        ['Stress 2 DTI', percent(snapshot.stress2Dti), 'Stored stress settings'],
         ['Maximum DTI limit', percent(snapshot.maxDtiLimit), 'Policy threshold'],
         ['Minimum residual limit', amount(snapshot.minResidualLimit), 'Policy threshold']
     ].forEach(row => addCells(body, row));
 
     $('eligibleIncome').textContent = amount(snapshot.eligibleNetIncome);
     $('baselineResidual').textContent = amount(snapshot.baselineResidual);
-    $('baselineDti').textContent = `DTI: ${percent(snapshot.baselineDti)}`;
+    $('baselineDti').textContent = `DTI: ${baselineRatio(snapshot)}`;
     $('policyStatus').textContent = snapshot.policyStatus || 'Unknown';
     $('policyStatus').className = `badge ${String(snapshot.policyStatus).toUpperCase() === 'PASS' ? 'pass' : String(snapshot.policyStatus).toUpperCase() === 'FAIL' ? 'fail' : 'review'}`;
 }
@@ -90,40 +96,90 @@ function showHistory(items) {
         .forEach(item => addCells(body, [
             `V${item.snapshotVersion ?? '—'}`,
             item.createdAt ? new Date(item.createdAt).toLocaleString() : '—',
-            amount(item.baselineResidual), percent(item.baselineDti), item.policyStatus
+            amount(item.baselineResidual), baselineRatio(item), item.policyStatus
         ]));
 }
+function resultVersion(item,source) {
+    return source==="snapshots"?item.snapshotVersion:item.analysisVersion;
+}
+function resultPath(id,source) {
+    const key=encodeURIComponent(id);
+    return source==="v2"?"/financial/v2/dossiers/"+key+"/versions":"/dossiers/"+key+"/"+source;
+}
+function resetResults(message) {
+    ++resultRequest; resultVersions=[];
+    $("resultVersion").replaceChildren(new Option("Select version",""));$("resultVersion").disabled=true;
+    $("resultMessage").textContent=message;
+    renderScenarioWorkspace($("scenarioWorkspace"),null,$("resultSource").value);
+}
+function showStoredResult() {
+    const source=$("resultSource").value;
+    const item=resultVersions.find(v=>String(resultVersion(v,source))===$("resultVersion").value);
+    renderScenarioWorkspace($("scenarioWorkspace"),item||null,source);
+}
+async function loadStoredResults(id) {
+    resetResults(id?"Loading stored results…":"Select a case to load stored results.");
+    if(!id)return;
+    const ticket=resultRequest,source=$("resultSource").value;
+    try{
+        const list=await apiRequest(resultPath(id,source));
+        if(ticket!==resultRequest||activeDossierId!==id)return;
+        if(!Array.isArray(list)||list.some(v=>!v||String(v.dossierId)!==String(id)||resultVersion(v,source)==null||!Number.isInteger(Number(resultVersion(v,source)))))throw new Error("Invalid stored result response.");
+        resultVersions=[...list].sort((a,b)=>Number(resultVersion(b,source))-Number(resultVersion(a,source)));
+        if(!list.length){$("resultMessage").textContent="No stored results in this source.";return;}
+        const select=$("resultVersion");select.replaceChildren();
+        for(const item of resultVersions)select.add(new Option("V"+resultVersion(item,source)+(item===resultVersions[0]?" (latest)":"")+(item.stale?" · stale":""),String(resultVersion(item,source))));
+        select.value=String(resultVersion(resultVersions[0],source));select.disabled=false;
+        $("resultMessage").textContent="Loaded stored Backend results. Source-specific versions are not interchangeable.";
+        showStoredResult();
+    }catch(error){
+        if(ticket!==resultRequest)return;
+        $("resultMessage").textContent="Selected source unavailable: "+(error.message||"Request failed.");
+    }
+}
 async function loadCase(id) {
-    if (!id) return;
-    activeDossierId = id;
-    $('reviewSubmitLink').href = `./review-submit.html?dossierId=${encodeURIComponent(id)}`;
-    $('evaluateBtn').disabled = true;
-    notify('Loading case details, obligations and assessment snapshots...');
+    const ticket=++caseRequest;
+    activeDossierId=id||null;dossierDetail=null;
+    $("evaluateBtn").disabled=true;$("addObligationBtn").disabled=true;
+    $("incomeMeta").textContent="—";showSnapshot(null);showObligations([]);showHistory([]);
+    resetResults("Select a case to load stored results.");
+    if(!id){notify("Select a case.");return;}
+    $("reviewSubmitLink").href="./review-submit.html?dossierId="+encodeURIComponent(id);
+    notify("Loading case details, obligations and assessment snapshots...");
+    const storedRequest=loadStoredResults(id);
     try {
         const [detail, obligations, snapshots] = await Promise.all([
-            apiRequest(`/dossiers/${encodeURIComponent(id)}/review-detail`),
-            apiRequest(`/dossiers/${encodeURIComponent(id)}/obligations`),
-            apiRequest(`/dossiers/${encodeURIComponent(id)}/snapshots`)
+            apiRequest("/dossiers/"+encodeURIComponent(id)+"/review-detail"),
+            apiRequest("/dossiers/"+encodeURIComponent(id)+"/obligations"),
+            apiRequest("/dossiers/"+encodeURIComponent(id)+"/snapshots")
         ]);
-        dossierDetail = detail || {};
-        const obligationList = listOf(obligations);
-        const snapshotList = listOf(snapshots);
-        showObligations(obligationList);
-        showHistory(snapshotList);
-        $('incomeMeta').textContent = `${dossierDetail.incomeSummary?.verifiedMonths ?? 0}/${dossierDetail.incomeSummary?.requiredMonths ?? 6} verified months`;
-        const latest = snapshotList.reduce((best, item) =>
-            !best || numeric(item.snapshotVersion) > numeric(best.snapshotVersion) ? item : best, null);
+        if(ticket!==caseRequest)return;
+        if(!detail?.dossier||String(detail.dossier.id)!==String(id))throw new Error("Unexpected case response.");
+        dossierDetail=detail;
+        const snapshotList=listOf(snapshots);
+        showObligations(listOf(obligations));showHistory(snapshotList);
+        $("incomeMeta").textContent=inRangeText(dossierDetail.incomeSummary);
+        const latest=snapshotList.reduce((best,item)=>!best||numeric(item.snapshotVersion)>numeric(best.snapshotVersion)?item:best,null);
         showSnapshot(latest);
-        $('evaluateBtn').disabled = !dossierDetail.dossier;
-        notify(`Loaded case ${dossierDetail.dossier?.applicationId || id}.`);
-    } catch (error) {
-        notify(`Unable to load case: ${error.message}`, true);
-        $('snapshotRows').replaceChildren();
-        addCells($('snapshotRows'), ['Unable to load', '—', error.message]);
+        const editable=["DRAFT","REJECTED"].includes(String(dossierDetail.dossier.status||"").toUpperCase());
+        $("evaluateBtn").disabled=!editable;$("addObligationBtn").disabled=!editable;
+        notify("Loaded case "+(dossierDetail.dossier.applicationId||id)+".");
+    } catch(error) {
+        if(ticket!==caseRequest)return;
+        dossierDetail=null;
+        notify("Unable to load legacy case data: "+error.message,true);
+        $("snapshotRows").replaceChildren();addCells($("snapshotRows"),["Unable to load","—",error.message]);
     }
+    await storedRequest;
     window.lucide?.createIcons();
 }
+function inRangeText(summary) {
+    return (summary?.verifiedMonths??"—")+"/"+(summary?.requiredMonths??"—")+" verified months";
+}
 async function loadCases() {
+    activeDossierId=null;dossierDetail=null;++caseRequest;
+    $('evaluateBtn').disabled=true;$('addObligationBtn').disabled=true;
+    showSnapshot(null);showObligations([]);showHistory([]);resetResults('Loading dossiers…');
     notify('Loading dossiers...');
     const response = await apiRequest('/dossiers');
     const dossiers = listOf(response);
@@ -145,7 +201,7 @@ async function loadCases() {
 }
 async function submitObligation(event) {
     event.preventDefault();
-    if (!activeDossierId) return;
+    if (!activeDossierId || !dossierDetail?.dossier || !['DRAFT','REJECTED'].includes(String(dossierDetail.dossier.status||'').toUpperCase())) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const payload = {
@@ -177,7 +233,7 @@ async function submitObligation(event) {
 }
 async function submitEvaluation(event) {
     event.preventDefault();
-    if (!activeDossierId || !dossierDetail?.dossier) return;
+    if (!activeDossierId || !dossierDetail?.dossier || !['DRAFT','REJECTED'].includes(String(dossierDetail.dossier.status||'').toUpperCase())) return;
     const floor = Number(new FormData(event.currentTarget).get('floorLivingExpenses'));
     if (!Number.isFinite(floor) || floor < 0) {
         notify('Enter a valid minimum living-expense floor.', true);
@@ -217,6 +273,9 @@ async function init() {
     if (!await requireRole('maker')) return;
     const auth = getTabAuth();
     if (auth?.employeeId) $('makerId').textContent = auth.employeeId;
+    renderScenarioWorkspace($('scenarioWorkspace'),null,$('resultSource').value);
+    $('resultSource').addEventListener('change',()=>loadStoredResults(activeDossierId));
+    $('resultVersion').addEventListener('change',showStoredResult);
     $('dossierSelect').addEventListener('change', e => loadCase(e.target.value));
     $('refreshBtn').addEventListener('click', () => loadCases().catch(e => notify(e.message, true)));
     $('addObligationBtn').addEventListener('click', () => $('obligationDialog').showModal());

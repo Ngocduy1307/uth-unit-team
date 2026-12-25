@@ -3,6 +3,7 @@
 
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { apiRequest } from "../services/api.js?v=20261214c";
+import { formatVnd, renderScenarioWorkspace, storedScenario } from "../services/affordability-results.js?v=kan207";
 
 // ================= STATE =================
 
@@ -10,9 +11,8 @@ const $ = id => document.getElementById(id);
 
 let cases = [];
 let selectedCase = null;
-let selectedScenario = "baseline";
 let requestId = 0;
-let versions = [], activeSource = "calculations", currentSnapshot = null, selectionId = 0;
+let versions = [], activeSource = "v2", currentSnapshot = null, selectionId = 0;
 
 // ================= API =================
 
@@ -57,15 +57,7 @@ function number(value) {
     return Number.isFinite(result) ? result : null;
 }
 
-function money(value) {
-    const amount = number(value);
-
-    if (amount === null) return "—";
-
-    return new Intl.NumberFormat("en-US", {
-        maximumFractionDigits: 2
-    }).format(amount) + " VND";
-}
+const money = formatVnd;
 
 function percent(value) {
     const ratio = number(value);
@@ -76,16 +68,6 @@ function percent(value) {
         style: "percent",
         maximumFractionDigits: 2
     }).format(ratio);
-}
-
-function formatRatio(value, income) {
-    const i = number(income);
-
-    if (i === null) return "—";
-
-    if (i <= 0) return "Undefined";
-
-    return percent(value);
 }
 
 function setText(id, value) {
@@ -123,12 +105,6 @@ function resetAnalysis() {
         "livingExpenses",
         "existingDebt",
         "proposedPayment",
-        "baselineR",
-        "baselineQ",
-        "stress1R",
-        "stress1Q",
-        "stress2R",
-        "stress2Q",
         "maxDti",
         "minResidual",
         "policyStatus"
@@ -146,7 +122,6 @@ function resetAnalysis() {
 
     setText("policyNotes", "No assessment available.");
     setText("calculationInfo", "");
-    setText("worstMonth", "Unavailable");
 
     setText("inputsMessage","");
     $("v2Details").hidden = true;
@@ -285,89 +260,13 @@ function renderFinancialInputs(snapshot) {
 
 // ================= SCENARIOS =================
 
-function renderResidual(id, value) {
-    const amount = number(value);
-
-    setText(id, money(amount));
-
-    $(id).classList.toggle(
-        "aff-negative",
-        amount !== null && amount < 0
-    );
-}
-
-function renderScenarios(snapshot) {
-    const income = number(snapshot.eligibleNetIncome);
-
-    // Display stored backend results.
-    // Do not calculate new official results in Checker.
-
-    renderResidual("baselineR", snapshot.baselineResidual);
-    renderResidual("stress1R", snapshot.stress1Residual);
-    renderResidual("stress2R", snapshot.stress2Residual);
-
-    setText(
-        "baselineQ",
-        formatRatio(snapshot.baselineDti, income)
-    );
-
-    setText(
-        "stress1Q",
-        formatRatio(snapshot.stress1Dti, income)
-    );
-
-    setText(
-        "stress2Q",
-        formatRatio(snapshot.stress2Dti, income)
-    );
-}
-
-// ================= MONTHLY ANALYSIS =================
-
-const scenarioKeys={baseline:["BASELINE","BASE"],stress1:["STRESS_1","STRESS1"],stress2:["STRESS_2","STRESS2"]};
-function scenarioFrom(snapshot,key,source=activeSource){
-    const keys=scenarioKeys[key];
-    if(source==="calculations")return Array.isArray(snapshot?.scenarios)?
-        snapshot.scenarios.find(s=>keys.includes(String(s?.scenarioType||"").toUpperCase())):null;
-    if(source==="v2"){
-        const scenarios=snapshot?.calculationResult?.scenarios;
-        return keys.map(k=>scenarios?.[k]).find(Boolean)||null;
-    }
-    return null;
-}
-function exactRatio(value,undefinedFlag=false) {
-    if(undefinedFlag===true)return "Undefined";
-    const n=number(value?.numerator),d=number(value?.denominator);
-    // Formatting only; no policy comparisons or recalculation of official values.
-    return n!==null&&d!==null&&d>0 ? percent(n/d) : "—";
-}
 function monthText(value){
     if(typeof value==="string")return value;
     if(value&&Number.isInteger(value.year)&&Number.isInteger(value.monthValue))return value.year+"-"+String(value.monthValue).padStart(2,"0");
     return "—";
 }
 function renderMonthlyState(hasSnapshot) {
-    document.querySelectorAll("[data-scenario]").forEach(button=>{
-        const active=button.dataset.scenario===selectedScenario;
-        button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
-    });
-    const body=$("monthlyRows");body.replaceChildren();
-    const scenario=hasSnapshot&&activeSource==="v2"?scenarioFrom(currentSnapshot,selectedScenario):null;
-    const list=scenario?.monthlyResults;
-    if(!Array.isArray(list)||!list.length){
-        const row=document.createElement("tr"),td=document.createElement("td");
-        td.colSpan=7;td.className="aff-empty";
-        td.textContent=hasSnapshot?"Monthly breakdown unavailable from this result.":"No monthly analysis available.";
-        row.append(td);body.append(row);setText("worstMonth","Unavailable");return;
-    }
-    for(const m of list){
-        const row=document.createElement("tr");
-        for(const value of [monthText(m.month),money(m.adjustedIncome),money(m.effectiveExpense),money(m.existingDebtService),money(m.proposedLoanPayment),money(m.displayResidualVnd??m.exactResidual),exactRatio(m.exactRatio,m.ratioUndefined)]){
-            const td=document.createElement("td");td.textContent=value;row.append(td);
-        }
-        body.append(row);
-    }
-    setText("worstMonth",Array.isArray(scenario.minResidualMonths)&&scenario.minResidualMonths.length?scenario.minResidualMonths.map(monthText).join(", "):"Unavailable");
+    renderScenarioWorkspace($("scenarioWorkspace"),hasSnapshot?currentSnapshot:null,activeSource);
 }
 
 // ================= POLICY =================
@@ -445,7 +344,7 @@ function renderStored(snapshot) {
     resetAnalysis();
     currentSnapshot=snapshot;
     if(activeSource==="snapshots"){
-        renderFinancialInputs(snapshot);renderScenarios(snapshot);renderPolicy(snapshot);
+        renderFinancialInputs(snapshot);renderPolicy(snapshot);
         renderMonthlyState(true);
         setText("inputsMessage","Stored legacy snapshot; associated submission version is not supplied.");
         return;
@@ -453,17 +352,12 @@ function renderStored(snapshot) {
     setText("snapshotVersion","V"+snapshot.analysisVersion);
     if(activeSource==="calculations"){
         renderFinancialInputs({...snapshot,snapshotVersion:snapshot.analysisVersion});
-        for(const key of Object.keys(scenarioKeys)){
-            const s=scenarioFrom(snapshot,key);
-            renderResidual(key+"R",s?.residualRt);
-            setText(key+"Q",s&&number(s.adjustedIncome)!==null&&number(s.adjustedIncome)<=0?"Undefined":percent(s?.dtiQt));
-        }
         setText("policyStatus",snapshot.policyOutcome);
         setText("policyNotes",[snapshot.status?"Result status: "+snapshot.status:"",snapshot.stale?"Stale result. Verify current data.":"",snapshot.failureReason,snapshot.dossierVersion!=null?"Source dossier version: "+snapshot.dossierVersion:"","Policy thresholds not supplied by this response. Backend result only."].filter(Boolean).join(" · "));
         setText("calculationInfo","Policy: "+(snapshot.policyVersionCode||snapshot.policyVersionId||"—")+" | Created by: "+(snapshot.createdBy||"—")+" | "+formatDate(snapshot.createdAt));
         setText("inputsMessage","KAN-209 stored inputs and scenario results.");
     }else{
-        const base=scenarioFrom(snapshot,"baseline");
+        const base=storedScenario(snapshot,"v2","baseline");
         const months=Array.isArray(base?.monthlyResults)?base.monthlyResults:[];
         const m=months[0];
         if(m){
@@ -471,11 +365,6 @@ function renderStored(snapshot) {
             setText("existingDebt",money(m.existingDebtService));setText("proposedPayment",money(m.proposedLoanPayment));
         }
         setText("inputsMessage",m?"V2 cards show the first stored baseline month ("+monthText(m.month)+"). Scenario comparison shows worst residual and maximum defined ratio, which may occur in different months.":"No baseline monthly inputs available.");
-        for(const key of Object.keys(scenarioKeys)){
-            const s=scenarioFrom(snapshot,key);
-            renderResidual(key+"R",s?.displayMinResidualVnd??s?.minResidual);
-            setText(key+"Q",exactRatio(s?.maxRatio,!s?.maxRatio&&Boolean(s?.undefinedRatioMonths?.length)));
-        }
         setText("policyStatus",snapshot.calculationResult?.policyOutcome);
         const notes=[snapshot.lifecycleState?"Lifecycle: "+snapshot.lifecycleState:"",snapshot.changeReason,
             ...(Array.isArray(snapshot.calculationResult?.blockingReasons)?snapshot.calculationResult.blockingReasons:[]),
@@ -524,7 +413,7 @@ async function loadAnalysis(id){
     ++selectionId;
     activeSource=$("sourceSelect").value;
     selectedCase=cases.find(item=>item.id===id)||null;
-    versions=[];currentSnapshot=null;selectedScenario="baseline";
+    versions=[];currentSnapshot=null;
     $("versionSelect").replaceChildren(new Option("Select a version",""));$("versionSelect").disabled=true;
     resetAnalysis();renderCaseInfo(selectedCase);updateCaseContext(selectedCase);
     setText("sourceMessage",selectedCase?"Loading version history...":"Select a case to load stored results.");
@@ -627,15 +516,6 @@ async function initializePage() {
     $("refreshBtn").addEventListener("click", loadCases);
     $("sourceSelect").addEventListener("change",()=>loadAnalysis($("caseSelect").value));
     $("versionSelect").addEventListener("change",showVersion);
-
-    document.querySelectorAll("[data-scenario]")
-        .forEach(button => {
-            button.addEventListener("click", () => {
-                selectedScenario = button.dataset.scenario;
-
-                renderMonthlyState(Boolean(currentSnapshot));
-            });
-        });
 
     await Promise.all([
         loadCurrentUser(),

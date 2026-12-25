@@ -572,3 +572,26 @@ body {
 .aff-long-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; font-size: 14px; }
 .aff-detail-heading { margin-top: 24px !important; }
 @media(max-width:700px) { .aff-source-controls { grid-template-columns: 1fr; } }
+
+/* KAN-207: identical result display on Maker and Checker */
+.kan207-results { min-width:0; }
+.kan207-results h3 { margin:14px 0 12px; font-size:18px; }
+.kan207-results .kan207-table-wrap { width:100%; overflow:auto; border:1px solid #e1e5ef; border-radius:8px; margin-bottom:12px; }
+.kan207-results table { width:100%; border-collapse:collapse; min-width:780px; font-size:13px; }
+.kan207-results th, .kan207-results td { padding:11px 10px; text-align:left; border-bottom:1px solid #e5e9f2; vertical-align:middle; }
+.kan207-results th { background:#eef0fa; color:#334155; }
+.kan207-results td { background:#fff; color:#172033; }
+.kan207-results td:nth-child(n+2) { font-variant-numeric:tabular-nums; }
+.kan207-results .kan207-extreme { font-weight:750; background:#ede9fe; color:#5534a8; }
+.kan207-results tr.kan207-worst td:first-child { border-left:4px solid #7955d9; font-weight:700; }
+.kan207-results .kan207-negative { background:#fee2e2; color:#991b1b; font-weight:750; }
+.kan207-results .kan207-alert { background:#fff0cc; color:#895600; font-weight:700; }
+.kan207-results .kan207-empty { color:#64748b; text-align:center; padding:24px; }
+.kan207-results .kan207-warning { color:#854d0e; background:#fff3d9; border-radius:8px; padding:10px 12px; font-size:13px; margin:10px 0; }
+.kan207-results .kan207-note { color:#64748b; font-size:13px; margin:8px 0 12px; }
+.kan207-results .kan207-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.kan207-results .kan207-tabs button { border:1px solid #d7deeb; background:#fff; color:#334155; border-radius:7px; padding:8px 13px; cursor:pointer; }
+.kan207-results .kan207-tabs button.active { background:#536edb; border-color:#536edb; color:#fff; }
+.kan207-results .kan207-controls { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:8px; }
+.kan207-results .kan207-controls label { display:grid; gap:5px; font-size:13px; font-weight:600; flex:1; min-width:170px; }
+.kan207-results .kan207-controls select { width:100%; }

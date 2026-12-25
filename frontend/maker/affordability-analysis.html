@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Affordability Analysis | FinSight AI</title>
     <link rel="stylesheet" href="./maker-sidebar.css">
-    <link rel="stylesheet" href="./affordability-analysis.css">
+    <link rel="stylesheet" href="./affordability-analysis.css?v=kan207">
     <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script defer src="./maker-sidebar.js"></script>
-    <script type="module" src="./affordability-analysis.js"></script>
+    <script type="module" src="./affordability-analysis.js?v=kan207"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
 <body>
@@ -19,7 +19,7 @@
             <div class="profile">
                 <i data-lucide="bell"></i>
                 <span class="avatar"><i data-lucide="user-round"></i></span>
-                <div><strong id="makerId">MAK001</strong><small>Maker</small></div>
+                <div><strong id="makerId">Maker</strong><small>Maker</small></div>
                 <i data-lucide="chevron-down"></i>
             </div>
         </header>
@@ -39,7 +39,7 @@
                     <small id="incomeMeta">—</small>
                 </section>
                 <section class="card metric">
-                    <span>Baseline Residual</span>
+                    <span>Legacy Baseline Residual</span>
                     <strong id="baselineResidual">—</strong>
                     <small id="baselineDti">DTI: —</small>
                 </section>
@@ -47,7 +47,7 @@
 
             <section class="card">
                 <div class="section-heading">
-                    <h2>Affordability Assessment</h2>
+                    <h2>Legacy Affordability Assessment</h2>
                     <span id="policyStatus" class="badge">Not assessed</span>
                 </div>
                 <div class="table-wrap">
@@ -57,16 +57,33 @@
                     </table>
                 </div>
                 <div class="actions">
-                    <button class="primary" id="evaluateBtn" type="button">Calculate Affordability</button>
+                    <button class="primary" id="evaluateBtn" type="button" disabled>Calculate Affordability</button>
                     <button class="secondary" id="historyBtn" type="button">View Assessment History</button>
                 </div>
                 <p class="hint" id="evaluateHint">The minimum living-expense floor must be confirmed by the project/business owner before calculation.</p>
             </section>
 
+            <section class="card kan207-results">
+                <div class="kan207-controls">
+                    <label>Calculation source
+                        <select id="resultSource">
+                            <option value="v2">Versioned analysis (V2)</option>
+                            <option value="calculations">Calculations (KAN-209)</option>
+                            <option value="snapshots">Legacy snapshots</option>
+                        </select>
+                    </label>
+                    <label>Analysis version
+                        <select id="resultVersion" disabled><option value="">Select version</option></select>
+                    </label>
+                </div>
+                <p id="resultMessage" role="status" class="kan207-note">Select a case to load stored results.</p>
+                <div id="scenarioWorkspace" aria-label="Stored scenario results"></div>
+            </section>
+
             <section class="card">
                 <div class="section-heading">
                     <h2>Existing Obligations</h2>
-                    <button class="primary" id="addObligationBtn" type="button">+ Add Obligation</button>
+                    <button class="primary" id="addObligationBtn" type="button" disabled>+ Add Obligation</button>
                 </div>
                 <div class="table-wrap">
                     <table>
