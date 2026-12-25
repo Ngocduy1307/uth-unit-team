@@ -1,5 +1,6 @@
-import { getCurrentUser } from "../services/checker-api.js";
+// Dashboard navigation, authentication and shared dossier data. Feature modules own their UI.
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { getCurrentUser } from "../services/checker-api.js";
 import {
     approveDossier,
     fetchAllDossiers,
@@ -8,21 +9,18 @@ import {
     rejectDossier
 } from "../services/api.js?v=20261214c";
 
+// Overview module (existing dashboard logic).
 let allDossiers = [];
+let mounted=false;
+let loadTicket=0;
 
 let activeReviewDossierId = null;
 let reviewReady = false;
 
-window.addEventListener("DOMContentLoaded", async () => {
-    if (window.lucide) {
-        window.lucide.createIcons();
-    }
-
-    const ok = await requireRole("checker");
-    if (!ok) {
-        return;
-    }
-
+// Called by the authenticated Dashboard shell; binds handlers only once.
+async function activateOverview() {
+    if(mounted) return loadDossiers();
+    mounted=true;
     document.getElementById("viewAllBtn")?.addEventListener("click", () => {
         window.location.href = "./customer-cases.html";
     });
@@ -33,16 +31,8 @@ window.addEventListener("DOMContentLoaded", async () => {
         window.location.href = `./case-details.html?${params}`;
     });
 
-    try {
-        const user = await getCurrentUser();
-        document.querySelector(".user-info strong").textContent =
-            user?.employeeId || user?.fullName || "Checker";
-    } catch (error) {
-        console.error("User API error:", error);
-    }
-
     document.getElementById("refreshQueueBtn")?.addEventListener("click", () => {
-        loadDossiers();
+        loadDossiers(true);
     });
 
     document.getElementById("closeReviewDialogBtn")?.addEventListener("click", () => {
@@ -56,32 +46,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("approveDossierBtn")?.addEventListener("click", handleApprove);
     document.getElementById("rejectDossierBtn")?.addEventListener("click", handleReject);
 
-    const menuItems = Array.from(document.querySelectorAll(".sidebar-menu .menu-item"));
-    for (const item of menuItems) {
-        item.addEventListener("click", () => {
-            menuItems.forEach(m => m.classList.remove("active"));
-            item.classList.add("active");
-            const label = item.textContent.trim();
-            if (label === "Customer Cases" || label === "Report & Audit") {
-                showAllStatuses = true;
-                const toggleBtn = document.getElementById("toggleFilterBtn");
-                if (toggleBtn) toggleBtn.textContent = "Pending Only";
-                renderQueue();
-            } else if (label === "Review & Approval" || label === "Dashboard") {
-                showAllStatuses = false;
-                const toggleBtn = document.getElementById("toggleFilterBtn");
-                if (toggleBtn) toggleBtn.textContent = "View All";
-                renderQueue();
-            }
-            const target = label === "Report & Audit"
-                ? document.querySelector(".overview-panel")
-                : document.querySelector(".review-panel");
-            target?.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-    }
-
     await loadDossiers();
-});
+}
 
 function setQueueStatus(msg) {
     const el = document.getElementById("queueStatusMsg");
@@ -100,7 +66,7 @@ function setActionMessage(msg, isError = false) {
 }
 
 function formatMoney(val) {
-    return Number(val || 0).toLocaleString("vi-VN") + " VND";
+    return val==null||val===""||!Number.isFinite(Number(val))?"—":Number(val).toLocaleString("vi-VN") + " VND";
 }
 
 function mapStatusBadge(status) {
@@ -116,27 +82,34 @@ function mapStatusBadge(status) {
     }
 }
 
-async function loadDossiers() {
+async function loadDossiers(force=false) {
+    const ticket=++loadTicket;
     try {
         setQueueStatus("Đang tải danh sách hồ sơ từ Backend...");
-        allDossiers = await fetchAllDossiers();
+        const result = await getDossiers({force});
+        if(ticket!==loadTicket)return;
+        allDossiers=result;
         if (!Array.isArray(allDossiers)) {
             throw new Error("Invalid dossier response.");
         }
         updateStatisticsFromDossiers(allDossiers);
         renderQueue();
-        const pendingCount = allDossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW"].includes(d.status)).length;
+        const pendingCount = allDossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW", "SUBMITTED"].includes(d.status)).length;
         setQueueStatus(`Đã tải ${allDossiers.length} hồ sơ (${pendingCount} hồ sơ đang chờ duyệt).`);
     } catch (err) {
+        if(ticket!==loadTicket)return;
+        allDossiers=[];
+        for(const id of ["pendingReview","inReview","changesRequested","completedCases","totalCases","legendPending","legendReview","legendChanges","legendCompleted"])document.getElementById(id).textContent="—";
+        document.getElementById("caseChart").style.background="#e5e7eb";
         document.getElementById("reviewQueue").replaceChildren();
         setQueueStatus(`Không thể tải danh sách hồ sơ: ${err.message}`);
     }
 }
 
 function updateStatisticsFromDossiers(dossiers) {
-    const pendingReview = dossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW"].includes(d.status)).length;
+    const pendingReview = dossiers.filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW", "SUBMITTED"].includes(d.status)).length;
     const inReview = dossiers.filter(d => d.status === "IN_REVIEW").length;
-    const changesRequested = dossiers.filter(d => ["REJECTED", "CHANGES_REQUESTED"].includes(d.status)).length;
+    const changesRequested = dossiers.filter(d => ["REJECTED", "CHANGES_REQUESTED", "RETURNED"].includes(d.status)).length;
     const completedCases = dossiers.filter(d => ["APPROVED", "COMPLETED", "COMPLETE"].includes(d.status)).length;
 
     renderStatistics({
@@ -155,7 +128,7 @@ function renderQueue() {
     tbody.replaceChildren();
 
     const filtered = allDossiers
-        .filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW", "IN_REVIEW"].includes(d.status))
+        .filter(d => ["PENDING_APPROVAL", "PENDING_REVIEW", "SUBMITTED", "IN_REVIEW"].includes(d.status))
         .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
         .slice(0, 3);
 
@@ -365,7 +338,7 @@ async function handleApprove() {
         setActionMessage("Đang phê duyệt hồ sơ...");
         const updated = await approveDossier(activeReviewDossierId, comment);
         setActionMessage(`Đã phê duyệt hồ sơ (${updated.status}).`);
-        await loadDossiers();
+        await loadDossiers(true);
         setTimeout(() => document.getElementById("reviewDetailDialog").close(), 600);
     } catch (err) {
         setActionMessage(`Lỗi phê duyệt: ${err.message}`, true);
@@ -391,7 +364,7 @@ async function handleReject() {
         setActionMessage("Đang trả lại / từ chối hồ sơ...");
         const updated = await rejectDossier(activeReviewDossierId, comment);
         setActionMessage(`Đã trả lại hồ sơ (${updated.status}).`);
-        await loadDossiers();
+        await loadDossiers(true);
         setTimeout(() => document.getElementById("reviewDetailDialog").close(), 600);
     } catch (err) {
         setActionMessage(`Lỗi từ chối: ${err.message}`, true);
@@ -445,3 +418,87 @@ function renderChart(data, total) {
         )
     `;
 }
+
+
+// Shared Dashboard navigation and dossier cache.
+const $ = id => document.getElementById(id);
+const TTL = 30000;
+let cached = null, fetchedAt = 0, inFlight = null;
+async function getDossiers({ force = false } = {}) {
+    if (inFlight) return inFlight;
+    if (!force && cached && Date.now() - fetchedAt < TTL) return cached;
+    inFlight = (async () => {
+        try {
+            const result = await fetchAllDossiers();
+            if (!Array.isArray(result)) throw new Error("Invalid dossier list response.");
+            cached = result.filter(d => d && typeof d.id === "string" && d.id);
+            fetchedAt = Date.now();
+            return cached;
+        } catch (error) {
+            cached = null; fetchedAt = 0; throw error;
+        } finally { inFlight = null; }
+    })();
+    return inFlight;
+}
+
+const context = { getDossiers, getFetchedAt: () => fetchedAt };
+let active = null, activation = 0;
+const tabs = [
+    { key: "overview", tab: "overviewTab", panel: "overviewPanel", load: async () => ({ activateOverview }), activate: "activateOverview" },
+    { key: "reports", tab: "reportsTab", panel: "reportsPanel", load: () => import("./reports-audit.js?v=20261225-merged"), activate: "activateReports" }
+];
+const fromUrl = () => new URLSearchParams(location.search).get("tab") === "reports" ? "reports" : "overview";
+
+async function switchTab(key, writeUrl = false) {
+    const choice = tabs.find(t => t.key === key) || tabs[0];
+    if (active === choice.key) return;
+    active = choice.key;
+    const ticket = ++activation;
+    for (const item of tabs) {
+        const selected = item === choice;
+        $(item.tab).setAttribute("aria-selected", String(selected));
+        $(item.tab).tabIndex = selected ? 0 : -1;
+        $(item.panel).hidden = !selected;
+    }
+    if (writeUrl) {
+        const url = new URL(location.href);
+        if (choice.key === "reports") url.searchParams.set("tab", "reports");
+        else url.searchParams.delete("tab");
+        history.pushState(null, "", url);
+    }
+    try {
+        const module = await choice.load();
+        if (ticket !== activation) return;
+        await module[choice.activate](context);
+    } catch (error) {
+        console.error("Dashboard tab:", error);
+        if (ticket !== activation) return;
+        const target = choice.key === "reports" ? $("report-pageMessage") : $("queueStatusMsg");
+        target.hidden = false;
+        target.textContent = "Unable to load this section. Switch tabs or refresh the page.";
+        active = null;
+    }
+}
+async function init() {
+    if (!await requireRole("checker")) return;
+    for (const item of tabs) {
+        $(item.tab).addEventListener("click", () => switchTab(item.key, true));
+        $(item.tab).addEventListener("keydown", e => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+            e.preventDefault();
+            const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length-1] : tabs.find(t => t !== item);
+            $(next.tab).focus();
+            switchTab(next.key, true);
+        });
+    }
+    window.addEventListener("popstate", () => switchTab(fromUrl()));
+    window.lucide?.createIcons();
+    try {
+        const user = await getCurrentUser();
+        const name = document.querySelector(".user-info strong");
+        if (name) name.textContent = user?.employeeId || user?.fullName || "Checker";
+    } catch (error) { console.warn("User API:", error); }
+    await switchTab(fromUrl());
+}
+
+init().catch(error => { console.error("Dashboard initialization:", error); $("queueStatusMsg").textContent="Unable to initialize Dashboard."; });

@@ -1,87 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reports &amp; Audit | FinSight AI</title>
-    <link rel="stylesheet" href="../maker/dashboard.css">
-    <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
-    <link rel="stylesheet" href="./reports-audit.css?v=20261222-audit">
-    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-    <script src="./checker-sidebar.js?v=20261216-final" defer></script>
-    <script type="module" src="./reports-audit.js?v=20261222-audit"></script>
-    <link rel="stylesheet" href="./checker-header.css?v=1">
-</head>
-<body>
-<div class="app-layout">
-    <aside id="checker-sidebar"></aside>
-    <main class="main-content">
-        <header class="header checker-shared-header" id="checkerSharedHeader" data-title="Reports &amp; Audit"></header>
-        <script src="./checker-header.js?v=1"></script>
-        <div class="workflow-content">
-
-            <div class="wf-top"><h2>Review Reports</h2><div class="wf-links"><button id="exportBtn" class="wf-btn" disabled><i data-lucide="download"></i> Export summary CSV</button><button id="refreshBtn" class="wf-btn" disabled><i data-lucide="refresh-cw"></i> Refresh</button></div></div>
-            <div class="wf-message" id="pageMessage" role="status" aria-live="polite">Loading report...</div>
-            <div class="wf-stats">
-                <div class="wf-stat"><span>Total Cases</span><strong id="totalCases">—</strong></div>
-                <div class="wf-stat amber"><span>Pending Review</span><strong id="pendingCount">—</strong></div>
-                <div class="wf-stat purple"><span>In Review</span><strong id="inReviewCount">—</strong></div>
-                <div class="wf-stat green"><span>Approved</span><strong id="approvedCount">—</strong></div>
-            </div>
-            <div class="wf-grid">
-                <section class="wf-card"><h2><i data-lucide="chart-no-axes-column"></i> Current Case Status</h2><div class="wf-bar-list" id="statusBars"><p class="wf-note">Loading...</p></div></section>
-                <section class="wf-card">
-                    <h2><i data-lucide="clipboard-list"></i> Report Information</h2>
-                    <dl class="wf-info">
-                        <div><dt>Rejected</dt><dd id="rejectedCount">—</dd></div>
-                        <div><dt>Returned</dt><dd id="returnedCount">—</dd></div>
-                        <div><dt>Draft</dt><dd id="draftCount">—</dd></div>
-                        <div><dt>Other / Unknown</dt><dd id="otherCount">—</dd></div>
-                        <div><dt>Recorded Review Cases</dt><dd id="recordedCount">—</dd></div>
-                        <div><dt>Last Refreshed</dt><dd id="lastRefreshed">—</dd></div>
-                    </dl>
-                    <p class="wf-note">Summary of dossiers returned to the authenticated Checker by the backend. CSV contains aggregate counts only.</p>
-                </section>
-            </div>
-            <section class="wf-card">
-                <h2><i data-lucide="shield-check"></i> Audit Logs</h2>
-                <form id="auditFilters" class="wf-filters">
-                    <div class="wf-field"><label for="dossierFilter">Dossier ID</label><input id="dossierFilter" type="search" placeholder="Dossier ID" disabled></div>
-                    <div class="wf-field"><label for="actorFilter">Actor ID</label><input id="actorFilter" type="search" placeholder="Employee ID" disabled></div>
-                    <div class="wf-field"><label for="actionFilter">Action</label><input id="actionFilter" type="search" placeholder="Exact action code" disabled></div>
-                    <div class="wf-field"><label for="fromDate">From date</label><input id="fromDate" type="date" disabled></div>
-                    <div class="wf-field"><label for="toDate">To date</label><input id="toDate" type="date" disabled></div>
-                    <button id="applyFilter" type="submit" class="wf-btn primary" disabled>Apply</button>
-                    <button id="resetFilter" type="button" class="wf-btn" disabled>Reset</button>
-                </form>
-                <p class="wf-message wf-audit-message" id="auditMessage" role="status" aria-live="polite" hidden></p>
-                <div class="wf-table-wrap wf-audit-table">
-                    <table class="wf-table">
-                        <thead><tr><th>Dossier ID</th><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>Field</th><th>Details</th></tr></thead>
-                        <tbody id="auditRows"><tr><td colspan="8" class="wf-empty">Loading...</td></tr></tbody>
-                    </table>
-                </div>
-                <div class="wf-actions">
-                    <p id="auditCount" class="wf-note" aria-live="polite"></p>
-                    <div>
-                        <button id="prevPage" type="button" class="wf-btn" disabled>Previous</button>
-                        <span id="pageNumber" class="wf-page-number">—</span>
-                        <button id="nextPage" type="button" class="wf-btn" disabled>Next</button>
-                    </div>
-                </div>
-                <p class="wf-note">Audit events returned by the backend for your authenticated account. Filters and pagination are applied by the server.</p>
-                <div class="wf-links"><a class="wf-btn" href="./review-history.html">View Review History</a></div>
-            </section>
-
-        </div>
-    </main>
-</div>
-<dialog id="auditDialog" class="wf-confirm wf-audit-dialog" aria-labelledby="auditTitle">
-    <h2 id="auditTitle">Audit Event Details</h2>
-    <p id="auditId" class="wf-note"></p>
-    <dl id="auditDetails" class="wf-info"></dl>
-    <div class="wf-actions"><button type="button" id="closeAudit" class="wf-btn">Close</button></div>
-</dialog>
-</body>
-</html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reports &amp; Audit | FinSight AI</title></head>
+<body><p>Reports &amp; Audit is now part of the Checker Dashboard. <a href="./dashboard.html?tab=reports">Open Reports &amp; Audit</a>.</p>
+<script>
+    const target = new URL("./dashboard.html", location.href);
+    target.search = location.search;
+    target.searchParams.set("tab", "reports");
+    location.replace(target);
+</script>
+</body></html>

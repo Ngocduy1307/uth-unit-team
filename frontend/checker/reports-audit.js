@@ -1,9 +1,7 @@
 import { apiRequest } from "../services/api.js";
-import { getCurrentUser } from "../services/checker-api.js";
-import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
 
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById("report-"+id);
 const EMPTY = "—";
 const value = v => v == null || v === "" ? EMPTY : String(v);
 function put(id, v) { $(id).textContent = value(v); }
@@ -12,19 +10,6 @@ function message(text, kind = "") {
     el.hidden = !text;
     el.textContent = text || "";
     el.className = "wf-message" + (kind ? " " + kind : "");
-}
-async function ready() {
-    try {
-        if (!(await requireRole("checker"))) return false;
-        try {
-            const user = await getCurrentUser();
-            put("checkerName", user?.employeeId || "Checker");
-        } catch (error) { console.warn("Cannot load current user", error); }
-        return true;
-    } catch (error) {
-        message("Unable to verify session. Sign in again.", "error");
-        return false;
-    }
 }
 function status(d) { return String(d?.status || "").trim().toUpperCase(); }
 function group(d) {
@@ -41,11 +26,7 @@ function date(v) {
     if (!v || Number.isNaN(Date.parse(v))) return EMPTY;
     return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"medium"}).format(new Date(v));
 }
-async function dossiers() {
-    const data = await apiRequest("/dossiers");
-    if (!Array.isArray(data)) throw new Error("Invalid dossier list response");
-    return data.filter(d => d && typeof d.id === "string" && d.id);
-}
+let getDossiers, getFetchedAt, mounted=false, summaryList=null;
 function isRecorded(d) {
     return Boolean(d?.reviewedAt) || ["approved","rejected","returned"].includes(group(d));
 }
@@ -88,20 +69,21 @@ function renderBars(counts,total){
         track.append(bar);track.setAttribute("aria-hidden","true");item.append(line,track);holder.append(item);
     }
 }
-async function loadSummary(){
+async function loadSummary(force=false){
     report=null;$("refreshBtn").disabled=true;$("exportBtn").disabled=true;
     for(const id of ["totalCases","pendingCount","inReviewCount","approvedCount","rejectedCount","returnedCount","draftCount","otherCount","recordedCount","lastRefreshed"])put(id,null);
     message("Loading report...");$("statusBars").textContent="Loading...";
     try{
-        const list=await dossiers(), counts=countGroups(list), reviewed=list.filter(isRecorded);
-        const timestamp=new Date().toISOString();
+        const list=await getDossiers({force}), counts=countGroups(list), reviewed=list.filter(isRecorded);
+        const changed=list!==summaryList; summaryList=list;
+        const timestamp=new Date(getFetchedAt()).toISOString();
         report={total:list.length,counts,recorded:reviewed.length,timestamp};
         put("totalCases",list.length);put("pendingCount",counts.pending);put("inReviewCount",counts.review);put("approvedCount",counts.approved);
         put("rejectedCount",counts.rejected);put("returnedCount",counts.returned);put("draftCount",counts.draft);put("otherCount",counts.other);put("recordedCount",reviewed.length);put("lastRefreshed",date(timestamp));
         renderBars(counts,list.length);
-        message("");$("exportBtn").disabled=false;
+        message("");$("exportBtn").disabled=false;return changed;
     }catch(err){
-        report=null;$("statusBars").textContent="Report unavailable.";message("Unable to load report: "+err.message,"error");
+        report=null;summaryList=null;$("statusBars").textContent="Report unavailable.";message("Unable to load report: "+err.message,"error");
     }
 }
 function exportSummary(){
@@ -193,15 +175,27 @@ function applyFilters(){
     }
     filters=next;currentPage=0;return loadAudit(0);
 }
-async function refreshAll(){
+async function refreshAll(force=true){
     if(refreshing)return;
     refreshing=true;$("refreshBtn").disabled=true;
-    try{await Promise.all([loadSummary(),loadAudit()]);}
+    try{await Promise.all([loadSummary(force),loadAudit()]);}
     finally{refreshing=false;$("refreshBtn").disabled=false;}
 }
-async function init(){
-    if(!await ready())return;
-    $("refreshBtn").addEventListener("click",refreshAll);
+export async function activateReports(context){
+    getDossiers=context.getDossiers; getFetchedAt=context.getFetchedAt;
+    if(mounted){
+        if(refreshing)return;
+        refreshing=true;
+        try {
+            const changed=await loadSummary(false);
+            if(changed||!audit)await loadAudit();
+        } finally {
+            refreshing=false; $("refreshBtn").disabled=false;
+        }
+        return;
+    }
+    mounted=true;
+    $("refreshBtn").addEventListener("click",()=>refreshAll(true));
     $("exportBtn").addEventListener("click",exportSummary);
     $("auditFilters").addEventListener("submit",event=>{event.preventDefault();applyFilters();});
     $("resetFilter").addEventListener("click",()=>{for(const id of filterIds)$(id).value="";applyFilters();});
@@ -209,6 +203,5 @@ async function init(){
     $("nextPage").addEventListener("click",()=>{if(audit&&!audit.last&&audit.page+1<audit.totalPages)loadAudit(audit.page+1);});
     $("closeAudit").addEventListener("click",()=>$("auditDialog").close());
     window.lucide?.createIcons();
-    await refreshAll();
+    await refreshAll(false);
 }
-init();
