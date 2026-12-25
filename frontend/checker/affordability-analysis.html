@@ -9,11 +9,11 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./affordability-analysis.css?v=20261219-header">
+    <link rel="stylesheet" href="./affordability-analysis.css?v=20261225-versions">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=7" defer></script>
-    <script type="module" src="./affordability-analysis.js?v=12"></script>
+    <script type="module" src="./affordability-analysis.js?v=20261225-versions"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
     <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
@@ -61,6 +61,20 @@
                 </a>
             </section>
 
+            <section class="aff-card aff-source-controls">
+                <div><label for="sourceSelect">Calculation source</label>
+                    <select id="sourceSelect">
+                        <option value="calculations">Calculations (KAN-209)</option>
+                        <option value="v2">Versioned analysis (V2)</option>
+                        <option value="snapshots">Legacy snapshots</option>
+                    </select>
+                </div>
+                <div><label for="versionSelect">Analysis version</label>
+                    <select id="versionSelect" disabled><option value="">Select a version</option></select>
+                </div>
+                <p class="aff-note" id="sourceMessage" role="status">Select a case to load stored results.</p>
+            </section>
+
             <!-- CASE INFORMATION -->
 
             <section class="aff-card aff-case-info">
@@ -76,7 +90,7 @@
                 </div>
 
                 <div>
-                    <span>Snapshot Version</span>
+                    <span>Analysis Version</span>
                     <strong id="snapshotVersion">—</strong>
                 </div>
 
@@ -86,6 +100,8 @@
                 </div>
 
             </section>
+
+            <p class="aff-note" id="inputsMessage"></p>
 
             <!-- FINANCIAL INPUTS -->
 
@@ -145,21 +161,21 @@
                         <tbody>
                             <tr>
                                 <td>Baseline</td>
-                                <td>Original conditions</td>
+                                <td>Stored baseline settings</td>
                                 <td id="baselineR">—</td>
                                 <td id="baselineQ">—</td>
                             </tr>
 
                             <tr>
                                 <td>Stress 1</td>
-                                <td>Income -20%</td>
+                                <td>Stored stress settings</td>
                                 <td id="stress1R">—</td>
                                 <td id="stress1Q">—</td>
                             </tr>
 
                             <tr>
                                 <td>Stress 2</td>
-                                <td>Income -20%, Expenses +10%</td>
+                                <td>Stored stress settings</td>
                                 <td id="stress2R">—</td>
                                 <td id="stress2Q">—</td>
                             </tr>
@@ -214,7 +230,7 @@
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody id="monthlyRows">
                             <tr>
                                 <td colspan="7" id="monthlyMessage" class="aff-empty">
                                     No monthly analysis available.
@@ -244,12 +260,12 @@
                 <div class="aff-policy-grid">
 
                     <div>
-                        <span>Maximum DTI</span>
+                        <span>Maximum DTI Limit</span>
                         <strong id="maxDti">—</strong>
                     </div>
 
                     <div>
-                        <span>Minimum Residual</span>
+                        <span>Minimum Residual Limit</span>
                         <strong id="minResidual">—</strong>
                     </div>
 
@@ -266,6 +282,15 @@
 
                 <p id="calculationInfo" class="aff-note"></p>
 
+            </section>
+
+            <section class="aff-card" id="v2Details" hidden>
+                <h3><i data-lucide="shield-check"></i> Formal Calculation Gate</h3>
+                <div id="gateMessage" class="aff-message" role="status">Not available.</div>
+                <div id="gateDetails" class="aff-long-text"></div>
+                <h3 class="aff-detail-heading"><i data-lucide="file-text"></i> Calculation Explanation</h3>
+                <p id="explanationMessage" class="aff-note" role="status"></p>
+                <div id="explanationText" class="aff-long-text"></div>
             </section>
 
             <!-- ACTIONS -->

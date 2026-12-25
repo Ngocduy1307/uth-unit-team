@@ -265,23 +265,9 @@ function resetWorkspace() {
         "No bank credits available."
     );
 
-    emptyTable(
-        "matchingBody",
-        3,
-        "No matching results available."
-    );
-
-    emptyTable(
-        "expensesBody",
-        3,
-        "No expense data available."
-    );
-
-    emptyTable(
-        "liabilitiesBody",
-        6,
-        "No liability data available."
-    );
+    renderMatching(null);
+    renderObligationSummary(null);
+    renderLegacyObligations(null);
 
     el("backToDocuments").href =
         "./document-review.html";
@@ -656,7 +642,7 @@ function renderReconciliation(data) {
 
     } else if (data.matchingReady === true) {
         status.textContent =
-            "Data is ready for matching. Individual matching results are not available.";
+            "Reconciliation data is ready. See candidate matching results below.";
 
         status.className = "fr-message";
 
@@ -733,64 +719,67 @@ function renderReconciliation(data) {
         ]
     );
 
-    emptyTable(
-        "matchingBody",
-        3,
-        "Candidate matches and Matched/Unmatched results are not provided by the current API."
-    );
 }
 
-// ================= EXPENSES =================
+// ================= MATCHING & OBLIGATIONS =================
 
-function renderExpenses(dossier) {
-    const amount = dossier?.monthlyDeclaredLivingExpense;
-
-    if (!validNumber(amount)) {
-        emptyTable(
-            "expensesBody",
-            3,
-            "No expense data available."
-        );
-
-        return;
+function validList(items) {
+    return Array.isArray(items) && items.every(item => item && typeof item === "object" && !Array.isArray(item));
+}
+function validateDossierPayload(data, id, arrays) {
+    if (!data || data.dossierId !== id || arrays.some(key => !validList(data[key]))) {
+        throw new Error("Invalid or incomplete dossier response.");
     }
-
-    renderRows(
-        "expensesBody",
-        [{
-            name: "Declared Living Expenses",
-            amount,
-            source: "Customer declaration"
-        }],
-        3,
-        item => [
-            item.name,
-            currency(item.amount),
-            item.source
-        ]
-    );
+    return data;
 }
-
-// ================= LIABILITIES =================
-
-function renderLiabilities(items) {
-    renderRows(
-        "liabilitiesBody",
-        items,
-        6,
-        item => [
-            item.institutionName,
-            label(item.obligationType),
-            currency(item.monthlyPayment),
-            currency(item.totalBalance),
-
-            item.remainingTenorMonths == null
-                ? "—"
-                : `${item.remainingTenorMonths} months`,
-
-            booleanText(item.isIncludedInDti)
-        ]
-    );
+function renderMatching(data) {
+    setText("candidateMessage", !data ? "Matching results unavailable." :
+        (data.matchingReady ? "Matching ready." : "Matching not ready.") +
+        " Matched pairs: " + data.matched.length + " · Unmatched payroll: " + data.unmatchedPayroll.length +
+        " · Unmatched bank credits: " + data.unmatchedBankCredits.length);
+    renderRows("matchingBody", data?.matched, 7, item => [
+        item.payPeriod, item.payrollRecordId, item.bankCreditId,
+        money(item.payrollAmount), money(item.bankCreditAmount), money(item.difference), badge(item.matchStatus)
+    ]);
+    renderRows("unmatchedPayrollBody", data?.unmatchedPayroll, 4, item => [
+        item.id, item.payPeriod, item.employerName, currency(item.netSalary,item.currency || "Unknown")
+    ]);
+    renderRows("unmatchedCreditsBody", data?.unmatchedBankCredits, 4, item => [
+        item.id,dateText(item.transactionDate),item.normalizedDescription || item.description,
+        currency(item.adjustedAmount ?? item.amount,item.currency || "Unknown")
+    ]);
+}
+function renderObligationSummary(data) {
+    for(const [id,key] of [
+        ["totalExpenses","totalMonthlyExpenses"],["totalDebtPayments","totalMonthlyDebtPayments"],
+        ["totalDeductions","totalPayrollDeductions"],["totalObligations","totalMonthlyObligations"]
+    ]) setText(id,money(data?.[key]));
+    setText("obligationsVersion",data?.dossierVersion);
+    setText("expensesMessage",data ? "Expense records and monthly equivalents returned by the backend." : "Detailed expenses unavailable.");
+    setText("obligationsMessage",data ? "Backend totals. No DTI inclusion inferred from debt status." : "Detailed obligations unavailable.");
+    renderRows("expensesBody",data?.expenses,7,item=>[
+        label(item.category),item.description,money(item.amount),label(item.frequency),
+        money(item.monthlyEquivalent),label(item.source),booleanText(item.isRecurring)
+    ]);
+    renderRows("liabilitiesBody",data?.debts,7,item=>[
+        item.id,item.lenderName,label(item.debtType),money(item.monthlyPayment),
+        money(item.outstandingBalance),item.remainingMonths,badge(item.status)
+    ]);
+    renderRows("repaymentBody",data?.repaymentSchedules,7,item=>[
+        item.debtRecordId,item.installmentNumber,dateText(item.dueDate),money(item.principalDue),
+        money(item.interestDue),money(item.totalDue),badge(item.status)
+    ]);
+    renderRows("deductionsBody",data?.payrollDeductions,5,item=>[
+        item.payrollRecordId,item.payPeriod,label(item.deductionType),item.description,money(item.amount)
+    ]);
+}
+function renderLegacyObligations(items) {
+    renderRows("legacyObligationsBody", items, 6, item => [
+        item.institutionName, label(item.obligationType), currency(item.monthlyPayment),
+        currency(item.totalBalance),
+        item.remainingTenorMonths == null ? "—" : item.remainingTenorMonths + " months",
+        booleanText(item.isIncludedInDti)
+    ]);
 }
 
 // ================= LOAD FINANCIAL DATA =================
@@ -832,12 +821,21 @@ async function loadFinancialData() {
             );
         }
 
+        const base = "/dossiers/" + encodeURIComponent(caseId);
         const results = await Promise.allSettled([
             fetchIncomeSummary(caseId),
 
             fetchIncomeReconciliation(caseId),
 
-            fetchObligations(caseId)
+            fetchObligations(caseId),
+            apiRequest(base + "/income-sources/matching").then(data => {
+                validateDossierPayload(data, caseId, ["matched","unmatchedPayroll","unmatchedBankCredits"]);
+                if (typeof data.matchingReady !== "boolean") throw new Error("Invalid matching readiness");
+                return data;
+            }),
+            apiRequest(base + "/obligations/summary").then(data =>
+                validateDossierPayload(data, caseId, ["expenses","debts","payrollDeductions","repaymentSchedules"])
+            )
         ]);
 
         // Detect changes to the dossier during loading.
@@ -856,7 +854,7 @@ async function loadFinancialData() {
         const [
             income,
             reconciliation,
-            obligations
+            obligations, matching, summary
         ] = results;
 
         renderCase(dossier);
@@ -873,13 +871,14 @@ async function loadFinancialData() {
                 : null
         );
 
-        renderExpenses(dossier);
-
-        renderLiabilities(
-            obligations.status === "fulfilled"
-                ? obligations.value
-                : null
-        );
+        renderMatching(matching.status === "fulfilled" ? matching.value : null);
+        const obligationData = summary.status === "fulfilled" ? summary.value : null;
+        renderObligationSummary(obligationData);
+        renderLegacyObligations(obligations.status === "fulfilled" ? obligations.value : null);
+        if (obligationData?.dossierVersion != null && dossier.version != null &&
+            String(obligationData.dossierVersion) !== String(dossier.version)) {
+            setText("obligationsMessage", "Source dossier version differs from the current dossier version. Verify before using these records.");
+        }
 
         const failed = results.filter(
             result => result.status === "rejected"

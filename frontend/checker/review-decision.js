@@ -126,7 +126,7 @@ window.lucide?.createIcons();
 
 
 // Page-specific logic
-let list = [], current = null, revision = 0, busy = false, pendingAction = null;
+let list = [], current = null, revision = 0, busy = false, pendingAction = null, loadingReferences = false;
 const dropdown = $("caseSelect");
 const refresh = $("refreshBtn");
 const comment = $("decisionComment");
@@ -138,18 +138,21 @@ const ids = ["caseId","customerName","makerId","assignedChecker","version","case
 const actionable = d => Boolean(d && d.version != null && ["PENDING_APPROVAL","PENDING_REVIEW","IN_REVIEW","SUBMITTED"].includes(status(d)));
 
 function buttons() {
-    const allow = actionable(current) && !busy;
+    const allow = actionable(current) && !busy && !loadingReferences;
+    const validComment=comment.value.length<=1000;
+    put("commentCount",comment.value.length+" / 1000");
     checked.disabled = !allow; comment.disabled = !allow;
-    $("approveBtn").disabled = !allow || !checked.checked;
-    $("rejectBtn").disabled = !allow || !checked.checked || !comment.value.trim();
+    $("approveBtn").disabled = !allow || !checked.checked || !validComment;
+    $("rejectBtn").disabled = !allow || !checked.checked || !validComment || !comment.value.trim();
     dropdown.disabled = busy || !list.length;
     refresh.disabled = busy;
     put("decisionHelp", !current ? "Select a case to view available actions." :
+        loadingReferences ? "Loading supporting references..." :
         !actionable(current) ? "No decision action is available for the current status or version." :
         "Review all supporting information. A reason is required for Reject / Return.");
 }
 function clear() {
-    current = null; ids.forEach(id=>put(id, EMPTY));
+    current = null; loadingReferences=false; resetReferences(); ids.forEach(id=>put(id, EMPTY));
     $("caseStatus").className = "wf-badge";
     comment.value = ""; checked.checked = false;
     for (const a of document.querySelectorAll("[data-case-page]")) {
@@ -168,6 +171,84 @@ function render(d) {
     }
     buttons();
 }
+const refIds=["detailStatus","transactionCount","incomeGate","calcVersion","calcDossierVersion","calcPolicyVersion","calcStatus","calcOutcome","calcStale","v2Version","v2Lifecycle","v2Policy","gateDecision","gateRelease","gateProvisional","gateReasons","explanationStatus","explanationText"];
+function resetReferences(){
+    refIds.forEach(id=>put(id,EMPTY));
+    put("calcMessage","Select a case.");put("v2Message","Select a case.");put("historyMessage","Select a case.");
+    emptyRow($("caseHistoryRows"),5,"Select a case.");
+}
+const vlabel=n=>n==null?EMPTY:"V"+n;
+const flag=(v,yes,no)=>v===true?yes:v===false?no:EMPTY;
+const fulfilled=r=>r.status==="fulfilled"?r.value:null;
+function sameSnapshot(r,s){
+    return Boolean(s?.inputSnapshotId)&&r?.dossierId===s.dossierId&&sameVersion(r.analysisVersion,s.analysisVersion)&&r.inputSnapshotId===s.inputSnapshotId;
+}
+function renderHistory(response){
+    const body=$("caseHistoryRows");
+    if(!Array.isArray(response)){put("historyMessage","Review history unavailable.");emptyRow(body,5,"Unable to load recorded review history.");return;}
+    put("historyMessage",response.length+" recorded event(s).");
+    if(!response.length){emptyRow(body,5,"No recorded events.");return;}
+    body.replaceChildren();
+    for(const r of [...response].filter(Boolean).sort((a,b)=>(Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0))){
+        appendRow(body,[r.action,r.actorId,r.actorRole,date(r.timestamp),r.note]);
+    }
+}
+async function loadReferences(d,ticket){
+    const path="/dossiers/"+encodeURIComponent(d.id);
+    const v2="/financial/v2"+path+"/versions/latest";
+    loadingReferences=true;buttons();
+    put("calcMessage","Loading...");put("v2Message","Loading...");put("historyMessage","Loading...");
+    const read=endpoint=>apiRequest(endpoint,{signal:AbortSignal.timeout(15000)});
+    const [docs,detail,historyResult,calc,snapshot,gate,explanation]=await Promise.allSettled([
+        read(path+"/documents"),
+        read(path+"/review-detail"),
+        read(path+"/review-history"),
+        read(path+"/calculations/latest"),
+        read(v2),
+        read(v2+"/gate-status"),
+        read(v2+"/explanation")
+    ]);
+    if(ticket!==revision||current?.id!==d.id)return;
+    try{
+        if(Array.isArray(fulfilled(docs)))put("documentCount",docs.value.length);
+        const review=fulfilled(detail);
+        if(review?.dossier?.id===d.id&&sameVersion(review.dossier.version,d.version)){
+            put("detailStatus","Loaded for "+version(d));
+            put("transactionCount",Array.isArray(review.transactions)?review.transactions.length:EMPTY);
+            const income=review.incomeSummary;
+            if(income?.dossierId===d.id)put("incomeGate",income.dmnGateStatus);
+        }else put("detailStatus","Unavailable or version differs");
+        renderHistory(fulfilled(historyResult));
+        const c=fulfilled(calc);
+        if(c?.dossierId===d.id&&c.analysisVersion!=null){
+            put("calcVersion",vlabel(c.analysisVersion));put("calcDossierVersion",vlabel(c.dossierVersion));
+            put("calcPolicyVersion",c.policyVersionCode||c.policyVersionId);put("calcStatus",c.status);
+            put("calcOutcome",c.policyOutcome);put("calcStale",flag(c.stale,"Yes","No"));
+            put("calcMessage",c.stale===true||!sameVersion(c.dossierVersion,d.version)?
+                "Stored calculation is stale, has a different dossier version, or cannot be linked to this version.":"Stored calculation references the displayed dossier version.");
+        }else put("calcMessage","Latest KAN-209 calculation unavailable.");
+        const s=fulfilled(snapshot),g=fulfilled(gate),e=fulfilled(explanation);
+        if(s?.dossierId===d.id&&s.analysisVersion!=null){
+            put("v2Version",vlabel(s.analysisVersion));put("v2Lifecycle",s.lifecycleState);put("v2Policy",s.policyVersion);
+            put("v2Message","Latest stored V2 analysis. Dossier version association is not supplied by this response.");
+            if(sameSnapshot(g,s)){
+                put("gateDecision",g.decision);put("gateRelease",flag(g.formalReleaseAllowed,"Allowed","Not allowed"));put("gateProvisional",flag(g.provisionalOnly,"Yes","No"));
+                const reasons=Array.isArray(g.blockedReasons)?g.blockedReasons.filter(Boolean).map(r=>[r.domain,r.code,typeof r.period==="string"?r.period:null,r.description,r.requiredAction].filter(Boolean).join(" · ")):[];
+                const warnings=Array.isArray(g.advisoryWarnings)?g.advisoryWarnings.filter(Boolean):[];
+                put("gateReasons",[...reasons,...warnings].join("\n")||"No blocking reasons or warnings returned.");
+            }else put("gateReasons","Gate unavailable or does not match latest V2 snapshot.");
+            if(sameSnapshot(e,s)&&s.inputHash&&s.calculationRunId&&e.inputHash===s.inputHash&&e.calculationRunId===s.calculationRunId){
+                put("explanationStatus","Template "+value(e.templateVersion)+" · "+vlabel(e.analysisVersion));
+                put("explanationText",e.renderedNarrative||[e.incomeBridgeSection,e.excludedItemsSection,e.liabilityAndEvidenceGapsSection,e.scenarioNarrativeSection,e.complianceNotice].filter(Boolean).join("\n\n"));
+            }else put("explanationStatus","Explanation unavailable or does not match latest V2 snapshot.");
+        }else{
+            put("v2Message","Latest V2 analysis unavailable.");
+            put("gateReasons","No verified V2 snapshot.");put("explanationStatus","No verified V2 snapshot.");
+        }
+    }finally{
+        loadingReferences=false;buttons();
+    }
+}
 async function loadCase(id, expected = null) {
     const ticket = ++revision;
     clear(); selectContext(null);
@@ -180,11 +261,8 @@ async function loadCase(id, expected = null) {
         if (expected!=null && !sameVersion(expected,d.version)) {
             dropdown.value=""; message("Case version has changed. Select the case again to view its current version.","error"); return;
         }
-        render(d); selectContext(d); message("");
-        try {
-            const docs=await apiRequest("/dossiers/"+encodeURIComponent(id)+"/documents");
-            if(ticket===revision && Array.isArray(docs)) put("documentCount", docs.length);
-        } catch(err) { console.warn("Document list unavailable",err); }
+        loadingReferences=true; render(d); selectContext(d); message("");
+        await loadReferences(d,ticket);
     } catch(err) {
         if(ticket===revision) message("Unable to load case: "+err.message,"error");
     }
@@ -205,7 +283,7 @@ async function loadList() {
     } finally { busy=false; buttons(); }
 }
 function ask(action) {
-    if(busy || !actionable(current) || !checked.checked || (action==="reject"&&!comment.value.trim())) return;
+    if(busy || loadingReferences || !actionable(current) || !checked.checked || comment.value.length>1000 || !["approve","reject"].includes(action) || (action==="reject"&&!comment.value.trim())) return;
     pendingAction={action,id:current.id,version:current.version,comment:comment.value.trim()};
     put("dialogTitle",action==="approve"?"Confirm approval":"Confirm rejection / return");
     put("dialogMessage","Case: "+caseId(current)+" · "+version(current)+"\nThis submits your recorded decision to the backend.");
@@ -213,7 +291,7 @@ function ask(action) {
 }
 async function send() {
     const action=pendingAction; pendingAction=null; dialog.close();
-    if (!action || !current || current.id!==action.id || busy) return;
+    if (!action || !current || current.id!==action.id || busy || loadingReferences || !checked.checked || !sameVersion(current.version,action.version) || action.comment.length>1000 || (action.action==="reject"&&!action.comment)) return;
     busy=true; ++revision; buttons(); message("Checking current case version...");
     let attempted=false;
     try {
@@ -233,8 +311,9 @@ async function send() {
         comment.value=""; checked.checked=false; render(updated); selectContext(updated);
         const option=[...dropdown.options].find(o=>o.value===updated.id);
         if(option) option.textContent=[caseId(updated),updated.applicantName,statusLabel(updated)].filter(Boolean).join(" · ");
-        put("documentCount",EMPTY);
+        put("documentCount",EMPTY); resetReferences();
         message("Decision submitted. Current backend status: "+statusLabel(updated)+".","success");
+        await loadReferences(updated,revision);
     } catch(err) {
         // A transport error can occur after the server commits. Reload before retrying.
         clear(); selectContext(null); dropdown.value="";

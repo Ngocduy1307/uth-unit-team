@@ -7,10 +7,10 @@
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
-    <link rel="stylesheet" href="./review-decision.css?v=20261219-header">
+    <link rel="stylesheet" href="./review-decision.css?v=20261225">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261216-final" defer></script>
-    <script type="module" src="./review-decision.js?v=2"></script>
+    <script type="module" src="./review-decision.js?v=20261225"></script>
     <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 <body>
@@ -51,15 +51,56 @@
                         <a class="wf-btn" data-case-page="affordability-analysis.html" aria-disabled="true" tabindex="-1">Affordability Analysis</a>
                     </div>
                     <p class="wf-note">Submitted documents: <strong id="documentCount">—</strong></p>
-                    <p class="wf-note">Review completion is not supplied by the current API.</p>
+                    <p class="wf-note">Review detail: <strong id="detailStatus">—</strong></p>
+                    <p class="wf-note">Statement transactions: <strong id="transactionCount">—</strong></p>
+                    <p class="wf-note">Income gate: <strong id="incomeGate">—</strong></p>
                 </section>
             </div>
+            <section class="wf-card">
+                <h2><i data-lucide="shield-check"></i> Calculation References</h2>
+                <div class="wf-grid wf-calc-grid">
+                    <div class="wf-reference"><h3>KAN-209 latest calculation</h3>
+                        <dl class="wf-info">
+                            <div><dt>Analysis version</dt><dd id="calcVersion">—</dd></div>
+                            <div><dt>Source dossier version</dt><dd id="calcDossierVersion">—</dd></div>
+                            <div><dt>Policy version</dt><dd id="calcPolicyVersion">—</dd></div>
+                            <div><dt>Calculation status</dt><dd id="calcStatus">—</dd></div>
+                            <div><dt>Policy outcome</dt><dd id="calcOutcome">—</dd></div>
+                            <div><dt>Stale</dt><dd id="calcStale">—</dd></div>
+                        </dl>
+                        <p id="calcMessage" class="wf-note">Select a case.</p>
+                    </div>
+                    <div class="wf-reference"><h3>V2 latest analysis</h3>
+                        <dl class="wf-info">
+                            <div><dt>Analysis version</dt><dd id="v2Version">—</dd></div>
+                            <div><dt>Lifecycle</dt><dd id="v2Lifecycle">—</dd></div>
+                            <div><dt>Policy version</dt><dd id="v2Policy">—</dd></div>
+                            <div><dt>Formal calculation gate</dt><dd id="gateDecision">—</dd></div>
+                            <div><dt>Formal release</dt><dd id="gateRelease">—</dd></div>
+                            <div><dt>Provisional only</dt><dd id="gateProvisional">—</dd></div>
+                        </dl>
+                        <p id="v2Message" class="wf-note">Select a case.</p>
+                    </div>
+                </div>
+                <p class="wf-note">Calculation versions and dossier versions are separate. The formal calculation gate is not a credit decision. Backend workflow validation remains authoritative.</p>
+                <h3 class="wf-subhead">Recorded blocking reasons and warnings</h3>
+                <div class="wf-reference-text" id="gateReasons">—</div>
+                <details class="wf-explanation"><summary>Backend explanation (latest V2)</summary>
+                    <p class="wf-note" id="explanationStatus">—</p>
+                    <div class="wf-reference-text" id="explanationText">—</div>
+                </details>
+            </section>
+            <section class="wf-card">
+                <h2><i data-lucide="history"></i> Case Review History</h2>
+                <p class="wf-note" id="historyMessage">Select a case.</p>
+                <div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>Action</th><th>Actor</th><th>Role</th><th>Time</th><th>Note</th></tr></thead><tbody id="caseHistoryRows"><tr><td colspan="5" class="wf-empty">Select a case.</td></tr></tbody></table></div>
+            </section>
             <section class="wf-card">
                 <h2><i data-lucide="message-square"></i> Recorded Decision</h2>
                 <p class="wf-note">Backend decision comment:</p><p id="recordedComment">—</p>
                 <div class="wf-field">
                     <label for="decisionComment">Checker comment</label>
-                    <textarea id="decisionComment" rows="4" disabled placeholder="Enter a review comment..."></textarea>
+                    <textarea id="decisionComment" rows="4" maxlength="1000" aria-describedby="commentCount" disabled placeholder="Enter a review comment..."></textarea><span class="wf-note wf-count" id="commentCount">0 / 1000</span>
                 </div>
                 <label class="wf-check"><input id="confirmReviewed" type="checkbox" disabled> I have reviewed the case and supporting information.</label>
                 <p id="decisionHelp" class="wf-note">Select a case to view available actions.</p>

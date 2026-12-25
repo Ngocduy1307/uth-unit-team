@@ -12,6 +12,7 @@ let cases = [];
 let selectedCase = null;
 let selectedScenario = "baseline";
 let requestId = 0;
+let versions = [], activeSource = "calculations", currentSnapshot = null, selectionId = 0;
 
 // ================= API =================
 
@@ -25,16 +26,19 @@ async function getCases() {
     return data;
 }
 
-async function getSnapshots(id) {
-    const data = await apiRequest(
-        `/dossiers/${encodeURIComponent(id)}/snapshots`
-    );
-
-    if (!Array.isArray(data)) {
-        throw new Error("Invalid snapshot response.");
-    }
-
-    return data;
+function sourcePath(id, source) {
+    const encoded=encodeURIComponent(id);
+    return source==="v2" ? "/financial/v2/dossiers/"+encoded+"/versions" :
+        "/dossiers/"+encoded+"/"+source;
+}
+function versionOf(item, source=activeSource) {
+    return source==="snapshots" ? item.snapshotVersion : item.analysisVersion;
+}
+async function getVersions(id, source) {
+    const data=await apiRequest(sourcePath(id,source));
+    if(!Array.isArray(data)||data.some(item=>!item||item.dossierId!==id||!Number.isInteger(Number(versionOf(item,source)))||versionOf(item,source)==null))
+        throw new Error("Invalid version history response.");
+    return [...data].sort((a,b)=>Number(versionOf(b,source))-Number(versionOf(a,source)));
 }
 
 // ================= FORMAT =================
@@ -144,6 +148,12 @@ function resetAnalysis() {
     setText("calculationInfo", "");
     setText("worstMonth", "Unavailable");
 
+    setText("inputsMessage","");
+    $("v2Details").hidden = true;
+    setText("gateMessage","Not available.");
+    setText("gateDetails","");
+    setText("explanationMessage","");
+    setText("explanationText","");
     renderMonthlyState(false);
 }
 
@@ -314,28 +324,50 @@ function renderScenarios(snapshot) {
 
 // ================= MONTHLY ANALYSIS =================
 
+const scenarioKeys={baseline:["BASELINE","BASE"],stress1:["STRESS_1","STRESS1"],stress2:["STRESS_2","STRESS2"]};
+function scenarioFrom(snapshot,key,source=activeSource){
+    const keys=scenarioKeys[key];
+    if(source==="calculations")return Array.isArray(snapshot?.scenarios)?
+        snapshot.scenarios.find(s=>keys.includes(String(s?.scenarioType||"").toUpperCase())):null;
+    if(source==="v2"){
+        const scenarios=snapshot?.calculationResult?.scenarios;
+        return keys.map(k=>scenarios?.[k]).find(Boolean)||null;
+    }
+    return null;
+}
+function exactRatio(value,undefinedFlag=false) {
+    if(undefinedFlag===true)return "Undefined";
+    const n=number(value?.numerator),d=number(value?.denominator);
+    // Formatting only; no policy comparisons or recalculation of official values.
+    return n!==null&&d!==null&&d>0 ? percent(n/d) : "—";
+}
+function monthText(value){
+    if(typeof value==="string")return value;
+    if(value&&Number.isInteger(value.year)&&Number.isInteger(value.monthValue))return value.year+"-"+String(value.monthValue).padStart(2,"0");
+    return "—";
+}
 function renderMonthlyState(hasSnapshot) {
-    document.querySelectorAll("[data-scenario]")
-        .forEach(button => {
-            const active =
-                button.dataset.scenario === selectedScenario;
-
-            button.classList.toggle("active", active);
-
-            button.setAttribute(
-                "aria-pressed",
-                String(active)
-            );
-        });
-
-    setText(
-        "monthlyMessage",
-        hasSnapshot
-            ? "Monthly residual, DTI and repayment schedule are not provided by the current API."
-            : "No monthly analysis available."
-    );
-
-    setText("worstMonth", "Unavailable");
+    document.querySelectorAll("[data-scenario]").forEach(button=>{
+        const active=button.dataset.scenario===selectedScenario;
+        button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+    });
+    const body=$("monthlyRows");body.replaceChildren();
+    const scenario=hasSnapshot&&activeSource==="v2"?scenarioFrom(currentSnapshot,selectedScenario):null;
+    const list=scenario?.monthlyResults;
+    if(!Array.isArray(list)||!list.length){
+        const row=document.createElement("tr"),td=document.createElement("td");
+        td.colSpan=7;td.className="aff-empty";
+        td.textContent=hasSnapshot?"Monthly breakdown unavailable from this result.":"No monthly analysis available.";
+        row.append(td);body.append(row);setText("worstMonth","Unavailable");return;
+    }
+    for(const m of list){
+        const row=document.createElement("tr");
+        for(const value of [monthText(m.month),money(m.adjustedIncome),money(m.effectiveExpense),money(m.existingDebtService),money(m.proposedLoanPayment),money(m.displayResidualVnd??m.exactResidual),exactRatio(m.exactRatio,m.ratioUndefined)]){
+            const td=document.createElement("td");td.textContent=value;row.append(td);
+        }
+        body.append(row);
+    }
+    setText("worstMonth",Array.isArray(scenario.minResidualMonths)&&scenario.minResidualMonths.length?scenario.minResidualMonths.map(monthText).join(", "):"Unavailable");
 }
 
 // ================= POLICY =================
@@ -408,87 +440,113 @@ function renderPolicy(snapshot) {
 
 // ================= RENDER SNAPSHOT =================
 
-let currentSnapshot = null;
-
-function renderSnapshot(snapshot) {
-    currentSnapshot = snapshot;
-
-    renderFinancialInputs(snapshot);
-    renderScenarios(snapshot);
-    renderMonthlyState(true);
-    renderPolicy(snapshot);
-}
-
-// ================= LOAD ANALYSIS =================
-
-async function loadAnalysis(id) {
-    const currentRequest = ++requestId;
-
-    selectedCase = cases.find(item => item.id === id) || null;
-
-    currentSnapshot = null;
-
+function renderStored(snapshot) {
+    currentSnapshot=null;
     resetAnalysis();
-    renderCaseInfo(selectedCase);
-
-    updateCaseContext(selectedCase);
-
-    if (!selectedCase) {
-        showMessage(
-            cases.length
-                ? "Select a case to view affordability results."
-                : "No submitted cases available."
-        );
-
+    currentSnapshot=snapshot;
+    if(activeSource==="snapshots"){
+        renderFinancialInputs(snapshot);renderScenarios(snapshot);renderPolicy(snapshot);
+        renderMonthlyState(true);
+        setText("inputsMessage","Stored legacy snapshot; associated submission version is not supplied.");
         return;
     }
-
+    setText("snapshotVersion","V"+snapshot.analysisVersion);
+    if(activeSource==="calculations"){
+        renderFinancialInputs({...snapshot,snapshotVersion:snapshot.analysisVersion});
+        for(const key of Object.keys(scenarioKeys)){
+            const s=scenarioFrom(snapshot,key);
+            renderResidual(key+"R",s?.residualRt);
+            setText(key+"Q",s&&number(s.adjustedIncome)!==null&&number(s.adjustedIncome)<=0?"Undefined":percent(s?.dtiQt));
+        }
+        setText("policyStatus",snapshot.policyOutcome);
+        setText("policyNotes",[snapshot.status?"Result status: "+snapshot.status:"",snapshot.stale?"Stale result. Verify current data.":"",snapshot.failureReason,snapshot.dossierVersion!=null?"Source dossier version: "+snapshot.dossierVersion:"","Policy thresholds not supplied by this response. Backend result only."].filter(Boolean).join(" · "));
+        setText("calculationInfo","Policy: "+(snapshot.policyVersionCode||snapshot.policyVersionId||"—")+" | Created by: "+(snapshot.createdBy||"—")+" | "+formatDate(snapshot.createdAt));
+        setText("inputsMessage","KAN-209 stored inputs and scenario results.");
+    }else{
+        const base=scenarioFrom(snapshot,"baseline");
+        const months=Array.isArray(base?.monthlyResults)?base.monthlyResults:[];
+        const m=months[0];
+        if(m){
+            setText("eligibleIncome",money(m.adjustedIncome));setText("livingExpenses",money(m.effectiveExpense));
+            setText("existingDebt",money(m.existingDebtService));setText("proposedPayment",money(m.proposedLoanPayment));
+        }
+        setText("inputsMessage",m?"V2 cards show the first stored baseline month ("+monthText(m.month)+"). Scenario comparison shows worst residual and maximum defined ratio, which may occur in different months.":"No baseline monthly inputs available.");
+        for(const key of Object.keys(scenarioKeys)){
+            const s=scenarioFrom(snapshot,key);
+            renderResidual(key+"R",s?.displayMinResidualVnd??s?.minResidual);
+            setText(key+"Q",exactRatio(s?.maxRatio,!s?.maxRatio&&Boolean(s?.undefinedRatioMonths?.length)));
+        }
+        setText("policyStatus",snapshot.calculationResult?.policyOutcome);
+        const notes=[snapshot.lifecycleState?"Lifecycle: "+snapshot.lifecycleState:"",snapshot.changeReason,
+            ...(Array.isArray(snapshot.calculationResult?.blockingReasons)?snapshot.calculationResult.blockingReasons:[]),
+            "Policy limit fields unavailable. Exact ratios are formatted for display only."];
+        setText("policyNotes",notes.filter(Boolean).join(" · "));
+        setText("calculationInfo",["Policy: "+(snapshot.policyVersion||"—"),"Code: "+(snapshot.codeVersion||"—"),"Input hash: "+(snapshot.inputHash||"—"),"Run: "+(snapshot.calculationRunId||"—"),"Created: "+formatDate(snapshot.createdAt)].join(" | "));
+        $("v2Details").hidden=false;
+    }
+    renderMonthlyState(true);
+}
+function sameSnapshot(report,snapshot){
+    return report?.dossierId===snapshot.dossierId&&String(report.analysisVersion)===String(snapshot.analysisVersion)&&
+        Boolean(snapshot.inputSnapshotId)&&report.inputSnapshotId===snapshot.inputSnapshotId;
+}
+async function showVersion(){
+    const turn=++selectionId,request=requestId;
+    const chosen=versions.find(v=>String(versionOf(v))===$("versionSelect").value);
+    if(!chosen)return;
+    renderStored(chosen);
+    if(activeSource!=="v2")return;
+    const latest=versions[0];
+    if(chosen!==latest){
+        setText("gateMessage","Gate and explanation endpoints are latest-version only.");
+        setText("explanationMessage","Select the newest V2 version to view explanation.");return;
+    }
+    setText("gateMessage","Loading latest gate...");
+    setText("explanationMessage","Loading latest explanation...");
+    const base=sourcePath(chosen.dossierId,"v2")+"/latest";
+    const [gate,explanation]=await Promise.allSettled([apiRequest(base+"/gate-status"),apiRequest(base+"/explanation")]);
+    if(turn!==selectionId||request!==requestId||currentSnapshot!==chosen)return;
+    if(gate.status==="fulfilled"&&sameSnapshot(gate.value,chosen)){
+        const g=gate.value;
+        setText("gateMessage",["Decision: "+(g.decision||"—"),"Formal release: "+(g.formalReleaseAllowed===true?"Allowed":g.formalReleaseAllowed===false?"Not allowed":"Unavailable"),"Provisional only: "+(g.provisionalOnly===true?"Yes":g.provisionalOnly===false?"No":"Unavailable")].join(" · "));
+        const reasons=Array.isArray(g.blockedReasons)?g.blockedReasons:[];
+        const warnings=Array.isArray(g.advisoryWarnings)?g.advisoryWarnings:[];
+        setText("gateDetails",[...reasons.map(r=>[r.domain,r.code,monthText(r.period),r.description,r.requiredAction].filter(Boolean).join(" · ")),...warnings].join("\n"));
+    }else setText("gateMessage","Gate unavailable or does not match the selected snapshot.");
+    if(explanation.status==="fulfilled"&&sameSnapshot(explanation.value,chosen)&&Boolean(chosen.inputHash)&&Boolean(chosen.calculationRunId)&&explanation.value.inputHash===chosen.inputHash&&explanation.value.calculationRunId===chosen.calculationRunId){
+        const e=explanation.value;
+        setText("explanationMessage","Backend explanation · Template "+(e.templateVersion||"—"));
+        setText("explanationText",e.renderedNarrative||[e.incomeBridgeSection,e.excludedItemsSection,e.liabilityAndEvidenceGapsSection,e.scenarioNarrativeSection,e.complianceNotice].filter(Boolean).join("\n\n")||"No narrative returned.");
+    }else setText("explanationMessage","Explanation unavailable or does not match the selected snapshot.");
+}
+async function loadAnalysis(id){
+    const ticket=++requestId;
+    ++selectionId;
+    activeSource=$("sourceSelect").value;
+    selectedCase=cases.find(item=>item.id===id)||null;
+    versions=[];currentSnapshot=null;selectedScenario="baseline";
+    $("versionSelect").replaceChildren(new Option("Select a version",""));$("versionSelect").disabled=true;
+    resetAnalysis();renderCaseInfo(selectedCase);updateCaseContext(selectedCase);
+    setText("sourceMessage",selectedCase?"Loading version history...":"Select a case to load stored results.");
+    if(!selectedCase){showMessage(cases.length?"Select a case to view affordability results.":"No submitted cases available.");return;}
     showMessage("Loading affordability results...");
-
-    try {
-        const snapshots = await getSnapshots(selectedCase.id);
-
-        // Prevent outdated responses from replacing another case.
-        if (currentRequest !== requestId) return;
-
-        if (!snapshots.length) {
-            showMessage(
-                "No affordability assessment has been created for this case."
-            );
-
-            return;
-        }
-
-        const validSnapshots = snapshots.filter(
-            item => item?.dossierId === id && number(item.snapshotVersion) !== null
-        );
-
-        if (!validSnapshots.length) {
-            throw new Error("Snapshot does not match selected case.");
-        }
-
-        const latest = [...validSnapshots].sort(
-            (a, b) =>
-                Number(b.snapshotVersion) -
-                Number(a.snapshotVersion)
-        )[0];
-
-        renderSnapshot(latest);
-
-        showMessage(
-            "Latest stored assessment loaded. Read-only Checker view. " +
-            "The API does not identify the associated dossier submission version."
-        );
-
-    } catch (error) {
-        if (currentRequest !== requestId) return;
-
-        console.error("Affordability error:", error);
-
-        showMessage(
-            "Unable to load affordability results. Please refresh.",
-            true
-        );
+    try{
+        const list=await getVersions(id,activeSource);
+        if(ticket!==requestId)return;
+        versions=list;
+        if(!list.length){setText("sourceMessage","No versions returned for this source.");showMessage("No stored results in this source.");return;}
+        const select=$("versionSelect");
+        select.replaceChildren();
+        for(const item of list)select.add(new Option("V"+versionOf(item)+(item===list[0]?" (latest)":"")+(item.stale?" · stale":""),String(versionOf(item))));
+        select.value=String(versionOf(list[0]));select.disabled=false;
+        setText("sourceMessage",list.length+" stored version(s). Source-specific history; version numbers are not interchangeable.");
+        showMessage("Stored assessment loaded. Read-only Checker view.");
+        await showVersion();
+    }catch(error){
+        if(ticket!==requestId)return;
+        console.error("Affordability error:",error);
+        setText("sourceMessage","Selected source unavailable. Choose another source or refresh.");
+        showMessage("Unable to load affordability results. Please refresh.",true);
     }
 }
 
@@ -499,6 +557,11 @@ async function loadCases() {
 
     $("refreshBtn").disabled = true;
     $("caseSelect").disabled = true;
+    $("sourceSelect").disabled = true;
+    $("versionSelect").disabled = true;
+    versions=[]; ++selectionId;
+    $("versionSelect").replaceChildren(new Option("Select a version",""));
+    setText("sourceMessage","Loading cases...");
 
     currentSnapshot = null;
 
@@ -534,6 +597,7 @@ async function loadCases() {
         selectedCase = null;
 
         renderCaseOptions();
+        setText("sourceMessage","Case list unavailable.");
 
         showMessage(
             "Unable to load cases. Check the backend connection.",
@@ -543,6 +607,7 @@ async function loadCases() {
     } finally {
         $("refreshBtn").disabled = false;
         $("caseSelect").disabled = false;
+        $("sourceSelect").disabled = false;
     }
 }
 
@@ -560,6 +625,8 @@ async function initializePage() {
     });
 
     $("refreshBtn").addEventListener("click", loadCases);
+    $("sourceSelect").addEventListener("change",()=>loadAnalysis($("caseSelect").value));
+    $("versionSelect").addEventListener("change",showVersion);
 
     document.querySelectorAll("[data-scenario]")
         .forEach(button => {

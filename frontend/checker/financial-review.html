@@ -10,11 +10,11 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./financial-review.css?v=20261219-header">
+    <link rel="stylesheet" href="./financial-review.css?v=20261225-api">
 
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="./checker-sidebar.js?v=9" defer></script>
-    <script type="module" src="./financial-review.js?v=9"></script>
+    <script type="module" src="./financial-review.js?v=20261225-api"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
     <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
@@ -188,7 +188,7 @@
                     </article>
 
                     <article class="fr-stat">
-                        <span>Living Expenses</span>
+                        <span>Declared Living Expenses</span>
                         <strong id="livingExpenses">—</strong>
                         <small>VND / month</small>
                     </article>
@@ -394,28 +394,7 @@
                             Candidate Matching
                         </h3>
 
-                        <div class="fr-table-wrap">
-
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Payroll Record</th>
-                                        <th>Bank Transaction</th>
-                                        <th>Match Status</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody id="matchingBody">
-                                    <tr>
-                                        <td colspan="3"
-                                            class="empty-cell">
-                                            No matching results available.
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-
-                        </div>
+                        <p id="candidateMessage" class="fr-hint" role="status">Select a case.</p><div class="fr-table-wrap"><table><thead><tr><th>Pay Period</th><th>Payroll ID</th><th>Bank Credit ID</th><th>Payroll Amount</th><th>Bank Credit Amount</th><th>Difference</th><th>Match Status</th></tr></thead><tbody id="matchingBody"><tr><td colspan="7" class="empty-cell">Select a case.</td></tr></tbody></table></div><h3 class="fr-section-title">Unmatched Payroll</h3><div class="fr-table-wrap"><table><thead><tr><th>Payroll ID</th><th>Period</th><th>Employer</th><th>Net Salary</th></tr></thead><tbody id="unmatchedPayrollBody"><tr><td colspan="4" class="empty-cell">Select a case.</td></tr></tbody></table></div><h3 class="fr-section-title">Unmatched Bank Credits</h3><div class="fr-table-wrap"><table><thead><tr><th>Transaction ID</th><th>Date</th><th>Description</th><th>Amount</th></tr></thead><tbody id="unmatchedCreditsBody"><tr><td colspan="4" class="empty-cell">Select a case.</td></tr></tbody></table></div>
 
                     </div>
 
@@ -427,28 +406,7 @@
 
                         <h3>Living Expenses</h3>
 
-                        <div class="fr-table-wrap">
-
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Expense Type</th>
-                                        <th>Monthly Amount</th>
-                                        <th>Source</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody id="expensesBody">
-                                    <tr>
-                                        <td colspan="3"
-                                            class="empty-cell">
-                                            No expense data available.
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-
-                        </div>
+                        <div class="fr-mini-summary"><div><span>Total Monthly Expenses (VND)</span><strong id="totalExpenses">—</strong></div></div><p id="expensesMessage" class="fr-hint" role="status">Select a case.</p><div class="fr-table-wrap"><table><thead><tr><th>Category</th><th>Description</th><th>Amount (VND)</th><th>Frequency</th><th>Monthly Equivalent (VND)</th><th>Source</th><th>Recurring</th></tr></thead><tbody id="expensesBody"><tr><td colspan="7" class="empty-cell">Select a case.</td></tr></tbody></table></div>
 
                         <p class="fr-hint">
                             Declared expenses are not necessarily
@@ -465,31 +423,7 @@
 
                         <h3>Existing Liabilities</h3>
 
-                        <div class="fr-table-wrap">
-
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Institution</th>
-                                        <th>Type</th>
-                                        <th>Monthly Payment</th>
-                                        <th>Balance</th>
-                                        <th>Remaining Term</th>
-                                        <th>Included in DTI</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody id="liabilitiesBody">
-                                    <tr>
-                                        <td colspan="6"
-                                            class="empty-cell">
-                                            No liability data available.
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-
-                        </div>
+                        <div class="fr-mini-summary"><div><span>Monthly Debt Payments (VND)</span><strong id="totalDebtPayments">—</strong></div><div><span>Payroll Deductions (VND)</span><strong id="totalDeductions">—</strong></div><div><span>Total Monthly Obligations (VND)</span><strong id="totalObligations">—</strong></div><div><span>Source Dossier Version</span><strong id="obligationsVersion">—</strong></div></div><p id="obligationsMessage" class="fr-hint" role="status">Select a case.</p><div class="fr-table-wrap"><table><thead><tr><th>Debt ID</th><th>Lender</th><th>Type</th><th>Monthly Payment (VND)</th><th>Outstanding Balance (VND)</th><th>Remaining Months</th><th>Status</th></tr></thead><tbody id="liabilitiesBody"><tr><td colspan="7" class="empty-cell">Select a case.</td></tr></tbody></table></div><h3 class="fr-section-title">Repayment Schedules</h3><div class="fr-table-wrap"><table><thead><tr><th>Debt ID</th><th>Installment</th><th>Due Date</th><th>Principal (VND)</th><th>Interest (VND)</th><th>Total Due (VND)</th><th>Status</th></tr></thead><tbody id="repaymentBody"><tr><td colspan="7" class="empty-cell">Select a case.</td></tr></tbody></table></div><h3 class="fr-section-title">Payroll Deductions</h3><div class="fr-table-wrap"><table><thead><tr><th>Payroll ID</th><th>Period</th><th>Type</th><th>Description</th><th>Amount (VND)</th></tr></thead><tbody id="deductionsBody"><tr><td colspan="5" class="empty-cell">Select a case.</td></tr></tbody></table></div><h3 class="fr-section-title">Legacy Obligations</h3><p class="fr-hint">Separate records from the original obligations API; not added to the new totals.</p><div class="fr-table-wrap"><table><thead><tr><th>Institution</th><th>Type</th><th>Monthly Payment</th><th>Balance</th><th>Remaining Term</th><th>Included in DTI</th></tr></thead><tbody id="legacyObligationsBody"><tr><td colspan="6" class="empty-cell">Select a case.</td></tr></tbody></table></div>
 
                     </div>
 
