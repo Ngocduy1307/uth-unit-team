@@ -15,17 +15,14 @@ function renderCheckerSidebar() {
         ["dashboard.html", "Dashboard", "house"],
         ["customer-cases.html", "Review Queue", "list-checks"],
         ["case-details.html", "Case Details", "file-text"],
-        ["document-review.html", "Document Review", "clipboard-check"],
         ["financial-review.html", "Financial Review", "wallet"],
         ["affordability-analysis.html", "Affordability Analysis", "calculator"],
         ["review-decision.html", "Review & Decision", "file-check"],
-        ["review-history.html", "Review History", "history"],
-        ["reports-audit.html", "Reports & Audit", "clipboard-list"]
+        ["review-history.html", "Review History", "history"]
     ];
 
     const casePages = [
         "case-details.html",
-        "document-review.html",
         "financial-review.html",
         "affordability-analysis.html",
         "review-decision.html"

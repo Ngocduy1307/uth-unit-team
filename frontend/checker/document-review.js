@@ -1,12 +1,14 @@
 import { apiRequest } from "../services/api.js";
-import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
-const $ = id => document.getElementById(id);
+const $ = id => document.querySelector("#documentSection").querySelector("#"+id);
 const enc = encodeURIComponent;
 
 let documents = [];
 let currentCase = null;
 let selection = 0;
+let caseGeneration = 0;
+let bound = false;
+let attachmentCount = null;
 let selectedDocument = null;
 let ocrVersions = [];
 let evidenceLoaded = false;
@@ -25,25 +27,6 @@ function message(value, type = "info") {
     $("pageMessage").textContent = value;
     $("pageMessage").className = `message-${type}`;
     $("pageMessage").hidden = !value;
-}
-
-function getSelectedCase() {
-    const params = new URLSearchParams(location.search);
-
-    if (params.has("id")) {
-        return {
-            id: params.get("id"),
-            version: params.get("version")
-        };
-    }
-
-    try {
-        return JSON.parse(
-            sessionStorage.getItem("checkerSelectedCase")
-        ) || {};
-    } catch {
-        return {};
-    }
 }
 
 function formatDate(value) {
@@ -156,7 +139,7 @@ function renderDocuments() {
     $("documentCount").textContent = visible.length;
     const evidenceCount = documents.filter(doc => doc.source === "Evidence").length;
     $("recordCounts").textContent = "Evidence records: " + (evidenceLoaded ? evidenceCount : "Unavailable") + " · Attachments: " +
-        (attachmentLoaded ? documents.length - evidenceCount : "Unavailable") + " · Showing " + visible.length + " records.";
+        (attachmentLoaded ? attachmentCount : "Unavailable") + " · Showing " + visible.length + " records (explicitly linked attachments are merged with evidence).";
 
     if (!visible.length) {
         emptyRow(body, 5, "No matching records available.");
@@ -314,6 +297,8 @@ function showQuality(doc) {
 async function selectDocument(doc) {
     const ticket = ++selection;
     selectedDocument = doc || null;
+    $("documentDetailArea").hidden = !doc;
+    $("documentSelectionHint").hidden = Boolean(doc);
     renderDocuments();
     renderFileManifest(doc);
     showQuality(doc);
@@ -332,10 +317,10 @@ async function selectDocument(doc) {
         return;
     }
     try {
-        const result = await apiRequest(`/evidences/${enc(doc.evidenceId)}/ocr-results`);
+        const result = await apiRequest(`/evidences/${enc(doc.evidenceId)}/ocr-results`, { signal: AbortSignal.timeout(15000) });
         if (ticket !== selection) return;
         if (!Array.isArray(result)) throw new Error("Invalid OCR response.");
-        ocrVersions = result.filter(item => item && typeof item === "object")
+        ocrVersions = result.filter(item => item && typeof item === "object" && (!item.evidenceId || item.evidenceId === doc.evidenceId))
             .sort((a,b) => (b.ocrVersion ?? 0) - (a.ocrVersion ?? 0));
         if (!ocrVersions.length) {
             emptyRow(body, 3, "No OCR results available.");
@@ -351,159 +336,108 @@ async function selectDocument(doc) {
     }
 }
 
-async function initializePage() {
-    if (!(await requireRole("checker"))) return;
-
-    try {
-        const user = await apiRequest("/auth/me");
-
-        $("checkerName").textContent =
-            user?.employeeId || user?.fullName || "Checker";
-
-        disableReviewActions();
-        $("evidenceFilter").addEventListener("change", () => {
-            const visible = documents.filter(doc => matchesStatus(doc, $("evidenceFilter").value));
-            if (!visible.includes(selectedDocument)) selectDocument(visible[0] || null);
-            else renderDocuments();
-        });
-        $("ocrVersionSelect").addEventListener("change", event => {
-            const ocr = ocrVersions[Number(event.target.value)];
-            if (ocr) renderOcr(ocr);
-        });
-
-        const selected = getSelectedCase();
-
-        if (!selected.id) {
-            message("Please select a case from the Review Queue.");
-            return;
-        }
-
-        message("Loading documents...");
-
-        currentCase = await apiRequest(
-            `/dossiers/${enc(selected.id)}`
-        );
-
-        if (!currentCase || currentCase.id !== selected.id) {
-            throw new Error("Invalid dossier response.");
-        }
-
-        const normalizeVersion = value =>
-            String(value ?? "").replace(/^v/i, "");
-
-        if (
-            selected.version != null &&
-            normalizeVersion(selected.version) !==
-            normalizeVersion(currentCase.version)
-        ) {
-            throw new Error(
-                "Case version has changed. Please select the case again."
-            );
-        }
-
-        $("caseId").textContent =
-            currentCase.externalCaseId || currentCase.id;
-
-        $("customerName").textContent =
-            currentCase.applicantName || "—";
-
-        $("caseVersion").textContent =
-            currentCase.version == null
-                ? "—"
-                : `V${currentCase.version}`;
-
-        renderCaseManifest();
-
-        const demoLabel = document.querySelector(".demo-label");
-        if (demoLabel) demoLabel.hidden = true;
-
-        const caption = document.querySelector(".preview-caption");
-        if (caption) caption.textContent = "Original file unavailable";
-
-        const product = document.querySelector(
-            ".case-banner .case-info:nth-child(3) strong"
-        );
-
-        if (product) {
-            product.textContent = currentCase.loanProduct || "—";
-        }
-
-        const [evidenceResult, documentResult] =
-            await Promise.allSettled([
-                apiRequest(
-                    `/dossiers/${enc(selected.id)}/evidences?latestOnly=false`
-                ),
-                apiRequest(
-                    `/dossiers/${enc(selected.id)}/documents`
-                )
-            ]);
-
-        const errors = [];
-        documents = [];
-
-        evidenceLoaded = evidenceResult.status === "fulfilled" && Array.isArray(evidenceResult.value);
-        attachmentLoaded = documentResult.status === "fulfilled" && Array.isArray(documentResult.value);
-
-        if (
-            evidenceResult.status === "fulfilled" &&
-            Array.isArray(evidenceResult.value)
-        ) {
-            documents.push(...evidenceResult.value.filter(Boolean).map(item => ({
-                evidenceId: item.id,
-                name: item.fileName,
-                type: item.fileType,
-                date: item.createdAt,
-                status: item.status,
-                ocrStatus: item.ocrStatus,
-                source: "Evidence",
-                hash: item.fileHash,
-                version: item.version,
-                isLatest: item.isLatest,
-                mimeType: item.mimeType,
-                size: item.fileSizeBytes,
-                uploadedBy: item.uploadedBy
-            })));
-        } else {
-            errors.push("Unable to load evidence.");
-        }
-
-        if (
-            documentResult.status === "fulfilled" &&
-            Array.isArray(documentResult.value)
-        ) {
-            documents.push(...documentResult.value.filter(Boolean).map(item => ({
-                name: item.fileName,
-                type: item.documentType,
-                date: item.uploadedAt,
-                status: null,
-                ocrStatus: null,
-                source: "Attachment",
-                contentType: item.contentType,
-                size: item.fileSize,
-                uploadedBy: item.uploadedBy
-            })));
-        } else {
-            errors.push("Unable to load attachments.");
-        }
-
-        const latest = await apiRequest(`/dossiers/${enc(selected.id)}`);
-        if (!latest || latest.id !== currentCase.id ||
-            latest.version !== currentCase.version || latest.updatedAt !== currentCase.updatedAt) {
-            throw new Error("Case changed while loading. Please refresh and select the case again.");
-        }
-        $("reviewWorkspace").hidden = false;
-        // Prefer current evidence, not historical records, on initial selection.
-        const initial = documents.find(doc => doc.source === "Evidence" && doc.isLatest === true)
-            || documents[0] || null;
-        await selectDocument(initial);
-
-        message(errors.join(" "), errors.length ? "error" : "info");
-
-        window.lucide?.createIcons();
-
-    } catch (error) {
-        message(error.message, "error");
-    }
+// Called once by the authenticated Case Details page.
+export function initializeDocumentReview() {
+    if (bound) return;
+    bound = true;
+    disableReviewActions();
+    $("evidenceFilter").addEventListener("change", () => {
+        const visible = documents.filter(doc => matchesStatus(doc, $("evidenceFilter").value));
+        if (!visible.includes(selectedDocument)) selectDocument(null);
+        else renderDocuments();
+    });
+    $("ocrVersionSelect").addEventListener("change", event => {
+        const ocr = ocrVersions[Number(event.target.value)];
+        if (ocr) renderOcr(ocr);
+    });
 }
 
-initializePage();
+// Invalidate pending document and OCR requests immediately when a dossier changes.
+export function resetDocumentReview(text = "Select a case to load its documents.") {
+    ++caseGeneration;
+    ++selection;
+    documents = []; currentCase = null; selectedDocument = null; ocrVersions = [];
+    evidenceLoaded = false; attachmentLoaded = false; attachmentCount = null;
+    $("reviewWorkspace").hidden = true;
+    $("evidenceFilter").value = "";
+    $("caseManifest").replaceChildren();
+    selectDocument(null);
+    message(text);
+}
+
+function normalizeVersion(value) {
+    return value == null ? null : String(value).replace(/^v/i, "");
+}
+
+// Both the summary cards and document list use the same two API responses.
+export async function loadDocumentReview(item) {
+    resetDocumentReview("Loading documents...");
+    const ticket = caseGeneration;
+    const base = "/dossiers/" + enc(item.id);
+    const read = endpoint => apiRequest(endpoint, { signal: AbortSignal.timeout(15000) });
+    try {
+        const [evidenceResult, documentResult] = await Promise.allSettled([
+            read(base + "/evidences?latestOnly=false"),
+            read(base + "/documents")
+        ]);
+        if (ticket !== caseGeneration) return null;
+        const latest = await read(base);
+        if (ticket !== caseGeneration) return null;
+        if (!latest || latest.id !== item.id ||
+            normalizeVersion(latest.version) !== normalizeVersion(item.version) ||
+            latest.updatedAt !== item.updatedAt) {
+            throw new Error("Case changed while loading. Refresh and select the case again.");
+        }
+        currentCase = item;
+        const validList = value => Array.isArray(value) && value.every(record => record && typeof record === "object" && (!record.dossierId || record.dossierId === item.id));
+        evidenceLoaded = evidenceResult.status === "fulfilled" && validList(evidenceResult.value);
+        attachmentLoaded = documentResult.status === "fulfilled" && validList(documentResult.value);
+        const evidence = evidenceLoaded ? evidenceResult.value : [];
+        const attachments = attachmentLoaded ? documentResult.value : [];
+        attachmentCount = attachmentLoaded ? attachments.length : null;
+        const errors = [];
+        if (!evidenceLoaded) errors.push("Unable to load evidence.");
+        if (!attachmentLoaded) errors.push("Unable to load attachments.");
+        documents = evidence.map(e => ({
+            evidenceId: e.id, name: e.fileName, type: e.fileType, date: e.createdAt,
+            status: e.status, ocrStatus: e.ocrStatus, source: "Evidence", hash: e.fileHash,
+            version: e.version, isLatest: e.isLatest, mimeType: e.mimeType, size: e.fileSizeBytes,
+            uploadedBy: e.uploadedBy
+        }));
+        const linked = new Map(documents.filter(e => e.evidenceId).map(e => [e.evidenceId,e]));
+        // Only merge an attachment when its explicit evidenceId points at a returned evidence record.
+        for (const a of attachments) {
+            const e = a.evidenceId ? linked.get(a.evidenceId) : null;
+            if (e) {
+                e.name ??= a.fileName; e.type ??= a.documentType;
+                e.date ??= a.uploadedAt; e.size ??= a.fileSize; e.contentType ??= a.contentType;
+                e.uploadedBy ??= a.uploadedBy;
+            } else documents.push({
+                evidenceId: a.evidenceId || null, name: a.fileName, type: a.documentType,
+                date: a.uploadedAt, status: a.verificationStatus, ocrStatus: a.ocrStatus,
+                source: "Attachment", contentType: a.contentType, size: a.fileSize, uploadedBy: a.uploadedBy
+            });
+        }
+        renderCaseManifest();
+        $("reviewWorkspace").hidden = false;
+        renderDocuments();
+        message(errors.join(" "), errors.length ? "error" : "info");
+        window.lucide?.createIcons();
+        const latestEvidence = evidence.filter(e => e.isLatest === true);
+        const count = (...states) => latestEvidence.filter(e => states.includes(String(e.status || "").toUpperCase())).length;
+        // If no explicit version metadata is present, don't guess which records are latest.
+        const countKnown = evidenceLoaded && evidence.every(e => typeof e.isLatest === "boolean");
+        return {
+            attachments: attachmentCount, evidence: evidenceLoaded ? evidence.length : null,
+            accepted: countKnown ? count("ACCEPTED") : null,
+            received: countKnown ? count("RECEIVED") : null,
+            flagged: countKnown ? count("QUARANTINED","REJECTED") : null,
+            warnings: errors
+        };
+    } catch (error) {
+        if (ticket !== caseGeneration) return null;
+        resetDocumentReview(error.message || "Unable to load documents.");
+        message(error.message || "Unable to load documents.", "error");
+        return { attachments:null, evidence:null, accepted:null, received:null, flagged:null, warnings:[error.message] };
+    }
+}

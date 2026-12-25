@@ -2,6 +2,8 @@ import { apiRequest } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
+import { initializeDocumentReview, resetDocumentReview, loadDocumentReview } from "./document-review.js?v=20261225-docs";
+
 const $ = id => document.getElementById(id);
 const select = $("caseSelect");
 const refresh = $("refreshBtn");
@@ -113,6 +115,7 @@ function writeSelection(item) {
 }
 
 function clearDetails() {
+    resetDocumentReview();
     fields.forEach(id => setText(id, placeholder));
     $("caseStatus").className = "status-badge";
     const link = $("startReview");
@@ -161,10 +164,8 @@ function renderDossier(item) {
     setText("detailsStepStatus", "Opened");
 
     // This link only navigates; it does not modify the dossier status.
-    const query = new URLSearchParams({ id: item.id });
-    if (item.version != null) query.set("version", String(item.version));
     const link = $("startReview");
-    link.href = "./document-review.html?" + query.toString();
+    link.href = "#documentSection";
     link.removeAttribute("aria-disabled");
     link.removeAttribute("tabindex");
     renderAssessment(item);
@@ -272,53 +273,19 @@ async function loadCase(id, expectedVersion = null) {
         if (!reviewDetail) setMessage("Review detail is unavailable. Showing basic case information.", true);
         const historyRequest = loadHistory(base, reviewDetail, ticket);
         setText("documentMessage", "Loading documents...");
-        try {
-            const [docs, evidence] = await Promise.allSettled([
-                apiRequest(base + "/documents"),
-                apiRequest(base + "/evidences?latestOnly=true")
-            ]);
-
-            if (ticket !== requestNumber) return;
-
-            const messages = [];
-
-            if (docs.status === "fulfilled" && Array.isArray(docs.value)) {
-                setText("totalDocuments", docs.value.length);
-                messages.push("Uploaded documents: " + docs.value.length);
-            } else {
-                setText("totalDocuments", "—");
-                messages.push("Unable to load documents.");
-                if (docs.status === "rejected") console.error(docs.reason);
-            }
-
-            if (evidence.status === "fulfilled" && Array.isArray(evidence.value)) {
-                const records = evidence.value;
-                const count = status => records.filter(
-                    item => String(item?.status || "").toUpperCase() === status
-                ).length;
-
-                messages.push(
-                    "Latest evidence records: " + records.length,
-                    "Received: " + count("RECEIVED"),
-                    "Extracted: " + count("EXTRACTED"),
-                    "Failed: " + count("FAILED")
-                );
-            } else {
-                messages.push("Unable to load evidence.");
-                if (evidence.status === "rejected") console.error(evidence.reason);
-            }
-
-            setText("acceptedDocuments", "—");
-            setText("pendingDocuments", "—");
-            setText("flaggedDocuments", "—");
-
-            messages.push("Checker review counts are unavailable.");
-            setText("documentMessage", messages.join(" · "));
-        } catch (error) {
-            if (ticket !== requestNumber) return;
-            console.error("Cannot load documents:", error);
-            setText("documentMessage", "Unable to load documents. Use Refresh to try again.");
-        }
+        const summary = await loadDocumentReview(item);
+        if (ticket !== requestNumber) return;
+        if (summary) {
+            setText("totalDocuments", summary.attachments);
+            setText("acceptedDocuments", summary.accepted);
+            setText("pendingDocuments", summary.received);
+            setText("flaggedDocuments", summary.flagged);
+            setText("documentMessage", [
+                "Evidence counts use explicit latest records only.",
+                ...summary.warnings
+            ].join(" "));
+        } else setText("documentMessage", "Document summary unavailable.");
+        if (location.hash === "#documentSection") $("documentSection").scrollIntoView({block:"start"});
         await historyRequest;
     } catch (error) {
         if (ticket !== requestNumber) return;
@@ -383,7 +350,11 @@ async function initialize() {
         console.error("Cannot load profile", error);
         setText("checkerName", "Checker");
     });
-    select.addEventListener("change", () => loadCase(select.value));
+    initializeDocumentReview();
+    select.addEventListener("change", () => {
+        if(location.hash==="#documentSection"){const url=new URL(location.href);url.hash="";history.replaceState(null,"",url);}
+        loadCase(select.value);
+    });
     refresh.addEventListener("click", loadCases);
     await loadCases();
 }
