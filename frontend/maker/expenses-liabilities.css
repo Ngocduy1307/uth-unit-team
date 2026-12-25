@@ -523,3 +523,34 @@ dialog p {
 #obligationDialog footer {
     margin-top: 10px;
 }
+/* Financial input workspace */
+.financial-stats { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.peach { background:#fff0d8; }
+.peach svg { color:#a36b18; }
+.case-meta { display:flex; gap:12px 28px; flex-wrap:wrap; align-items:center; }
+.case-meta span { color:#566176; }
+.case-meta strong { color:#172033; display:block; margin-top:3px; font-size:15px; }
+.proposed-meta { margin-top:10px; }
+.panel { padding:16px; }
+.section-head h2 { margin-bottom:0; }
+.section-head { margin-bottom:12px; }
+.table-wrap table { min-width: 680px; }
+td { overflow-wrap:anywhere; }
+td small { margin-top:3px; }
+.row-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.row-actions button { padding:4px 8px; white-space:nowrap; font-size:12px; }
+button:disabled, input:disabled, select:disabled { opacity:.55; cursor:not-allowed; }
+.review-warnings { padding-left:21px; margin:8px 0 14px; color:#97621e; }
+.review-warnings li { margin:5px 0; }
+.confirm-line { display:flex; align-items:flex-start; gap:8px; }
+.confirm-line input { margin-top:4px; }
+#recordDialog { width:min(720px,94vw); max-height:90vh; overflow:auto; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+.form-grid label { margin:0; font-weight:500; min-width:0; }
+.form-grid input,.form-grid select,.form-grid textarea { width:100%; min-width:0; font:inherit; border:1px solid #b6bfd0; border-radius:6px; padding:8px 10px; color:inherit; }
+.form-grid .wide { grid-column:1/-1; }
+.form-grid .check-label { display:flex; align-items:center; gap:8px; }
+.form-grid .check-label input { width:auto; }
+#formError { background:#fee2e2; color:#991b1b; padding:10px; border-radius:6px; margin-top:12px; }
+@media(max-width:1200px) { .financial-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { .financial-stats,.form-grid { grid-template-columns:1fr; } .case-picker { flex-wrap:wrap; } }
