@@ -507,6 +507,7 @@ async function loadCase(id) {
     }
 
     setNotice('Loading case data from Backend...');
+    document.querySelector('.review-content')?.classList.add('is-loading');
 
     const path = `/dossiers/${encodeURIComponent(id)}`;
 
@@ -605,7 +606,7 @@ async function loadCase(id) {
             ? `${failed} section(s) could not be loaded. Missing information is not treated as zero.`
             : 'Case information loaded from Backend.'
     );
-
+    document.querySelector('.review-content')?.classList.remove('is-loading');
     render();
 }
 

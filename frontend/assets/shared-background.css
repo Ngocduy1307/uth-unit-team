@@ -28,3 +28,32 @@ main .page-content,
 main .content {
     background: transparent !important;
 }
+
+.is-loading strong,
+.is-loading dd,
+.is-loading .version-pill,
+.skeleton-line {
+    color: transparent !important;
+    user-select: none;
+    pointer-events: none;
+    border-radius: 6px;
+    background: linear-gradient(
+        90deg,
+        #e2e8f0 25%,
+        #f1f5f9 37%,
+        #e2e8f0 63%
+    );
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+.skeleton-line {
+    display: block;
+    height: 14px;
+    margin: 8px 0;
+}
+
+@keyframes skeleton-shimmer {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+}

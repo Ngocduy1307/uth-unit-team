@@ -284,6 +284,7 @@ async function loadCase(id, expectedVersion = null) {
         return;
     }
     setMessage("Loading case details...");
+    $("caseContent")?.classList.add("is-loading");
     try {
         const base = "/dossiers/" + encodeURIComponent(id);
         let reviewDetail = null, item;
@@ -374,6 +375,7 @@ async function loadCases() {
         listLoading = false;
         refresh.disabled = false;
         window.lucide?.createIcons();
+        $("caseContent")?.classList.remove("is-loading");
     }
 }
 
