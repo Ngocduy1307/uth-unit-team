@@ -1,5 +1,4 @@
-
-import { apiRequest } from '../services/api.js?v=20261214c';
+import { apiRequest, submitDossier } from '../services/api.js?v=20261214c';
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { getTabAuth } from '../auth-config.js?v=20261214c';
 
@@ -33,6 +32,16 @@ const formatDate = value => {
         : date.toLocaleDateString('vi-VN');
 };
 
+const formatDateTime = value => {
+    if (!value) return 'Not frozen';
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+        ? 'Not available'
+        : date.toLocaleString('vi-VN');
+};
+
 const val = (id, text) => {
     const element = $(id);
     if (element) element.textContent = text ?? 'Not available';
@@ -47,6 +56,7 @@ const state = {
     snapshot: null,
     documents: null,
     obligations: null,
+    calcErrors: [], // Lưu lỗi từ dịch vụ tính toán (KAN-291)
     busy: false,
     requestId: 0,
     cases: []
@@ -69,7 +79,6 @@ function setNotice(text, error = false) {
         $('pageNotice').style.color = error ? '#a92c33' : '#47607b';
     }
 }
-
 
 function setCheck(name, label, tone, icon = 'circle-alert') {
     const status = $(`${name}State`);
@@ -101,12 +110,38 @@ function setPolicy(title, description, tone = 'amber') {
     }
 }
 
-function setWarning(messages) {
-    if ($('warningBox')) {
-        $('warningBox').hidden = messages.length === 0;
-    }
+function setWarning(messages, options = {}) {
+    const box = $('warningBox');
+    const titleEl = $('warningTitle');
+    const listEl = $('warningList');
+    if (!box) return;
 
-    val('warningText', messages.join(' • '));
+    const items = Array.isArray(messages) ? messages.filter(Boolean) : [];
+    const {
+        type = 'warning', // 'error' | 'warning' | 'ok'
+        title = type === 'error'
+            ? 'Lỗi dịch vụ tính toán'
+            : type === 'ok'
+                ? 'Hồ sơ đủ điều kiện trình duyệt'
+                : 'Hồ sơ chưa đủ điều kiện trình duyệt'
+    } = options;
+
+    box.hidden = items.length === 0 && type !== 'ok';
+    box.className = `submission-alert is-${type}`;
+
+    if (titleEl) titleEl.textContent = title;
+
+    if (listEl) {
+        listEl.replaceChildren();
+        items.forEach(text => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            listEl.append(li);
+        });
+    } else {
+        // Fallback nếu HTML vẫn đang dùng thẻ #warningText cũ
+        val('warningText', items.join(' • '));
+    }
 }
 
 function clean() {
@@ -124,7 +159,9 @@ function clean() {
         'residualCash',
         'dsrValue',
         'worstResidual',
-        'maxDsr'
+        'maxDsr',
+        'submittedAnalysisVersion',
+        'frozenAt'
     ].forEach(id => val(id, 'Not available'));
 
     val('analysisVersion', 'Not available');
@@ -157,8 +194,8 @@ function render() {
         return;
     }
 
-    // 1. Customer and dossier information
-   // val('customerName', dossier.applicantName);
+    // 1. Customer and dossier information (mask applicantName)
+    val('customerName', dossier.applicantId || dossier.applicationId || dossier.id);
     val('customerId', dossier.applicantId);
     val('loanProduct', dossier.loanProduct);
     val('loanAmount', money(dossier.requestedAmount));
@@ -177,19 +214,31 @@ function render() {
     const documents = state.documents;
     const obligations = state.obligations;
 
-    // 2. Eligible income
+    // 2. Eligible income & version / frozen metadata
     const eligible =
         income?.eligibleMonthlyIncome ??
         snapshot?.eligibleNetIncome;
 
     val('eligibleIncome', money(eligible));
 
+    const submittedVer = dossier.submittedAnalysisVersion ?? snapshot?.snapshotVersion;
+    const frozenText = dossier.frozenAt
+        ? ` • Frozen: ${formatDateTime(dossier.frozenAt)}`
+        : '';
+
     val(
         'analysisVersion',
-        snapshot?.snapshotVersion != null
-            ? `v${snapshot.snapshotVersion} – ${dossier.status || 'Draft'}`
+        submittedVer != null
+            ? `v${submittedVer} – ${dossier.status || 'Draft'}${frozenText}`
             : 'No analysis'
     );
+    val(
+        'submittedAnalysisVersion',
+        dossier.submittedAnalysisVersion != null
+            ? `v${dossier.submittedAnalysisVersion}`
+            : 'Not available'
+    );
+    val('frozenAt', formatDateTime(dossier.frozenAt));
 
     // 3. Financial assessment
     if (snapshot) {
@@ -224,25 +273,17 @@ function render() {
         );
     }
 
-    const warnings = [];
-
     // 4. Document checklist
     if (documents === null) {
         setCheck('document', 'Unavailable', 'amber');
-        warnings.push('Cannot verify uploaded documents');
     } else if (documents.length === 0) {
         setCheck('document', 'Missing documents', 'red', 'circle-x');
-        warnings.push('No supporting documents uploaded');
     } else {
         setCheck(
             'document',
             `${documents.length} uploaded`,
             'green',
             'circle-check'
-        );
-
-        warnings.push(
-            'Uploaded documents still require OCR/review verification'
         );
     }
 
@@ -273,26 +314,15 @@ function render() {
             `${verifiedMonths}/${requiredMonths} months verified`,
             'amber'
         );
-
-        warnings.push('Eligible income needs verification');
     } else {
         setCheck('income', 'Unavailable', 'amber');
-        warnings.push('Income summary is not available');
     }
 
     // 6. Expenses and liabilities
     if (snapshot && obligations !== null) {
         setCheck('expense', 'Review figures', 'amber');
-
-        warnings.push(
-            'Confirm expenses and liabilities against evidence'
-        );
     } else {
         setCheck('expense', 'Needs review', 'amber');
-
-        warnings.push(
-            'Expense/debt assessment is not available or incomplete'
-        );
     }
 
     // 7. Affordability checklist
@@ -303,8 +333,6 @@ function render() {
             'Insufficient Evidence',
             'A saved financial assessment is required before review.'
         );
-
-        warnings.push('Affordability evaluation has not been saved');
     } else {
         const policy = String(
             snapshot.policyStatus || ''
@@ -337,15 +365,31 @@ function render() {
         );
     }
 
-    // 8. Submission conditions
-    const editable = ['DRAFT', 'REJECTED'].includes(
+    // 8. Submission conditions & KAN-291 warning/error summary
+    const editable = ['DRAFT', 'REJECTED', 'REOPENED'].includes(
         String(dossier.status || '').toUpperCase()
     );
 
+    const blockers = [];
+
     if (!editable) {
-        warnings.push(
-            `Case status ${dossier.status || 'unknown'} does not allow Maker submission`
+        blockers.push(`Trạng thái hồ sơ hiện tại (${dossier.status || 'UNKNOWN'}) không cho phép Maker trình duyệt.`);
+    }
+    if (documents === null) {
+        blockers.push('Chưa xác minh được chứng từ do dịch vụ tài liệu lỗi.');
+    } else if (documents.length === 0) {
+        blockers.push('Hồ sơ chưa có chứng từ đính kèm.');
+    }
+    if (!completeIncome) {
+        blockers.push(
+            `Thu nhập chưa đủ điều kiện (${verifiedMonths}/${requiredMonths} tháng đã xác minh).`
         );
+    }
+    if (!snapshot) {
+        blockers.push('Chưa có kết quả phân tích khả năng trả nợ (Affordability Snapshot).');
+    }
+    if (obligations === null) {
+        blockers.push('Chưa hoàn tất kiểm tra nghĩa vụ nợ và chi phí.');
     }
 
     $('saveDraft').disabled = state.busy || !editable;
@@ -360,7 +404,24 @@ function render() {
         !snapshot ||
         obligations === null;
 
-    setWarning(warnings);
+    const allIssues = [...state.calcErrors, ...blockers];
+
+    if (state.calcErrors.length > 0) {
+        setWarning(allIssues, {
+            type: 'error',
+            title: 'Lỗi dịch vụ tính toán — Vui lòng thử lại trước khi trình duyệt'
+        });
+    } else if (blockers.length > 0) {
+        setWarning(blockers, {
+            type: 'warning',
+            title: 'Hồ sơ chưa đủ điều kiện trình duyệt'
+        });
+    } else {
+        setWarning(['Tất cả kiểm tra bắt buộc đã sẵn sàng để gửi Checker.'], {
+            type: 'ok',
+            title: 'Hồ sơ đủ điều kiện trình duyệt'
+        });
+    }
 
     window.lucide?.createIcons();
 }
@@ -435,6 +496,7 @@ async function loadCase(id) {
     state.snapshot = null;
     state.documents = null;
     state.obligations = null;
+    state.calcErrors = [];
 
     $('submitCase').disabled = true;
     $('saveDraft').disabled = true;
@@ -459,19 +521,35 @@ async function loadCase(id) {
 
     const [review, snapshot, docs, debts] = results;
 
+    state.calcErrors = [];
+
+    if (snapshot.status === 'rejected') {
+        state.calcErrors.push(
+            `Dịch vụ tính toán tài chính (Snapshots) báo lỗi: ${snapshot.reason?.message || 'Không phản hồi'}`
+        );
+    }
+    if (docs.status === 'rejected') {
+        state.calcErrors.push(
+            `Không thể kiểm tra danh sách chứng từ: ${docs.reason?.message || 'Lỗi dịch vụ'}`
+        );
+    }
+    if (debts.status === 'rejected') {
+        state.calcErrors.push(
+            `Không thể tải nghĩa vụ nợ (Obligations): ${debts.reason?.message || 'Lỗi dịch vụ'}`
+        );
+    }
+
     // Review detail contains dossier, incomeSummary and transactions.
     if (
         review.status !== 'fulfilled' ||
         !review.value ||
         !review.value.dossier
     ) {
-        setNotice(
-            `Unable to load review detail: ${
-                review.reason?.message || 'Invalid response'
-            }`,
-            true
-        );
-
+        const msg = `Unable to load review detail: ${
+            review.reason?.message || 'Invalid response'
+        }`;
+        setNotice(msg, true);
+        state.calcErrors.unshift(msg);
         render();
         return;
     }
@@ -559,7 +637,7 @@ function saveNotes() {
     }
 }
 
-// Submit dossier to Checker
+// Submit dossier to Checker with If-Match and 403/412/5xx handling
 async function submit() {
     if (
         !state.dossier ||
@@ -572,7 +650,7 @@ async function submit() {
     const dossier = state.dossier;
 
     const confirmed = window.confirm(
-        `Submit ${dossier.applicationId || dossier.id} to Checker? This will change the case status. Maker notes are NOT sent to Backend.`
+        `Submit ${dossier.applicationId || dossier.id} to Checker? This will change the case status and lock the snapshot. Maker notes are NOT sent to Backend.`
     );
 
     if (!confirmed) return;
@@ -580,13 +658,10 @@ async function submit() {
     state.busy = true;
     render();
 
+    const ifMatch = dossier.etag ?? dossier.version ?? '';
+
     try {
-        const result = await apiRequest(
-            `/dossiers/${encodeURIComponent(dossier.id)}/submit`,
-            {
-                method: 'POST'
-            }
-        );
+        const result = await submitDossier(dossier.id, ifMatch);
 
         if (
             String(result?.status || '').toUpperCase() !==
@@ -604,10 +679,35 @@ async function submit() {
         );
 
     } catch (error) {
-        setNotice(
-            `Unable to submit case: ${error.message}`,
-            true
-        );
+        if (error.status === 403) {
+            const msg = '403 Forbidden: Bạn không có quyền gửi hồ sơ này. Vui lòng kiểm tra lại vai trò Maker.';
+            setNotice(msg, true);
+            setWarning([msg], {
+                type: 'error',
+                title: '403 Forbidden'
+            });
+        } else if (error.status === 412) {
+            const msg = '412 Precondition Failed: Hồ sơ đã bị thay đổi ở phiên khác. Vui lòng tải lại trang trước khi gửi.';
+            setNotice(msg, true);
+            setWarning([msg], {
+                type: 'error',
+                title: '412 Precondition Failed'
+            });
+        } else if (error.status >= 500) {
+            const msg = `Dịch vụ tính toán/xử lý trình duyệt đang gặp sự cố (${error.status}): ${error.message}`;
+            setNotice(msg, true);
+            setWarning([msg], {
+                type: 'error',
+                title: 'Lỗi hệ thống khi trình duyệt'
+            });
+        } else {
+            const msg = `Unable to submit case: ${error.message}`;
+            setNotice(msg, true);
+            setWarning([msg], {
+                type: 'error',
+                title: 'Trình duyệt thất bại'
+            });
+        }
     } finally {
         state.busy = false;
         render();

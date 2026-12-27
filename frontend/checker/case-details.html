@@ -127,7 +127,7 @@
                             <div class="info-grid">
 
                                 <div class="info-item">
-                                    <span>Customer Name</span>
+                                    <span>Applicant ID</span>
                                     <strong id="customerName">—</strong>
                                 </div>
 
@@ -145,9 +145,18 @@
                                     <span>Bank Code</span>
                                     <strong id="bankCode">—</strong>
                                 </div>
+                                
+                                <div class="info-item">
+                                    <span>Submitted Analysis Version</span>
+                                    <strong id="submittedAnalysisVersion">—</strong>
+                                </div>
+
+                                <div class="info-item">
+                                    <span>Frozen At</span>
+                                    <strong id="frozenAt">—</strong>
+                                </div>
 
                             </div>
-
                         </section>
 
                         <!-- LOAN INFORMATION -->
@@ -567,6 +576,7 @@
                             <i data-lucide="arrow-right"></i>
 
                         </a>
+                        <button type="button" id="reopenCaseBtn" class="secondary-btn" hidden>Reopen Case</button>
 
                     </div>
 
@@ -574,5 +584,17 @@
             </div>
         </main>
     </div>
+    <dialog id="reopenModal">
+        <form id="reopenForm" method="dialog">
+            <h3>Reopen Case</h3>
+            <p>Nhập lý do mở lại hồ sơ để Maker tiếp tục chỉnh sửa:</p>
+            <textarea id="reopenReason" rows="4" required placeholder="Nhập lý do reopen (bắt buộc)..."></textarea>
+            <p id="reopenError" style="color:#b91c1c;" hidden></p>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+                <button type="button" id="cancelReopenBtn">Cancel</button>
+                <button type="submit" id="confirmReopenBtn">Confirm Reopen</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>

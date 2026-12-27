@@ -1,4 +1,4 @@
-import { apiRequest } from "../services/api.js";
+import { apiRequest, reopenDossier } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
@@ -10,6 +10,7 @@ const refresh = $("refreshBtn");
 const placeholder = "—";
 let requestNumber = 0;
 let cases = [];
+let currentDossier = null;
 let listLoading = false;
 
 const fields = [
@@ -17,10 +18,12 @@ const fields = [
     "customerName", "customerId", "applicationId", "bankCode",
     "loanAmount", "loanTerm", "loanProduct", "declaredIncome",
     "submittedBy", "submittedDate", "assignedChecker",
-    "submissionVersion", "totalDocuments", "acceptedDocuments",
+    "submissionVersion", "submittedAnalysisVersion", "frozenAt",
+    "totalDocuments", "acceptedDocuments",
     "pendingDocuments", "flaggedDocuments",
     "eligibleIncome", "verifiedMonths", "requiredMonths", "incomeGate"
 ];
+
 const assessmentLabels = {
     POLICY_MET: { text: "Đạt chính sách", cls: "policy-met" },
     POLICY_EXCEPTION: { text: "Ngoại lệ chính sách", cls: "policy-exception" },
@@ -44,6 +47,7 @@ function renderAssessment(item, incomeSummary = null) {
     el.textContent = info.text;
     el.className = `assessment-badge ${info.cls}`;
 }
+
 function setText(id, value) {
     const element = $(id);
     if (element) element.textContent = value == null || value === "" ? placeholder : String(value);
@@ -61,6 +65,17 @@ function date(value) {
         new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(parsed);
 }
 
+function dateTime(value) {
+    if (!value) return placeholder;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? placeholder :
+        new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Ho_Chi_Minh",
+            dateStyle: "short",
+            timeStyle: "medium"
+        }).format(parsed);
+}
+
 function statusLabel(value) {
     const labels = {
         PENDING_APPROVAL: "Pending Approval",
@@ -68,6 +83,7 @@ function statusLabel(value) {
         IN_REVIEW: "In Review",
         CHANGES_REQUESTED: "Changes Requested",
         RETURNED: "Returned",
+        REOPENED: "Reopened",
         APPROVED: "Approved",
         REJECTED: "Rejected",
         SUBMITTED: "Submitted",
@@ -115,6 +131,7 @@ function writeSelection(item) {
 }
 
 function clearDetails() {
+    currentDossier = null;
     resetDocumentReview();
     fields.forEach(id => setText(id, placeholder));
     $("caseStatus").className = "status-badge";
@@ -122,6 +139,8 @@ function clearDetails() {
     link.removeAttribute("href");
     link.setAttribute("aria-disabled", "true");
     link.tabIndex = -1;
+    const reopenBtn = $("reopenCaseBtn");
+    if (reopenBtn) reopenBtn.hidden = true;
     $("detailsStep").classList.remove("completed");
     setText("detailsStepStatus", "Not selected");
     setText("documentMessage", "Select a case to load documents.");
@@ -131,12 +150,18 @@ function clearDetails() {
 }
 
 function renderDossier(item) {
+    currentDossier = item;
     const version = item.version == null ? placeholder : "V" + item.version;
+    const analysisVersion = item.submittedAnalysisVersion == null
+        ? placeholder
+        : "V" + item.submittedAnalysisVersion;
+
     setText("caseId", item.externalCaseId || item.id);
-    setText("caseCustomer", item.applicantName);
+    setText("caseCustomer", item.applicantId);
     setText("caseVersion", version);
     setText("caseStatus", statusLabel(item.status));
-    const status = String(item.status || "");
+
+    const status = String(item.status || "").toUpperCase();
     const style = ({
         PENDING_APPROVAL: "status-pending",
         PENDING_REVIEW: "status-pending",
@@ -144,11 +169,13 @@ function renderDossier(item) {
         IN_REVIEW: "status-review",
         CHANGES_REQUESTED: "status-returned",
         RETURNED: "status-returned",
+        REOPENED: "status-returned",
         APPROVED: "status-approved",
         REJECTED: "status-rejected"
     })[status] || "";
     $("caseStatus").className = `status-badge ${style}`;
-    setText("customerName", item.applicantName);
+
+    setText("customerName", item.applicantId);
     setText("customerId", item.applicantId);
     setText("applicationId", item.applicationId);
     setText("bankCode", item.bankCode);
@@ -160,6 +187,15 @@ function renderDossier(item) {
     setText("submittedDate", date(item.submittedAt));
     setText("assignedChecker", item.checkerId);
     setText("submissionVersion", version);
+    setText("submittedAnalysisVersion", analysisVersion);
+    setText("frozenAt", dateTime(item.frozenAt));
+
+    const reopenBtn = $("reopenCaseBtn");
+    if (reopenBtn) {
+        const canReopen = ["PENDING_APPROVAL", "PENDING_REVIEW", "APPROVED", "REJECTED", "COMPLETED"].includes(status);
+        reopenBtn.hidden = !canReopen;
+    }
+
     $("detailsStep").classList.add("completed");
     setText("detailsStepStatus", "Opened");
 
@@ -180,20 +216,23 @@ function resetHistory(message) {
     $("historyTable").hidden = true;
     setText("historyMessage", message);
 }
+
 function validHistory(events) {
     return Array.isArray(events) && events.every(e => e && typeof e === "object" && !Array.isArray(e));
 }
+
 function historyDate(value) {
     if (!value || !Number.isFinite(Date.parse(value))) return placeholder;
     return new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "medium"
     }).format(new Date(value));
 }
+
 function renderHistory(events, source) {
     if (!validHistory(events)) throw new Error("Invalid review history response");
     resetHistory(events.length ? events.length + " recorded event(s) · " + source + "." : "No review history recorded.");
     if (!events.length) return;
-    for (const event of [...events].sort((a,b) => (Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0))) {
+    for (const event of [...events].sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0))) {
         const row = document.createElement("tr");
         for (const v of [event.action, event.actorId, event.actorRole, historyDate(event.timestamp), event.note]) {
             const cell = document.createElement("td");
@@ -204,6 +243,7 @@ function renderHistory(events, source) {
     }
     $("historyTable").hidden = false;
 }
+
 function renderIncome(summary, id) {
     if (!summary || typeof summary !== "object" || Array.isArray(summary) || (summary.dossierId && summary.dossierId !== id)) {
         setText("incomeMessage", "Income summary unavailable from review detail.");
@@ -215,6 +255,7 @@ function renderIncome(summary, id) {
     setText("incomeGate", summary.dmnGateStatus);
     setText("incomeMessage", summary.dmnGateMessage || "Income summary returned by the backend.");
 }
+
 async function loadHistory(base, reviewDetail, ticket) {
     resetHistory("Loading review history...");
     try {
@@ -285,7 +326,7 @@ async function loadCase(id, expectedVersion = null) {
                 ...summary.warnings
             ].join(" "));
         } else setText("documentMessage", "Document summary unavailable.");
-        if (location.hash === "#documentSection") $("documentSection").scrollIntoView({block:"start"});
+        if (location.hash === "#documentSection") $("documentSection").scrollIntoView({ block: "start" });
         await historyRequest;
     } catch (error) {
         if (ticket !== requestNumber) return;
@@ -312,7 +353,7 @@ async function loadCases() {
         cases = data.filter(item => item && item.id && item.status !== "DRAFT");
         select.replaceChildren(new Option("Select a case", ""));
         for (const item of cases) {
-            const label = [item.externalCaseId || item.id, item.applicantName, statusLabel(item.status)].filter(Boolean).join(" · ");
+            const label = [item.externalCaseId || item.id, item.applicantId, statusLabel(item.status)].filter(Boolean).join(" · ");
             select.add(new Option(label, item.id));
         }
         select.disabled = !cases.length;
@@ -336,6 +377,63 @@ async function loadCases() {
     }
 }
 
+function setupReopenModal() {
+    const reopenBtn = $("reopenCaseBtn");
+    const reopenModal = $("reopenModal");
+    const reopenForm = $("reopenForm");
+    const reopenReason = $("reopenReason");
+    const reopenError = $("reopenError");
+    const cancelBtn = $("cancelReopenBtn");
+    const confirmBtn = $("confirmReopenBtn");
+
+    if (!reopenBtn || !reopenModal || !reopenForm) return;
+
+    reopenBtn.addEventListener("click", () => {
+        if (!currentDossier) return;
+        reopenReason.value = "";
+        reopenError.hidden = true;
+        reopenModal.showModal();
+    });
+
+    cancelBtn?.addEventListener("click", () => {
+        reopenModal.close();
+    });
+
+    reopenForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!currentDossier) return;
+
+        const reason = reopenReason.value.trim();
+        if (!reason) {
+            reopenError.textContent = "Vui lòng nhập lý do reopen.";
+            reopenError.hidden = false;
+            return;
+        }
+
+        const ifMatch = currentDossier.etag ?? currentDossier.version ?? "";
+        confirmBtn.disabled = true;
+        reopenError.hidden = true;
+
+        try {
+            await reopenDossier(currentDossier.id, reason, ifMatch);
+            reopenModal.close();
+            setMessage("Hồ sơ đã được reopen thành công.");
+            await loadCase(currentDossier.id);
+        } catch (error) {
+            if (error.status === 403) {
+                reopenError.textContent = "403 Forbidden: Bạn không có quyền reopen hồ sơ này.";
+            } else if (error.status === 412) {
+                reopenError.textContent = "412 Precondition Failed: Phiên bản hồ sơ đã thay đổi. Vui lòng tải lại trang.";
+            } else {
+                reopenError.textContent = error.message || "Không thể reopen hồ sơ.";
+            }
+            reopenError.hidden = false;
+        } finally {
+            confirmBtn.disabled = false;
+        }
+    });
+}
+
 async function initialize() {
     try {
         if (!(await requireRole("checker"))) return;
@@ -351,8 +449,13 @@ async function initialize() {
         setText("checkerName", "Checker");
     });
     initializeDocumentReview();
+    setupReopenModal();
     select.addEventListener("change", () => {
-        if(location.hash==="#documentSection"){const url=new URL(location.href);url.hash="";history.replaceState(null,"",url);}
+        if (location.hash === "#documentSection") {
+            const url = new URL(location.href);
+            url.hash = "";
+            history.replaceState(null, "", url);
+        }
         loadCase(select.value);
     });
     refresh.addEventListener("click", loadCases);

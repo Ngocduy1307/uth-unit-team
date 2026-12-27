@@ -38,12 +38,14 @@
                 <section class="panel">
                     <h2><i data-lucide="user-round"></i> Case Information</h2>
                     <dl class="detail-list">
-                        <div><dt>Customer</dt><dd id="customerName">—</dd></div>
+                        <div><dt>Applicant ID</dt><dd id="customerName">—</dd></div>
                         <div><dt>Customer ID</dt><dd id="customerId">—</dd></div>
                         <div><dt>Application Type</dt><dd id="loanProduct">—</dd></div>
                         <div><dt>Requested Amount</dt><dd id="loanAmount">—</dd></div>
                         <div><dt>Loan Term</dt><dd id="loanTerm">—</dd></div>
                         <div><dt>Created Date</dt><dd id="createdDate">—</dd></div>
+                        <div><dt>Submitted Analysis Version</dt><dd id="submittedAnalysisVersion">Not available</dd></div>
+                        <div><dt>Frozen At</dt><dd id="frozenAt">Not frozen</dd></div>
                     </dl>
                 </section>
 
@@ -85,7 +87,10 @@
                 </div>
             </div>
 
-            <div id="warningBox" class="warning-box" role="alert"><i data-lucide="triangle-alert"></i><span id="warningText">Select a case to review.</span></div>
+            <div id="warningBox" class="submission-alert is-warning" role="alert" hidden>
+                <strong id="warningTitle">Hồ sơ chưa đủ điều kiện trình duyệt</strong>
+                <ul id="warningList"></ul>
+            </div>
 
             <section class="panel notes-panel">
                 <h2><i data-lucide="square-pen"></i> Maker Notes <span class="muted-title">(Optional)</span></h2>

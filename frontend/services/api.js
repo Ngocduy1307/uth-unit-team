@@ -2,6 +2,14 @@ import { getTabToken } from "../auth-config.js?v=20261214c";
 
 const API_BASE_URL = "http://localhost:8080/api/v1";
 
+function withIfMatch(ifMatch) {
+    if (ifMatch == null || ifMatch === "") return {};
+    const value = String(ifMatch).trim();
+    return {
+        "If-Match": value.startsWith('"') ? value : `"${value}"`
+    };
+}
+
 export async function apiRequest(endpoint, options = {}) {
     const token = getTabToken();
 
@@ -30,15 +38,21 @@ export async function apiRequest(endpoint, options = {}) {
     const result = await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw new Error(
+        const error = new Error(
             result?.message || `HTTP Error: ${response.status}`
         );
+        error.status = response.status;
+        error.data = result;
+        throw error;
     }
 
     if (result?.success === false) {
-        throw new Error(
+        const error = new Error(
             result.message || "API request failed"
         );
+        error.status = response.status;
+        error.data = result;
+        throw error;
     }
 
     return result?.data ?? result;
@@ -113,24 +127,35 @@ export function fetchDossierReviewDetail(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/review-detail`);
 }
 
-export function submitDossier(dossierId) {
+export function submitDossier(dossierId, ifMatch = "") {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/submit`, {
         method: "POST",
+        headers: withIfMatch(ifMatch),
         body: JSON.stringify({})
     });
 }
 
-export function approveDossier(dossierId, comment = "") {
+export function approveDossier(dossierId, comment = "", ifMatch = "") {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/approve`, {
         method: "POST",
+        headers: withIfMatch(ifMatch),
         body: JSON.stringify({ comment })
     });
 }
 
-export function rejectDossier(dossierId, comment) {
+export function rejectDossier(dossierId, comment, ifMatch = "") {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/reject`, {
         method: "POST",
+        headers: withIfMatch(ifMatch),
         body: JSON.stringify({ comment })
+    });
+}
+
+export function reopenDossier(dossierId, reason, ifMatch = "") {
+    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/reopen`, {
+        method: "POST",
+        headers: withIfMatch(ifMatch),
+        body: JSON.stringify({ reason })
     });
 }
 
@@ -156,6 +181,7 @@ export function fetchBankCredits(dossierId, month = "", category = "") {
 export function fetchIncomeReconciliation(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/income-sources/reconciliation`);
 }
+
 export function fetchObligations(dossierId) {
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/obligations`);
 }
