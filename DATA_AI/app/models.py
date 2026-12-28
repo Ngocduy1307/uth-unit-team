@@ -15,14 +15,12 @@ class Case(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     external_case_id: Mapped[str] = mapped_column(String(100), unique=True)
     bank_id: Mapped[str] = mapped_column(String(100), index=True)
-    bank_organization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), nullable=True, index=True)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer_profiles.id", ondelete="RESTRICT"), nullable=True, index=True)
     analysis_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(40), default="DRAFT")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     documents: Mapped[list["Document"]] = relationship(back_populates="case", cascade="save-update, merge")
     transactions: Mapped[list["Transaction"]] = relationship(back_populates="case", cascade="save-update, merge")
-    __table_args__ = (ForeignKeyConstraint(["customer_id", "bank_organization_id"], ["customer_profiles.id", "customer_profiles.bank_id"], name="fk_cases_customer_bank_scope"),)
 
 class Document(Base):
     __tablename__ = "documents"
@@ -170,17 +168,18 @@ Index("uq_processing_results_document_version", ProcessingResult.document_id,
       postgresql_where=ProcessingResult.document_id.isnot(None))
 
 class ApplicantSubmission(Base):
-    """Immutable snapshot of customer-entered form data; schema is versioned by Backend."""
+    """Immutable Maker-entered snapshot; physically stored in case_history."""
     __tablename__ = "applicant_submissions"
     id: Mapped[uuid.UUID] = uuid_pk()
     case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), index=True)
     applicant_ref: Mapped[str] = mapped_column(String(120), index=True)
+    submission_version_no: Mapped[int | None] = mapped_column(Integer, nullable=True)  # allocated by V29
     form_version: Mapped[str] = mapped_column(String(40), default="1")
     form_data: Mapped[dict] = mapped_column(ApplicantFormJSON(), default=dict)
     consent_reference: Mapped[str | None] = mapped_column(String(160), nullable=True)
     submitted_by: Mapped[str] = mapped_column(String(120), default="backend")
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    __table_args__ = (UniqueConstraint("case_id", "applicant_ref", "form_version", name="uq_applicant_submission_version"),)
+    __table_args__ = (UniqueConstraint("case_id", "applicant_ref", "submission_version_no", name="uq_v29_submission_revision"),)
 
 class ExportJob(Base):
     __tablename__ = "export_jobs"
@@ -270,35 +269,13 @@ class EarningMatchCandidate(Base):
 
 
 # Customer, staff, access-control and configurable-form domain. Authentication is owned by Backend/SSO.
-class BankOrganization(Base):
-    __tablename__ = "bank_organizations"
-    id: Mapped[uuid.UUID] = uuid_pk()
-    bank_code: Mapped[str] = mapped_column(String(80), unique=True)
-    bank_name: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-class BankBranch(Base):
-    __tablename__ = "bank_branches"
-    id: Mapped[uuid.UUID] = uuid_pk()
-    bank_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), index=True)
-    branch_code: Mapped[str] = mapped_column(String(80))
-    branch_name: Mapped[str] = mapped_column(String(200))
-    address: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    __table_args__ = (UniqueConstraint("bank_id", "branch_code", name="uq_bank_branch_code"),)
-
 class StaffUser(Base):
     __tablename__ = "staff_users"
     id: Mapped[uuid.UUID] = uuid_pk()
-    bank_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), nullable=True, index=True)
-    branch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_branches.id", ondelete="SET NULL"), nullable=True)
     employee_code: Mapped[str] = mapped_column(String(80), unique=True)
     full_name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(254), unique=True)
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    staff_type: Mapped[str] = mapped_column(String(30), default="BANK_STAFF")
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
     external_identity_id: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -338,7 +315,8 @@ class StaffRoleAssignmentHistory(Base):
     __tablename__ = "staff_role_assignment_history"
     id: Mapped[uuid.UUID] = uuid_pk()
     staff_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("staff_users.id", ondelete="RESTRICT"), index=True)
-    role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("access_roles.id", ondelete="RESTRICT"), index=True)
+    role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    historical_role_code: Mapped[str] = mapped_column(String(60))
     action: Mapped[str] = mapped_column(String(20))  # ASSIGNED / REVOKED
     changed_by_external_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -347,7 +325,6 @@ class StaffRoleAssignmentHistory(Base):
 class CustomerProfile(Base):
     __tablename__ = "customer_profiles"
     id: Mapped[uuid.UUID] = uuid_pk()
-    bank_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="RESTRICT"), nullable=True, index=True)
     customer_code: Mapped[str] = mapped_column(String(100), unique=True)
     external_identity_id: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True)
     full_name: Mapped[str] = mapped_column(EncryptedName())
@@ -420,7 +397,7 @@ class FormDefinition(Base):
     form_code: Mapped[str] = mapped_column(String(80), index=True)
     form_name: Mapped[str] = mapped_column(String(160))
     version: Mapped[str] = mapped_column(String(40))
-    audience: Mapped[str] = mapped_column(String(30), default="CUSTOMER")
+    audience: Mapped[str] = mapped_column(String(30), default="MAKER")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     definition_json: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True)
@@ -445,9 +422,10 @@ class FormFieldDefinition(Base):
 class ManagementAuditLog(Base):
     __tablename__ = "management_audit_logs"
     id: Mapped[uuid.UUID] = uuid_pk()
-    bank_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_organizations.id", ondelete="SET NULL"), nullable=True, index=True)
+    bank_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     actor_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_users.id", ondelete="SET NULL"), nullable=True, index=True)
     actor_external_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    actor_role: Mapped[str | None] = mapped_column(String(40), nullable=True)
     action: Mapped[str] = mapped_column(String(100))
     target_type: Mapped[str] = mapped_column(String(80))
     target_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
@@ -621,7 +599,6 @@ class DocumentSecurityEvent(Base):
     recorded_by: Mapped[str] = mapped_column(String(160))
 
 # Composite unique indexes required as referenced keys by V8 tenant-consistency FKs.
-Index("uq_customer_profiles_id_bank", CustomerProfile.id, CustomerProfile.bank_id, unique=True)
 Index("uq_cases_id_customer", Case.id, Case.customer_id, unique=True)
 
 
@@ -853,8 +830,8 @@ Index("uq_case_governance_superseded_per_version", CaseGovernanceEvent.version_i
 
 
 class CaseAuditEntry(Base):
-    """Append-only, per-case hash-chained audit ledger for governance actions."""
-    __tablename__ = "case_audit_entries"
+    """Append-only per-case chain view over the unified case_audit_entries table."""
+    __tablename__ = "case_audit_chain"
     id: Mapped[uuid.UUID] = uuid_pk()
     case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id", ondelete="RESTRICT"), nullable=False)
     bank_id: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -1452,3 +1429,64 @@ class DocumentReplacement(Base):
         ForeignKeyConstraint(["old_document_id","case_id"], ["documents.id","documents.case_id"], ondelete="RESTRICT"),
         ForeignKeyConstraint(["new_document_id","case_id"], ["documents.id","documents.case_id"], ondelete="RESTRICT"),
     )
+
+
+# V29 mapped compatibility views. No independent physical storage.
+# Do not call Base.metadata.create_all(); Flyway owns schema and view triggers.
+V29_COMPATIBILITY_VIEWS = frozenset({
+    "applicant_submissions", "audit_events", "customer_declaration_revisions",
+    "case_audit_chain", "management_audit_logs", "staff_role_assignment_history",
+    "consent_events", "case_scope_consent_attestations", "customer_household_profiles",
+    "customer_expense_declarations", "customer_liability_declarations", "customer_salary_accounts",
+})
+for _name in V29_COMPATIBILITY_VIEWS:
+    Base.metadata.tables[_name].info["is_compatibility_view"] = True
+
+# V30 physical domain groups; these ORM names are writable SQL views.
+V30_COMPATIBILITY_VIEWS = V29_COMPATIBILITY_VIEWS | frozenset({
+    "customer_profiles",
+    "customer_addresses",
+    "customer_employments",
+    "form_definitions",
+    "form_field_definitions",
+    "source_inventory",
+    "field_mapping_registry",
+    "permissions",
+    "processing_results",
+    "pipeline_runs",
+    "data_quality_issues",
+    "ocr_field_corrections",
+    "document_security_events",
+    "document_replacements",
+    "export_jobs",
+    "payroll_evidence",
+    "income_ledger_months",
+    "earning_match_candidates",
+    "evidence_manifest_entries",
+    "transaction_duplicate_candidates",
+    "evidence_reconciliation_runs",
+    "evidence_review_decisions",
+    "case_analysis_versions",
+    "case_governance_events",
+    "case_override_requests",
+    "case_override_events",
+    "case_override_application_receipts",
+    "loan_applications",
+    "case_workflow_bindings",
+    "workflow_outbox_events",
+    "workflow_inbox_events",
+    "case_evidence_requests",
+    "case_resubmissions",
+    "case_workflow_reopens",
+    "case_workflow_release_gates",
+    "case_workflow_export_packages",
+    "case_input_declaration_revisions",
+    "case_input_declaration_evidence_links",
+    "case_input_review_decisions",
+    "case_financial_input_bundles",
+    "case_proposed_schedule_references",
+    "case_business_engine_receipts",
+})
+for _name in V30_COMPATIBILITY_VIEWS:
+    if _name in Base.metadata.tables:
+        Base.metadata.tables[_name].info["is_compatibility_view"] = True

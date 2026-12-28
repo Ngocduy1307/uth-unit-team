@@ -1,0 +1,234 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="UNITV31DecisionDefinitions" name="UNIT V31 routing" namespace="urn:unit:camunda:v31">
+  <decision id="dmn_scope_and_consent_check" name="dmn_scope_and_consent_check">
+    <decisionTable id="dmn_scope_and_consent_check_table" hitPolicy="FIRST">
+      <input id="dmn_scope_and_consent_check_input0" label="scopeStatus">
+        <inputExpression id="dmn_scope_and_consent_check_expr0" typeRef="string">
+          <text>scopeStatus</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_scope_and_consent_check_input1" label="consentStatus">
+        <inputExpression id="dmn_scope_and_consent_check_expr1" typeRef="string">
+          <text>consentStatus</text>
+        </inputExpression>
+      </input>
+      <output id="dmn_scope_and_consent_check_out" name="scopeConsentDecision" typeRef="string"/>
+      <rule id="dmn_scope_and_consent_check_rule0">
+        <inputEntry id="dmn_scope_and_consent_check_r0_i0">
+          <text>"OUT_OF_SCOPE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_scope_and_consent_check_r0_i1">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_scope_and_consent_check_r0_o">
+          <text>"OUT_OF_SCOPE"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_scope_and_consent_check_rule1">
+        <inputEntry id="dmn_scope_and_consent_check_r1_i0">
+          <text>"IN_SCOPE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_scope_and_consent_check_r1_i1">
+          <text>"GRANTED"</text>
+        </inputEntry>
+        <outputEntry id="dmn_scope_and_consent_check_r1_o">
+          <text>"VALID"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_scope_and_consent_check_rule2">
+        <inputEntry id="dmn_scope_and_consent_check_r2_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_scope_and_consent_check_r2_i1">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_scope_and_consent_check_r2_o">
+          <text>"NO_CONSENT"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dmn_input_completeness_check" name="dmn_input_completeness_check">
+    <decisionTable id="dmn_input_completeness_check_table" hitPolicy="FIRST">
+      <input id="dmn_input_completeness_check_input0" label="readinessStatus">
+        <inputExpression id="dmn_input_completeness_check_expr0" typeRef="string">
+          <text>readinessStatus</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_input_completeness_check_input1" label="historyStatus">
+        <inputExpression id="dmn_input_completeness_check_expr1" typeRef="string">
+          <text>historyStatus</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_input_completeness_check_input2" label="scheduleValid">
+        <inputExpression id="dmn_input_completeness_check_expr2" typeRef="boolean">
+          <text>scheduleValid</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_input_completeness_check_input3" label="supplementable">
+        <inputExpression id="dmn_input_completeness_check_expr3" typeRef="boolean">
+          <text>supplementable</text>
+        </inputExpression>
+      </input>
+      <output id="dmn_input_completeness_check_out" name="completenessDecision" typeRef="string"/>
+      <rule id="dmn_input_completeness_check_rule0">
+        <inputEntry id="dmn_input_completeness_check_r0_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r0_i1">
+          <text>"SHORT"</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r0_i2">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r0_i3">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_input_completeness_check_r0_o">
+          <text>"SHORT_HISTORY"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_input_completeness_check_rule1">
+        <inputEntry id="dmn_input_completeness_check_r1_i0">
+          <text>"READY_FOR_BUSINESS_ENGINE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r1_i1">
+          <text>"COMPLETE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r1_i2">
+          <text>true</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r1_i3">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_input_completeness_check_r1_o">
+          <text>"COMPLETE"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_input_completeness_check_rule2">
+        <inputEntry id="dmn_input_completeness_check_r2_i0">
+          <text>"INSUFFICIENT_EVIDENCE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r2_i1">
+          <text>"COMPLETE", "UNKNOWN"</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r2_i2">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r2_i3">
+          <text>true</text>
+        </inputEntry>
+        <outputEntry id="dmn_input_completeness_check_r2_o">
+          <text>"MISSING_CAN_SUPPLEMENT"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_input_completeness_check_rule3">
+        <inputEntry id="dmn_input_completeness_check_r3_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r3_i1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r3_i2">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_input_completeness_check_r3_i3">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_input_completeness_check_r3_o">
+          <text>"HOLD"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="dmn_evidence_request_routing" name="dmn_evidence_request_routing">
+    <decisionTable id="dmn_evidence_request_routing_table" hitPolicy="FIRST">
+      <input id="dmn_evidence_request_routing_input0" label="fileStatus">
+        <inputExpression id="dmn_evidence_request_routing_expr0" typeRef="string">
+          <text>fileStatus</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_evidence_request_routing_input1" label="verifyValid">
+        <inputExpression id="dmn_evidence_request_routing_expr1" typeRef="boolean">
+          <text>verifyValid</text>
+        </inputExpression>
+      </input>
+      <input id="dmn_evidence_request_routing_input2" label="completenessDecision">
+        <inputExpression id="dmn_evidence_request_routing_expr2" typeRef="string">
+          <text>completenessDecision</text>
+        </inputExpression>
+      </input>
+      <output id="dmn_evidence_request_routing_out" name="evidenceRequestRoute" typeRef="string"/>
+      <rule id="dmn_evidence_request_routing_rule0">
+        <inputEntry id="dmn_evidence_request_routing_r0_i0">
+          <text>"QUARANTINE"</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r0_i1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r0_i2">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_evidence_request_routing_r0_o">
+          <text>"REPLACE_UNSAFE"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_evidence_request_routing_rule1">
+        <inputEntry id="dmn_evidence_request_routing_r1_i0">
+          <text>"REJECTED"</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r1_i1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r1_i2">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_evidence_request_routing_r1_o">
+          <text>"REPLACE_REJECTED"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_evidence_request_routing_rule2">
+        <inputEntry id="dmn_evidence_request_routing_r2_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r2_i1">
+          <text>false</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r2_i2">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_evidence_request_routing_r2_o">
+          <text>"VERIFY_OWNERSHIP"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_evidence_request_routing_rule3">
+        <inputEntry id="dmn_evidence_request_routing_r3_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r3_i1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r3_i2">
+          <text>"MISSING_CAN_SUPPLEMENT"</text>
+        </inputEntry>
+        <outputEntry id="dmn_evidence_request_routing_r3_o">
+          <text>"SUPPLEMENT"</text>
+        </outputEntry>
+      </rule>
+      <rule id="dmn_evidence_request_routing_rule4">
+        <inputEntry id="dmn_evidence_request_routing_r4_i0">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r4_i1">
+          <text>-</text>
+        </inputEntry>
+        <inputEntry id="dmn_evidence_request_routing_r4_i2">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="dmn_evidence_request_routing_r4_o">
+          <text>"MANUAL_REVIEW"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

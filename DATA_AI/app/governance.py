@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 
-SNAPSHOT_SCHEMA_VERSION = "V10.0.0.2"
+SNAPSHOT_SCHEMA_VERSION = "V10.0.0.4"
 
 
 def _json_value(value: Any) -> Any:
@@ -63,7 +63,7 @@ def verify_version_integrity(version: Any) -> bool:
 
 def require_governance_role(actor_id: str, roles: set[str], expected_role: str) -> None:
     """Enforce strict human-role separation after signed-assertion validation."""
-    if not actor_id or not actor_id.strip() or roles.intersection({"DATA_AI_SERVICE", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF"}):
+    if not actor_id or not actor_id.strip() or roles.intersection({"DATA_AI_SERVICE", "BANK", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF"}):
         raise HTTPException(403, "Governance actions require a dedicated human Maker or Checker identity")
     if {"MAKER", "CHECKER"}.issubset(roles):
         raise HTTPException(403, "A staff identity cannot act as both Maker and Checker")
@@ -231,7 +231,6 @@ def build_case_snapshot(db: Session, case: models.Case) -> tuple[dict, dict]:
 
     case_data = {
         "id": str(case.id), "external_case_id": case.external_case_id, "bank_id": case.bank_id,
-        "bank_organization_id": _json_value(case.bank_organization_id),
         "customer_id": _json_value(case.customer_id),
         "analysis_date": _json_value(case.analysis_date), "status": case.status,
         "created_at": _json_value(case.created_at),

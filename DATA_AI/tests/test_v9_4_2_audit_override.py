@@ -133,13 +133,13 @@ def test_v942_routes_are_published_and_protected_by_internal_auth_contract():
 
 
 def test_v942_orm_tables_and_indexes_align_with_v15_migration():
-    assert models.CaseAuditEntry.__tablename__ == "case_audit_entries"
+    assert models.CaseAuditEntry.__tablename__ == "case_audit_chain"
     assert models.CaseOverrideRequest.__tablename__ == "case_override_requests"
     assert models.CaseOverrideEvent.__tablename__ == "case_override_events"
     request_constraints = {c.name for c in models.CaseOverrideRequest.__table__.constraints}
     assert "uq_case_override_version_proposal" in request_constraints
     expected = {
-        "case_audit_entries": {"ix_case_audit_case_created", "ix_case_audit_case_action"},
+        "case_audit_chain": {"ix_case_audit_case_created", "ix_case_audit_case_action"},
         "case_override_requests": {"ix_case_override_case_created", "ix_case_override_version_created"},
         "case_override_events": {"ix_case_override_event_request_created",
                                   "uq_case_override_requested_per_request", "uq_case_override_terminal_per_request"},
@@ -193,7 +193,7 @@ def test_override_proposal_hash_covers_maker_identity_version_and_evidence_refs(
 def test_postgres_ddl_compiles_for_all_v15_orm_tables():
     from sqlalchemy.schema import CreateTable, CreateIndex
     from sqlalchemy.dialects import postgresql
-    for table_name in ("case_audit_entries", "case_override_requests", "case_override_events"):
+    for table_name in ("case_audit_chain", "case_override_requests", "case_override_events"):
         table = models.Base.metadata.tables[table_name]
         ddl = str(CreateTable(table).compile(dialect=postgresql.dialect()))
         assert f"CREATE TABLE {table_name}" in ddl

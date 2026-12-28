@@ -18,7 +18,7 @@ def verify():
         names=set()
         for c in cases:
             totals["cases"]+=1
-            customer=db.query(m.CustomerProfile).filter_by(id=c.customer_id,bank_id=c.bank_organization_id).one()
+            customer=db.query(m.CustomerProfile).filter_by(id=c.customer_id).one()
             names.add(customer.full_name); totals["customers"]+=1
             raw=db.execute(text("SELECT full_name FROM data_ai.customer_profiles WHERE id=:id"),{"id":customer.id}).scalar_one()
             assert raw.startswith("enc:v1:"); totals["encrypted_names"]+=1

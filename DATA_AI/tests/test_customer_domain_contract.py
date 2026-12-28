@@ -7,7 +7,7 @@ def test_customer_staff_admin_tables_are_mapped():
     expected = {
         "customer_profiles", "customer_addresses", "customer_employments", "loan_applications",
         "staff_users", "access_roles", "staff_user_roles", "management_audit_logs",
-        "bank_organizations", "bank_branches", "form_definitions", "form_field_definitions",
+        "form_definitions", "form_field_definitions",
         "permissions", "role_permissions", "staff_role_assignment_history",
     }
     assert expected.issubset(set(models.Base.metadata.tables))
@@ -58,7 +58,9 @@ def test_every_orm_table_has_a_flyway_create_table_statement():
     import re
     sql = "\n".join(p.read_text(encoding="utf-8") for p in sorted(Path("db/migration").glob("V*.sql")))
     migrated = {name.split(".")[-1] for name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+((?:[a-zA-Z_][\w]*\.)?[a-zA-Z_][\w]*)", sql, re.I)}
-    assert set(models.Base.metadata.tables).issubset(migrated)
+    assert (set(models.Base.metadata.tables) - models.V29_COMPATIBILITY_VIEWS).issubset(migrated)
+    assert "bank_branches" not in models.Base.metadata.tables
+    assert models.V29_COMPATIBILITY_VIEWS.issubset(models.Base.metadata.tables)
 
 
 def test_data_quality_and_lineage_routes_are_exposed():
@@ -140,14 +142,15 @@ def test_v1_1_snapshot_is_allowlisted_not_full_legacy_profile():
     assert '"dependents_count": customer.dependents_count' not in source
 
 
-def test_case_scope_rejects_cross_bank_access():
+def test_case_scope_is_single_workspace_for_humans_and_scoped_for_services():
     import pytest
     from types import SimpleNamespace
     from fastapi import HTTPException
     from app.main import _assert_case_bank_scope
     case = SimpleNamespace(bank_id="BANK-A")
+    _assert_case_bank_scope(case, "staff-1", "MAKER", "UNIT")
     with pytest.raises(HTTPException) as exc:
-        _assert_case_bank_scope(case, "staff-1", "MAKER", "BANK-B")
+        _assert_case_bank_scope(case, "svc-1", "DATA_AI_SERVICE", "BANK-B")
     assert exc.value.status_code == 404
     _assert_case_bank_scope(case, "svc-1", "DATA_AI_SERVICE", "BANK-A")
 

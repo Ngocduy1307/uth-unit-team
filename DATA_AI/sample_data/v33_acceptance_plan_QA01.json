@@ -1,0 +1,1308 @@
+{
+  "dataset": "V33_SYNTHETIC_100",
+  "namespace": "DEMO-V33-QA01",
+  "scope": "UNIT",
+  "count": 100,
+  "cases": [
+    {
+      "case_id": "619bd211-06b0-5460-a9cd-4b1a041bd04e",
+      "external_case_id": "DEMO-V33-QA01-CASE-001",
+      "documents": {
+        "phiếu_lương.pdf": "4b6a8c2df94abd992ba511da89150d63f629b61b49a18558eb740c4ac5977808",
+        "sao_kê.pdf": "54e69696af31e0576ca89ad94ed587d569f3e92e953480b44b032c175f42ac1b",
+        "sao_kê.csv": "f433e2a3d984aefd43472aa5afdf2e76df114e816f904330940472918471ab95",
+        "chi_phí.pdf": "bf091cac3567966466eafd8c7c50ef1b0e777602e816339dc6c69f7fd4ecc867",
+        "nghĩa_vụ_nợ.pdf": "cb0197349a6e9ab7f6846dced882e5e56384f58be3bf1aea4e7e11c0498c167b"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "58393751-7e02-5758-b098-363cfff66dd0",
+      "external_case_id": "DEMO-V33-QA01-CASE-002",
+      "documents": {
+        "phiếu_lương.pdf": "02a4a6235cd74f956076c0112b035e6fb21198fe975bb99293abc801d970521d",
+        "sao_kê.pdf": "03efa4bd65fbffe35bba5e70550e57f1c4d6f143729c519fa29ef7e740847b79",
+        "sao_kê.csv": "656827d6e6c4da5a82cdf2a55848b1a3e0cad8cd8debe1dba440f536e618ab25",
+        "chi_phí.pdf": "5c44e4c31f98a1d8ca9a782318a7ec10ea0c41f5934239accae6e67e06dc3113",
+        "nghĩa_vụ_nợ.pdf": "9ef9fbe097b3bae604069d1d3801a7f453b27d76a78cb29cda865dee15eeda9b"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "3091d261-491e-571b-8207-0975a0854558",
+      "external_case_id": "DEMO-V33-QA01-CASE-003",
+      "documents": {
+        "phiếu_lương.pdf": "b3491e5109dcde73dafbb9ce02067d6a169d2423c9ef4da2910e17f3bfe0f2e8",
+        "sao_kê.pdf": "9922354d177f67bb043fb70c7d7bb080fa1fadd01bc489ec6a2c06df30170be9",
+        "sao_kê.csv": "374a79beb31ba6220517cc2cba38b9be44db6cb2a2a3d9ea86ea6d9bd5859a8b",
+        "chi_phí.pdf": "fef13fcc31e9c6e73e065e777822713600cee35d6fa3b924c0cfd69c8952c7b0",
+        "nghĩa_vụ_nợ.pdf": "5c9b540358aab92cfbbee7d93fdf2101d664360c50e5bb7b9089e8b7ca6e9ff3"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "29a938ff-5133-5c74-8a8f-1a99319a66fb",
+      "external_case_id": "DEMO-V33-QA01-CASE-004",
+      "documents": {
+        "phiếu_lương.pdf": "96afb6ab880879ea2f0e97effff2b1fdde521c8662c4b9b273eb8aa2d9baf787",
+        "sao_kê.pdf": "e5f6c21a409e6252b3738220cffd73c1ca67996738a902b3dcf7ca6fbb3f8499",
+        "sao_kê.csv": "db8b5736ae4d238d36b6cae4d8255b5ff55b6898c8eb3807e2d5cfcafb119779",
+        "chi_phí.pdf": "08632eb483ccc70055121fbc5fb8d48949a1b4e94dc292fff1f5871014112ff2",
+        "nghĩa_vụ_nợ.pdf": "18fc00f4681f3996bdb53632b3229d4975c02c47d2b4a86814a43f0b4b67307d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "1254d3bd-c230-5b9a-bdb6-fcb0d9693ac4",
+      "external_case_id": "DEMO-V33-QA01-CASE-005",
+      "documents": {
+        "phiếu_lương.pdf": "1f56c379c1268a18fe52c587e932977ab244b962a47c549a49374f55389ef347",
+        "sao_kê.pdf": "29cf51eacb88cae089a4f82e262342c1e712482b6a83b0d0950d1f01e3944490",
+        "sao_kê.csv": "17a62acc51f35ff51575e8f09cb0a6b0ff051cdf3feac622dc4e314d3af5091d",
+        "chi_phí.pdf": "5a909fabfd1ed7fc5aae1a0d5c3177f709dd86b2320454777e6f9c2abefd05ad",
+        "nghĩa_vụ_nợ.pdf": "2d57f38f655b05ec7293971ce73701415defc0e6586d03fea459b87aa280d3ae"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "aa5e5543-cbd3-51dc-86a2-1ad68ce7a6e8",
+      "external_case_id": "DEMO-V33-QA01-CASE-006",
+      "documents": {
+        "phiếu_lương.pdf": "e1a60887c81a6d6d428f4cde7ee5f5e1cc460ccd164aeae1aba2ac5643008698",
+        "sao_kê.pdf": "eba765b5e1e4220f5827514d37a211a20eec81c978a1263637d570647590802a",
+        "sao_kê.csv": "41013919704cb964d743001231f66400e3468ce8de1fe79e102250bde67dc891",
+        "chi_phí.pdf": "50dde19766440a9c0e13056539eb5a1e830fc420a3877854617bb1036fa3243d",
+        "nghĩa_vụ_nợ.pdf": "b74efd685fcb1efc6a9cb304ac32e98fcfb336ec47d867103680495c2287219d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "abef18df-e2d3-5e4d-bf42-398b4030632b",
+      "external_case_id": "DEMO-V33-QA01-CASE-007",
+      "documents": {
+        "phiếu_lương.pdf": "5e6f26b7cf534a57ee8690383b1e9f9d4db95ba48fbd9cfaba3de5032dc13d4a",
+        "sao_kê.pdf": "cda3384569ad5564580e5a3634aaa2dcb735cca10fa4a8f50e6c8411e6af131c",
+        "sao_kê.csv": "fe985ed41c15194128f4285c6511774d67ce9ade809fdc7000e08733a7c335fd",
+        "chi_phí.pdf": "19f4febc0122b2d76ca8fea22e37fa87c3702dcab939d998b428a9eac0857b98",
+        "nghĩa_vụ_nợ.pdf": "55adf8690b287b62d708dbf70075915ecf8ce7a063d3cfd1ccb3f6732a279e47"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "83214bff-782c-5b47-9fdd-d2512ad9e7b1",
+      "external_case_id": "DEMO-V33-QA01-CASE-008",
+      "documents": {
+        "phiếu_lương.pdf": "2fd867509d6975966166bc986850e94259ec2b96f84bafe92a12217f0ffa9ba8",
+        "sao_kê.pdf": "ce785ddbf9d19204460f069b0cff5123c772a7ab6fc4cf73c6f25233dd8c884a",
+        "sao_kê.csv": "d8266bb1e3e1b33671cb3a124e37e90da99ca80b45c904f11c711206c5db6720",
+        "chi_phí.pdf": "d700a2613a831bd04cd66d0211f25d26a5b5f40bfb577bba3e60beb894c0f2d9",
+        "nghĩa_vụ_nợ.pdf": "92a761953e1e2d4398be9efb34691da611cb5b0b4be18889ea80919c3cacbddc"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f64a4ea1-f5d4-5f13-a3ef-196ce093edc7",
+      "external_case_id": "DEMO-V33-QA01-CASE-009",
+      "documents": {
+        "phiếu_lương.pdf": "99536458f31473840c08555c7566b9cf548248fe02fa2a0783ea6f53a569ecf0",
+        "sao_kê.pdf": "9ce4274380808137803cdf8124b69d4f8bc3578ab4f748d5bbfcbce5fb15ad5f",
+        "sao_kê.csv": "36b89daf2aa72042afb554bfb0d1149901e83e0603e8b8074be6c00f0536f706",
+        "chi_phí.pdf": "d319d0beaa4d807b99239c5b215d147d72fccc89b420df4ca281d6967920f067",
+        "nghĩa_vụ_nợ.pdf": "1e4c1849f0894e332b9b1274566dfa9cc7d58e9f2f0227370322e2ccb8e65e6f"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "272b5764-34b6-5276-b00f-07abaf050392",
+      "external_case_id": "DEMO-V33-QA01-CASE-010",
+      "documents": {
+        "phiếu_lương.pdf": "b18355b47e62d3b5da00e7c99cb7d632aadd614b29a7d6c8b6bdf67b25be573c",
+        "sao_kê.pdf": "dc5851ae40f47aaf2492ecc2bd43515dc015369fc1229938231d8056dca88e41",
+        "sao_kê.csv": "6876d737e47ff0aae93daf7da3b30adff93881dedcedfda8978895f31cbfa706",
+        "chi_phí.pdf": "bf5824601d94be17d8ef21f801b1d61ff7ecbb7ef08f9d66756298a25e11da07",
+        "nghĩa_vụ_nợ.pdf": "0043e4e28f85942a31e25d2fcede70b72190657859ddbcb13d608a33b51737e7"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "5d6aba1c-de70-52cd-aa4a-a4112a921032",
+      "external_case_id": "DEMO-V33-QA01-CASE-011",
+      "documents": {
+        "phiếu_lương.pdf": "5dbf54897edb6ea8eb322bc42d9aaf08d22bbc7393cd4ba4ff1582b292722fec",
+        "sao_kê.pdf": "de2416d9cc71e5d31a4eefd89657ddef5586e40000bfdfb8031913de6824c684",
+        "sao_kê.csv": "93462eda63332bd6fd96538a19df30b2164b31e043a41408b571f5cf50c8724f",
+        "chi_phí.pdf": "f562474d5fe3fbfbf7a9ea7b84eb3a0e8f6184f6bd1f2a8cf9943a13dee47286",
+        "nghĩa_vụ_nợ.pdf": "2dd9396cc026411f403dadd272240c50acf8de2ab5b0e0ad2307f9ae06fdfc0f"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "af6d47e0-2c9b-560e-9af5-f15e20fbf6e7",
+      "external_case_id": "DEMO-V33-QA01-CASE-012",
+      "documents": {
+        "phiếu_lương.pdf": "f350c26885fc4bfa93ec6619da12fa121d6501d8af2b8d7291bb074c3b06e37d",
+        "sao_kê.pdf": "631a88c3a31fca4d744f6d0dfa7236cd67c612bf78335bbcbd37373c350a6e70",
+        "sao_kê.csv": "db4d7cff2f5b2ddcfa312616d97358ea1192e2c475a8384cba58d59f1451a2f8",
+        "chi_phí.pdf": "287115ea94de3efc91e71994b919131f52b21c76b2c374d5bfb30aa361c4771e",
+        "nghĩa_vụ_nợ.pdf": "87b3d3271b9a73210cf633e1e4e5f5a9951f4a88fd5d5cad7b53b17d712966f4"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "3dcd1dec-4a50-5c51-916c-3fc56df0bad3",
+      "external_case_id": "DEMO-V33-QA01-CASE-013",
+      "documents": {
+        "phiếu_lương.pdf": "9c8c3e340e7060f770af22fea9c3e02a9b4947cee4bce45b76f301e7b945aaef",
+        "sao_kê.pdf": "f984712461d5f286be9b802b420f9ba36209428523eb420c04ed6a228dbc7e30",
+        "sao_kê.csv": "47d291ce432819131c2540c09ad7981b1a193ae8e9013e1cca0d0d6a899787d3",
+        "chi_phí.pdf": "a2c80ce3d974c105e769665f3cbd0bd8009209e8e57e280db564f4b0e8004d51",
+        "nghĩa_vụ_nợ.pdf": "d0f24e083b89c8c75588298e7b4380fd07fb795ebf19ea24c65cd4758b605413"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "708eacc3-d2bd-522c-894f-d71082324059",
+      "external_case_id": "DEMO-V33-QA01-CASE-014",
+      "documents": {
+        "phiếu_lương.pdf": "3404e7e6ec3e3153d8d7280d4c1f52c0132a6d28a6e6b4b5dfafeb253a517680",
+        "sao_kê.pdf": "271b0b3fcf5f547fb5bcfee98f2c4678a7ee7849dd0acbca38e3419e0f90efe6",
+        "sao_kê.csv": "39fcc453de6fc09f3280fc8254f24037b952e19c11efae9c8010a0af37b97e0e",
+        "chi_phí.pdf": "17a00a7b23d9819757651cd25e6c693daeba9a76e2eb2ad005a555fff96a91c0",
+        "nghĩa_vụ_nợ.pdf": "5476c525e41d622f198621ac699ab045f462aff7e8dd0a5958c69087240355c3"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f53c0aef-bfac-5232-8a86-231a7e8f9943",
+      "external_case_id": "DEMO-V33-QA01-CASE-015",
+      "documents": {
+        "phiếu_lương.pdf": "343f041b9f01af2cfe36995f0aea0ceca8e3155328f44465cec5889e7118e8ee",
+        "sao_kê.pdf": "cbf5316e21ab3695b75e4cdfd79965469d10da1fda9693318c3321cdc2646b46",
+        "sao_kê.csv": "330773021792a7a6e6e636f1186e78dfac9c49d017dfe403b5ded24f746c7464",
+        "chi_phí.pdf": "38288624bcedfe5b15ba5da241da8022f0c9209d1c6cef096b26dc4e72b28bb9",
+        "nghĩa_vụ_nợ.pdf": "f8c96b6c360e65a5a09f9809ef0b7ca31daa9dfe3347b5f73105faf0841307eb"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f2554f32-0722-5baa-b180-ad990d9c3934",
+      "external_case_id": "DEMO-V33-QA01-CASE-016",
+      "documents": {
+        "phiếu_lương.pdf": "ea62b4be91de4fca10c9e469d91f94f870d5255046547c712932817f56209c07",
+        "sao_kê.pdf": "93305a8ba64526357b313d29ac3408f7974a4c8bcae427cb2bb0d9f4fad37152",
+        "sao_kê.csv": "4dcdd57a3c8b2534755f197e85ceed3892e7f57e366d9cc891fe6b0a4ea02be5",
+        "chi_phí.pdf": "f9ee677f24d2a4bd1a928f5aa059cbfcf168b837ac6a2d42d2f26f03ecfcbb34",
+        "nghĩa_vụ_nợ.pdf": "c92164728841fd97c307f6dcb59001f577a8b9d9dd550b3d674dc07d20ecd98c"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "fac5dfcd-ab43-5927-86b0-57a3aa67bf32",
+      "external_case_id": "DEMO-V33-QA01-CASE-017",
+      "documents": {
+        "phiếu_lương.pdf": "8918bdf239af611d1d8f6d399b61768757d44331c2022b18413530625592504f",
+        "sao_kê.pdf": "80da94f9d07f1859f8b5c9ddd6e7133c127a1e1cfbb10c9eb5e877dfc03c03a9",
+        "sao_kê.csv": "a0a3cd029a90e669d0fc5aa67305366cb1b2d0a38ca7530c6475580d2033cbd6",
+        "chi_phí.pdf": "ab4c00d6effc4083725cc9c86bc5c93049acfa1420025dd4d0a93c3f049e47c5",
+        "nghĩa_vụ_nợ.pdf": "c04fb8eef5a7a511fb0998b3382372d95113e1066a7ece7a4af95f63ae778c8d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "c1646323-f0ce-5d9c-8ad4-fe3523afbf69",
+      "external_case_id": "DEMO-V33-QA01-CASE-018",
+      "documents": {
+        "phiếu_lương.pdf": "8ac820a91ccb0958f9e1f917106fd4118afdc96283c5cee5cf9fa74aa4054bf4",
+        "sao_kê.pdf": "db32c6fc764257bdd005ef8492127b8d24cd1a09ffc93378d55185866897b000",
+        "sao_kê.csv": "d77104159ac30f4894f4a6c24da3e9157e5faf27d27afb381aea53e071f15d88",
+        "chi_phí.pdf": "af25253da89c89ece8d0fdc631af03f7a31875c3d9142f9a267007c7120386ac",
+        "nghĩa_vụ_nợ.pdf": "520045e09fac428ae9e94412e1d15dfc0f2a67ed06143da7888f4f77c5aec5bb"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "27ddcaf6-c70f-5972-9765-f2daaf9e31d4",
+      "external_case_id": "DEMO-V33-QA01-CASE-019",
+      "documents": {
+        "phiếu_lương.pdf": "4aee1510548af8f88d772af8384afdf1aef882c4e7bdefe01a64e31086830010",
+        "sao_kê.pdf": "a89b1998972751bb6c6ea38bfd374d032718e7b0669d9feb7c8a5414d90a4bbe",
+        "sao_kê.csv": "c632fce4f60dbb587e0b9293234d0bfaa0b468d95f8946a10efcb61c995e18ca",
+        "chi_phí.pdf": "0b20bd89f0474c805ee0e8c06252023e727d7c8eb614fe4bdb1c88fa661d6885",
+        "nghĩa_vụ_nợ.pdf": "cc4f45103fa5e9454efe2bb89c29b1eedd7862f6714072c71f28dbb42ea17132"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "5ce31dd7-a279-5523-bd7f-fd0e69c748d4",
+      "external_case_id": "DEMO-V33-QA01-CASE-020",
+      "documents": {
+        "phiếu_lương.pdf": "10b870c172a554dacc9825f69c90d18ed6a39a047b84f06ea1fbdd27194cd447",
+        "sao_kê.pdf": "24de22569aa476ea8d7ac867b4f317ef1212ab5323c8ca2d77d401a26cb4fc96",
+        "sao_kê.csv": "5feb90b833f2ece1c57b6ac9d44925636b1a1d7c7a801c6be1afca25f7f512b8",
+        "chi_phí.pdf": "dab9a031727b7f0296eebbc82ce06167155ba5ed748ee225752408e23c73077c",
+        "nghĩa_vụ_nợ.pdf": "b4b2d5c1375a3dcbaaa37ef0c3cc7d7f10bbe037ac37b3935e063ac29d7a819f"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "a1bc0e61-43ed-57a4-bc5c-34237d12f9b6",
+      "external_case_id": "DEMO-V33-QA01-CASE-021",
+      "documents": {
+        "phiếu_lương.pdf": "8935b7affc819ef2fd5857db1f5e356875ab844dad60c378d5726d73e35f7f4a",
+        "sao_kê.pdf": "24e0485e50a496b784bc6dba358fc7bc57b63ff8049b4937f964d2d8db22202a",
+        "sao_kê.csv": "b1be133fbcfcb710e974e2ad9087652d462a07176b35b7e83459d51fc7de1bb8",
+        "chi_phí.pdf": "a3d70f78b2a450ef99cce1cfd14cb4a194af63a187cab9d1dd9e0dfe2ba49d33",
+        "nghĩa_vụ_nợ.pdf": "9f42b4921cfbd3f1417adec1c5dae001b7a70240ae0cfd1d2214f060a9615b88"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "2639f96d-00cf-557e-aa0c-2b8825abacc1",
+      "external_case_id": "DEMO-V33-QA01-CASE-022",
+      "documents": {
+        "phiếu_lương.pdf": "9080a484696b9bdfd3598165e1138078efd4796ab56668402fbf3dfcc6c05732",
+        "sao_kê.pdf": "d33e4a5df57a53d4b6b701ca3f4dfe7a985ecf9389a541632b7155f22071c846",
+        "sao_kê.csv": "b273400687888f0452a15642b9bc5572c3df249da149dc9be77223a4820d70b6",
+        "chi_phí.pdf": "3407c5d605ef00ea5f21a28c101430b6b74845e44a2c7c27af59fcef7b588baf",
+        "nghĩa_vụ_nợ.pdf": "28ee5e7aaa54c56514cfbe45bfe4497530bde043a04b634e915b27a0db551b65"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "a495f441-1566-5767-9fdd-6b5665bcfd47",
+      "external_case_id": "DEMO-V33-QA01-CASE-023",
+      "documents": {
+        "phiếu_lương.pdf": "b2f1bfb59beb57099fac776e4356604989e0ec1c020b3756b6df9a96e82d0dd2",
+        "sao_kê.pdf": "e84cf1ac6e259efe7dd29dfe3e52b99768120ef5408ad2e484a782a88806d827",
+        "sao_kê.csv": "3ca15dd047a2f24dbbbc70daf9e4ac4c7c291113c3606c981ca7837bef8d3153",
+        "chi_phí.pdf": "40bfc76819c853dba336c599858f25e3b9a336a8bc4fb4afbbefa78c2dc546bc",
+        "nghĩa_vụ_nợ.pdf": "e919afb253c2b7b53dc6cd07dd35a72862c53e734d1fb671ef8891a1fba5a9ed"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "406f0f21-3f0b-5579-98f7-8cc88c6fff14",
+      "external_case_id": "DEMO-V33-QA01-CASE-024",
+      "documents": {
+        "phiếu_lương.pdf": "a480269171f5b027766b75d8e1f63803555fd3e4137eafa5d560ce0300b0dceb",
+        "sao_kê.pdf": "30bf0bd290f1f2dd594f1c34dc575976ad3d6dbfc807a24ed443bd2d3d116bf5",
+        "sao_kê.csv": "f33db680921a7ddbbb902242bb89ca0915b98be6e8056d8a7864664ed1e9c64d",
+        "chi_phí.pdf": "13fae6d3659896e5d7f3dc7678f553db219d2a89a15fcb5a8143702850bac7e0",
+        "nghĩa_vụ_nợ.pdf": "b620dc81c36cb6378d289136b5417f8ffd6c1ba1aaff2e0816bfc4431e4c4530"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "0664468f-e00d-5b1f-943d-7e0d2e3bd1a6",
+      "external_case_id": "DEMO-V33-QA01-CASE-025",
+      "documents": {
+        "phiếu_lương.pdf": "62b340a4e6326ab0b7e77a9722d2ae781eee0b8a487794983288c33acd362181",
+        "sao_kê.pdf": "b853f9513972e52714f1489756852455ca2e0340f11155c90af7ed5051e4215a",
+        "sao_kê.csv": "83bd66a7295870c771e2bc890caa4ddc278ee22223e3d38378fffa9e2ee2eb66",
+        "chi_phí.pdf": "5129d8313fca0eab89ebb1681b6d7e261a010eb5f15ab34c8b377843b4dd96b8",
+        "nghĩa_vụ_nợ.pdf": "949a951055cee172478478ab33f3af5494b87676f64e6d7a2d9cf9e49d6bcc8e"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f0a1bc77-e7d9-5024-b012-3b9d2434c45b",
+      "external_case_id": "DEMO-V33-QA01-CASE-026",
+      "documents": {
+        "phiếu_lương.pdf": "70471d4241303f10e7f0205551cea14ec9954e7529da3d5df8e66abb3f9b6527",
+        "sao_kê.pdf": "98c857408f1becfe2877bea187ad8a223156e7efc30cbe15c15a62546fe8092b",
+        "sao_kê.csv": "daf5dbdef7e7e1fe303bfc3e1881138aefcdd03638fe31ca63ab8c0ad9e5267b",
+        "chi_phí.pdf": "959bc502421c389040e978acc24b610d04e42db22a2b38d417dee88bb8f57a1e",
+        "nghĩa_vụ_nợ.pdf": "c5c65e3f83eee760922a93e593e4a5574d0a44e2261976129383f9def6fdb9a8"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "a94896ca-b778-5697-8cda-0930472703d5",
+      "external_case_id": "DEMO-V33-QA01-CASE-027",
+      "documents": {
+        "phiếu_lương.pdf": "5d20fd82680022fead178e83d22070f083db4ff6dc1193837b0dd8be00353664",
+        "sao_kê.pdf": "0efe5a70c870e3a7e7432fe6c2ceb92a8619f0bcb2b86f11af8ce41835888e16",
+        "sao_kê.csv": "ae0cf59329e96ac0cdc9b2c6d757fcda6e4b57909359db5f34616b275add2082",
+        "chi_phí.pdf": "bb3157a4b9ef72b6495881cba2c7504bea13aab3322038e0188f2e5cc520b004",
+        "nghĩa_vụ_nợ.pdf": "a51f7c02b39d42d3c160bf107c25baeaca797b6ac7f9f65dbb3c07456d9c8280"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "787992dd-1649-5768-a672-9f5cc9af9533",
+      "external_case_id": "DEMO-V33-QA01-CASE-028",
+      "documents": {
+        "phiếu_lương.pdf": "06017c6623006f84282e2576da69fa4f9be22cefdbf077df1b4826d2cfdee262",
+        "sao_kê.pdf": "7db881ee02a067901807fd99cef94cadbbb1e6c264c05077e1b3e390632e79fb",
+        "sao_kê.csv": "decf8bc25d7e9d008bb8e36bb13158b42e3f42c2c287d6d0437050dc9828286b",
+        "chi_phí.pdf": "675918a1d9ae0924a9141dd607d4dc69e02684dca1ac610567c8161561d160bb",
+        "nghĩa_vụ_nợ.pdf": "0bcca1a119062ee84eb55029d3b31395395fc0465e79a4a1b8ca124b7640d4fa"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "bede1c69-047e-589e-b7d3-6fa090d6346c",
+      "external_case_id": "DEMO-V33-QA01-CASE-029",
+      "documents": {
+        "phiếu_lương.pdf": "477365a5ba438b7d547e7eca8edb03ba52b61b775be7dbbb0ed0f399d83b3eec",
+        "sao_kê.pdf": "f2fa4d8323ee30d7ea4e04758cfd5ea9a853e89839fc7b0867633bedd6bc6035",
+        "sao_kê.csv": "cb8a02812bb6ff97dc8f9997372c9320ab0f1d05d4c29f4d2e08b9637a296ca4",
+        "chi_phí.pdf": "02c14f1e83afb996fc16e332c2baf6188abb71a242c0368b2bcf5f9e9633ee18",
+        "nghĩa_vụ_nợ.pdf": "c67aac939295cdd7a5bee09d0cd809417b58eb408df353beeb0118ee2ca34014"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "64c95634-0528-57d4-93fc-ec453bffde1b",
+      "external_case_id": "DEMO-V33-QA01-CASE-030",
+      "documents": {
+        "phiếu_lương.pdf": "d98baec1d5b2d39e9764e37d274569017d7858c589e01c435396a9b677a18a1d",
+        "sao_kê.pdf": "adc85e16a26d4a2e15f41fce7f1aa67877a9672d279e7a49e344f2378aba7346",
+        "sao_kê.csv": "79a68b66228951f0ce785582d1ea4c60b32a0b6baf4fb7c545342457cda594af",
+        "chi_phí.pdf": "b8013a1bc4d14b26080fc21874d48c16fcc7df637d0a597c292ecf5016b06223",
+        "nghĩa_vụ_nợ.pdf": "f6d522b905c990fb8495e8a37bb2ab64de90198cec1f166d695d17dfef4bc3fe"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "59a2c2b4-483a-5839-9c4c-7216602c2092",
+      "external_case_id": "DEMO-V33-QA01-CASE-031",
+      "documents": {
+        "phiếu_lương.pdf": "b917c49a84cd493e73c71eb473b754d0d8b7ccfd0042aabd664521bbf4cd4077",
+        "sao_kê.pdf": "1df277dc591539237203ed5b0767320c48f0ab36e2513cf854d0869f75746ae0",
+        "sao_kê.csv": "e7eb8a2e52a757f604cb704ec205f035ebb3afdb8c0b780d00c25a8fee27d6f1",
+        "chi_phí.pdf": "50b07b730b5cd957a590578a920234822485e781c2d68ed6a98a2d4a655944f9",
+        "nghĩa_vụ_nợ.pdf": "839113bb545a04a39d14293a2e09c046e38def861b5e7283522679dc7b8a3ced"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "08091b21-a61d-5b5b-9bdd-5b828c25b22a",
+      "external_case_id": "DEMO-V33-QA01-CASE-032",
+      "documents": {
+        "phiếu_lương.pdf": "0da79886a2f8592e5970668068c4aec4f654554c7604de3b235930d20b86aad6",
+        "sao_kê.pdf": "15535f03df2060550a645ad395c218fac77f7e14274052da4f265b2aaa06b210",
+        "sao_kê.csv": "5df232bc7df691ff02d34e57ed433ca41250cd9242dbfcb0aed41b99359ef2e3",
+        "chi_phí.pdf": "795be408cd34273b962e12f2ba132a6e1c4699ef974a334599c324af3d1dc98f",
+        "nghĩa_vụ_nợ.pdf": "b59db5d95444dc1045a595e9a938f5281e5bc9fd10ee6c93f0a7845856291f01"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "dad087a5-71bb-5d97-820c-1428897b6383",
+      "external_case_id": "DEMO-V33-QA01-CASE-033",
+      "documents": {
+        "phiếu_lương.pdf": "6ab6ddf4f8ef2b0771279ed85fad3bde25854adebfa1ed19efd83130c5b14c41",
+        "sao_kê.pdf": "095790a5afdac1f843ac1c892f3372aa842f73771ebf065173eae3b31ed7362a",
+        "sao_kê.csv": "e6ce1cb38f7cb25014a798a2df9fc76e066fc5276b99211b38c5a2741b68eaff",
+        "chi_phí.pdf": "4d23d03cd394dbdcc9aba3dfda4467db3eaf6245beff364335da77628a065401",
+        "nghĩa_vụ_nợ.pdf": "c74630858ea46b2894d8f4f2d144b12d90797a4c2cc5a06de45abdb15c710cfc"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "033b2aca-ae79-5b45-8076-675148e76567",
+      "external_case_id": "DEMO-V33-QA01-CASE-034",
+      "documents": {
+        "phiếu_lương.pdf": "5ced023e8999589295b6fad8911c2fd133606f85952f10557ef220bec5355b6b",
+        "sao_kê.pdf": "a548e0d6c3d49957bf7215909eae1bd57ccbeaff40f21459d4f355b94879fb3c",
+        "sao_kê.csv": "62050fdc2560ba3a37ab92451c17e1d620eec7902cb56a7d47cdaa3fdc1bc187",
+        "chi_phí.pdf": "a4d8421df68eb2a91997679186d6cc8ea9791bdebee8a2ebdc2c33edc94dc0f0",
+        "nghĩa_vụ_nợ.pdf": "6100e14ff4f24e881097c86325456f16809fc33a7bc88d4217bd6e0cd3f39a67"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "e5358c78-d35b-5ec3-a304-8e28f2363503",
+      "external_case_id": "DEMO-V33-QA01-CASE-035",
+      "documents": {
+        "phiếu_lương.pdf": "eb40873c35930e4aaf11b5d7100b741691048dc3aa727370e49bb9d18c8bc577",
+        "sao_kê.pdf": "16fd8ff64265bcb4b27c799c4cd107ee4de6afa4e996484d4c1fda8ccf5caf34",
+        "sao_kê.csv": "e12e39c2deb513a331eeef641797eade0de61f89bafc768a710abcb1ac6b5360",
+        "chi_phí.pdf": "16ff6f6b4c6abec9f47546f6d9e6d5e1a2205d176c54fc596677749ab1c35aba",
+        "nghĩa_vụ_nợ.pdf": "0104b3877c5b0b090519c99b0f9cd7810f925b9f08db09191f5a6c6aa6fe9eab"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "239f38f9-69ac-5585-8d17-fe802334371e",
+      "external_case_id": "DEMO-V33-QA01-CASE-036",
+      "documents": {
+        "phiếu_lương.pdf": "9f2102f4bed091daddd911c61907f55202de8834700fe53335ac1e46e17eaf9f",
+        "sao_kê.pdf": "5f4aa38ff3e8e6ef4fc7d32b48f1be993c96e1ae4e05ff8634d5284f3477b8a6",
+        "sao_kê.csv": "1107f9c32a5c7e0c3f67282d5c97cb4b7ca94e65944b59d1665d9244fd47269b",
+        "chi_phí.pdf": "5347ac2a7e4b5e6703f1ce605168192bae080d125dbaba4c42754dc4fd9140ed",
+        "nghĩa_vụ_nợ.pdf": "3dc1ece9e7dc0ce5776b8b3c3ef84ef6f44c2123ba640e5090aa8396d1659499"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "e04fdb47-c721-5503-ab64-7bb0b0e95b44",
+      "external_case_id": "DEMO-V33-QA01-CASE-037",
+      "documents": {
+        "phiếu_lương.pdf": "cab67e52c63865d5d575d1e73a3167d763412e8f59963b576c28682ef90a7e12",
+        "sao_kê.pdf": "1e1bcac4f5784ff69471cb82219d553eabce7cef939a4b5f59f48647088e3dbc",
+        "sao_kê.csv": "c001135d80b7140ac98dbeedb3257521ea3982ec3e575f16d4e85063bf814913",
+        "chi_phí.pdf": "c65016c152f24877a9b5173747aaf7a17b6dec09ccb0386d5aa2cf4cae58bf44",
+        "nghĩa_vụ_nợ.pdf": "a1cec8e5771d1ff1fcdd11ee2e8b2048c9a90e4ea7c730bf8b71132b3233d5ac"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "8ab824eb-58eb-502d-85db-707e737468db",
+      "external_case_id": "DEMO-V33-QA01-CASE-038",
+      "documents": {
+        "phiếu_lương.pdf": "ff82290f599207d009b55c51a1db5ae871637535bc7ef941f9262f24fd59ae20",
+        "sao_kê.pdf": "832cf26df2727b8fb88255dc4e6e89e4bab8d2335de0e2742d386067f6b610a0",
+        "sao_kê.csv": "06bc1341e4cc79f763082dbfe40cd6cac9a8840bf468345ca744ced47f5b4f3b",
+        "chi_phí.pdf": "cf011d1a3cef1013b3ed6a73bcf6946f93b5ba59e533e78588651a5c0c8a9aa2",
+        "nghĩa_vụ_nợ.pdf": "0137ca3919b13cb36f9786c160c3a048fec6ec8250a0f78d4bbed8b0a83c0ed7"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "aa53335d-8439-5b81-865b-9ce6bf555e79",
+      "external_case_id": "DEMO-V33-QA01-CASE-039",
+      "documents": {
+        "phiếu_lương.pdf": "bf902f7d0f04df2ea7fa3eb53f3fcbaf481a1ae45e53bd6fd02b60a6e455fcb4",
+        "sao_kê.pdf": "ee07566e479d566f879d98549329f9249d0e7ec46a2c9fe86ab18694f770c1c3",
+        "sao_kê.csv": "0cfe0f1e713d64637e6eecfbe1617e8f50ec3c3c76c9b220c430c0a252253ecd",
+        "chi_phí.pdf": "e1b47d5bd543a4991d005aa7a8295441a55620621bc5c0d19a76e1f3dc51ef79",
+        "nghĩa_vụ_nợ.pdf": "2079ea687977ba43a1f3aeaf322678d448ca12277b2e0237929c3c03d37cda63"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f01ce8ca-75a8-5f7e-91d6-1d416ed40642",
+      "external_case_id": "DEMO-V33-QA01-CASE-040",
+      "documents": {
+        "phiếu_lương.pdf": "db02742fbe9cfc7014379da7455000d68ddf9d34e2fe11933755a42d8433a4df",
+        "sao_kê.pdf": "e3dc6c46e1126b7db0b26b704b37d96472eb6118d64e0d8cb80bc2211ea6c96d",
+        "sao_kê.csv": "236a952385ceb2e388a631a4f903a93206e8914288683863a62ed27c6785fe8f",
+        "chi_phí.pdf": "d2c10fc9ff4128d0dcda747309bef166c5458d7114446e1f2d6ca72aa9aed849",
+        "nghĩa_vụ_nợ.pdf": "2da00b02a9792aeeb177930d374c0e63227ad246f6c00b4033e3993e0bfab714"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "4f2abcfe-0ee7-5835-bd13-4df8a8b009f8",
+      "external_case_id": "DEMO-V33-QA01-CASE-041",
+      "documents": {
+        "phiếu_lương.pdf": "9c23d8949da0f96bf34b3867450f54d061ef7fd617c799ffc06ae6fbe15c10f4",
+        "sao_kê.pdf": "a5766e224cb466d59cc82b1b1b11b13bfc2fce05024c2c697ef7aa8f084969d4",
+        "sao_kê.csv": "9507c5636497c61a38883c945e1a06bf23adc200d1a62c0eb50f12f5b87f929c",
+        "chi_phí.pdf": "4e71828c57ff3661335951eef733227aa8c2cc1f0582e24945643608ade6e7a3",
+        "nghĩa_vụ_nợ.pdf": "fc7dbbffabb954f6a596d2881d60f77c8e9555e0231cdb254528c08503dd0f95"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "93cfcc32-c0b1-5f1a-a277-082236bd02d7",
+      "external_case_id": "DEMO-V33-QA01-CASE-042",
+      "documents": {
+        "phiếu_lương.pdf": "9df5591f98d9b77d25d97fc52abe0aa301294afe3c497abdbad6eff5dbf0043a",
+        "sao_kê.pdf": "891af9141d8cdb31d8b35ebf6403b32f29aa1127715bf5649ffc91ea44405b70",
+        "sao_kê.csv": "39a57d7e2fdbffbf2c72adcabd588829501ebaf9181aeda29dcdf99d84677027",
+        "chi_phí.pdf": "134abf64e07feb1e1181822f1767c98b24e2a06cfc23b898e53a7b7da39782bb",
+        "nghĩa_vụ_nợ.pdf": "e5c453f86f81b07532def4549a6dad3319fce2f0d18ccfcb05acbdc3fb1deeb1"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "3ef02897-e41c-5d4e-88e2-d780f667787d",
+      "external_case_id": "DEMO-V33-QA01-CASE-043",
+      "documents": {
+        "phiếu_lương.pdf": "61f68b39b474eacc814e1da0401016366a0915c6cc7376640e7286e535bc24d9",
+        "sao_kê.pdf": "5319bcaa8715061e2759c0cc8d288a9730b5713265671b9cf7ec187ee05965c8",
+        "sao_kê.csv": "672ce542c8912535f243fd33c52f84401ca1efe5e4868d2f9a53ba9254303054",
+        "chi_phí.pdf": "1d740822def8231c32289ebceffc9697f91c1462358133f9f58969e0b30489ae",
+        "nghĩa_vụ_nợ.pdf": "9c539dd3888491c866eaa35eb4223287f15a0347d8dc999a4045d40515849d47"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "a2198a60-0f62-5fd3-a9c4-d9418f655b78",
+      "external_case_id": "DEMO-V33-QA01-CASE-044",
+      "documents": {
+        "phiếu_lương.pdf": "fc8766f852e1ccfe89c55401dc7048a8c8b62173c0bb8a47ed63056b6f517747",
+        "sao_kê.pdf": "8530e1dc843e0d9f1ba26dfc6a1d5abdc25406ad2c2268c54edfd127d812a743",
+        "sao_kê.csv": "0dee7e63fa663bb5aacb944fe28bd5a65a7669da028557ace8f4c5038918ce10",
+        "chi_phí.pdf": "5b80a67c49477777f3c8354efe1f148ea16b529f7eddfb6593a26421b5245a9e",
+        "nghĩa_vụ_nợ.pdf": "dcbf1e385f536f292b4ebae4b34a96faba4dfd493ac5f0d10f01aaa6ff0d65eb"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "a1feb013-8b47-5b60-b4e6-b1656c692659",
+      "external_case_id": "DEMO-V33-QA01-CASE-045",
+      "documents": {
+        "phiếu_lương.pdf": "de68bcb45b0383f0513456b4c132dcb4f88cdc8cae2774083f4626dd6cb66504",
+        "sao_kê.pdf": "d1fa4cfe6aeb73a6d494f8aa5c384ecc0037df30fff3d0552ff2f0d4ac439e7b",
+        "sao_kê.csv": "c8daa47ce257a5992584569fbed584a3bea5a218127f1ccb4960bfd863d666e3",
+        "chi_phí.pdf": "78456219b8e0dd74859c7a86c1fa35fe5f122a96d7b24c4a03244a1883a180ee",
+        "nghĩa_vụ_nợ.pdf": "f9d0e287a1880bcdbb86fb2081312b5b91f20ab93e74a5e4ea78ffff6328b705"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "47de037b-2991-5faf-8711-25caf951ad8f",
+      "external_case_id": "DEMO-V33-QA01-CASE-046",
+      "documents": {
+        "phiếu_lương.pdf": "ce3e7392973229dba9999f993d08e8af8616c6bdd49f98e67d8f6e0d141e6604",
+        "sao_kê.pdf": "b0ad3cdf537260bc16962fee9a59ad9156fc93d47e1fab11153c21339b84ce22",
+        "sao_kê.csv": "49ac1a484d876d002fe1e6844c7763dc57f0538680db6ebc730241119bfadc17",
+        "chi_phí.pdf": "a6c383a645601c94edf69b370c1a73ea5e9ce3ff455feb9a85970b42bcfd41fd",
+        "nghĩa_vụ_nợ.pdf": "ce4c8365ea68518a5b249b2e446d0032259d10b0dbc8916b0a169bb06e460a11"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "d82330fa-9334-541c-ac53-9c84fa7aaf13",
+      "external_case_id": "DEMO-V33-QA01-CASE-047",
+      "documents": {
+        "phiếu_lương.pdf": "35a0db2c88afd022d04e19148e20dec9579570845f52e836903028d61409e900",
+        "sao_kê.pdf": "3c7244a4f776c8e1349f744c288047ea5688b7bdad7c96a2044b2f3cc2648980",
+        "sao_kê.csv": "967eb7d5c20853bc6412c10f500fe62234f1c4e20bc119ab5a0834efcb7807c9",
+        "chi_phí.pdf": "553172a2496e898801a878359f16badbe667f9e204bd0eea9570e406459e0286",
+        "nghĩa_vụ_nợ.pdf": "c7e46ba162a2a816a963c7678a6deea84373fd628f35a6eaa1d30a49b7bed952"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "8fe4a976-f7d2-5123-88b3-23ec586eca2e",
+      "external_case_id": "DEMO-V33-QA01-CASE-048",
+      "documents": {
+        "phiếu_lương.pdf": "bcc3d7266ba01f9716309fe54aa26e96d6dffa4878f40a0ce19ef0cb4e83187f",
+        "sao_kê.pdf": "0bfddca90e442c4e39f3caf5d74289c76d90f3c8ed037126c1fe4d794be565ac",
+        "sao_kê.csv": "a44c39518615ebf7304fad51be9e246f1fbda53f86a4134ccfa0796b15b8d797",
+        "chi_phí.pdf": "6e54553a676f56a50b92ce6c8f48fb3b59e6a42ded38d3da5a8ab1d27b6d99e1",
+        "nghĩa_vụ_nợ.pdf": "5b9d9c0e555bf47fe1c4a3eb1056974e6a9f166b278ea21a9a25ae263309034e"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "bf0ec9fa-43bc-5623-be9a-37a69548e07f",
+      "external_case_id": "DEMO-V33-QA01-CASE-049",
+      "documents": {
+        "phiếu_lương.pdf": "a7579d2ea44bf22cc7868b8069623c3b766988e864d460471ad4ead86d37ffd6",
+        "sao_kê.pdf": "ea4bf120f6c3ecc0c8a0a24e2e49a79b8017ad39824faddaaf8ac92e269a8b03",
+        "sao_kê.csv": "703b3d5c64ae660db398a5cbe1e6c3bd9c19e29a9ff3e970af47322970a69751",
+        "chi_phí.pdf": "95de8ab1f46196366bd47e153e4b13f65c347cfa7951c5e7fce96aaffcf52d23",
+        "nghĩa_vụ_nợ.pdf": "688540fd9f3f5148a88f51f573c7a4c235d10334080fc4b87e6fd37cf61f66a1"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "7a0c175b-31f3-5ea3-955c-e0ae83079c07",
+      "external_case_id": "DEMO-V33-QA01-CASE-050",
+      "documents": {
+        "phiếu_lương.pdf": "00c9303f2a8fe2aa3eae78fd01e94a12789434da208fbe2a882ead8a7b6f424d",
+        "sao_kê.pdf": "8203bbd4be7c831c5c5890b931e96c2528c1b9a69661037457834218e043c13f",
+        "sao_kê.csv": "28066d8aae902cf01a4d96688232d12f9e3036bce2eb503f2bbd05569d3cdf13",
+        "chi_phí.pdf": "7cc4785fdd1635efc2641634af7216f569434790fa636ca19d72df446abf33f6",
+        "nghĩa_vụ_nợ.pdf": "6291059fce17a3387ea0525ac1efa9b16e5fff3f589a4cf571609a60bb72bf18"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "4fbfc404-8f9e-5fec-bb2f-ecd22106bccb",
+      "external_case_id": "DEMO-V33-QA01-CASE-051",
+      "documents": {
+        "phiếu_lương.pdf": "9e0a3e32f7d55f801379cb0079547fa341ae3b1ad82492504b37445ce145629e",
+        "sao_kê.pdf": "d3c276a4bea9568cee41a50c05f9963c8955655de55e9c8d3527e5a9408b62e4",
+        "sao_kê.csv": "889d396692a67fb023a596b0acef78218d9290e86943cc27ef80466b5b25c3bb",
+        "chi_phí.pdf": "c474a8ecd4d42a703b6f6d115e93252d69133fb2ad4998efc842a8e568f44f68",
+        "nghĩa_vụ_nợ.pdf": "078270735f1af676de603beac30abaac02bef416bedc54534eaf923198a5231d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "5b3310d9-fe53-5926-9603-035b48e79755",
+      "external_case_id": "DEMO-V33-QA01-CASE-052",
+      "documents": {
+        "phiếu_lương.pdf": "acfe46e5dabd4b810bc25b9cee6cf190072bad478ff6f61b4d9a2a7370b8be94",
+        "sao_kê.pdf": "e1bc4a8b98f2c3ef51e124f1400a836051d059e5284b9dcf16888df75bf92ed0",
+        "sao_kê.csv": "942f65a0f8ef914ef63f9ee6bfccfee83ffdc81879e0bad5dce6059cc7250bc4",
+        "chi_phí.pdf": "0913801a3005481c025ebe631d9fe7dc6a1299d4e138dbc5f111794f195d8072",
+        "nghĩa_vụ_nợ.pdf": "5841b827f9459636afbfe93ca925f30c0ab5645ca8b3cdd41e43d2d80d97c270"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "c8ddf324-7db8-590e-aee5-0d3b7b041041",
+      "external_case_id": "DEMO-V33-QA01-CASE-053",
+      "documents": {
+        "phiếu_lương.pdf": "f1f454df51f075db4f31a583d34f6fc7bdd8d74b82d8451441dd1db70ee769d7",
+        "sao_kê.pdf": "bc6af69f4c393f57295526ea65c6b126a90120c9317d2ff798fa9065869d27a9",
+        "sao_kê.csv": "8a0fcb46a10a578b6c07873d1ef125cb650f87860232608844782c1c608f44b1",
+        "chi_phí.pdf": "c42a89832a10ce4ef1fa17d4b1be4b2af87254201ead7590a49cd8deddaf2fdd",
+        "nghĩa_vụ_nợ.pdf": "1d854a8e9e9c221451f730b3f0180066823414a08ddd45e530af55af927dcd14"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "efc3c40e-e698-5494-8d43-b220f00d7b8b",
+      "external_case_id": "DEMO-V33-QA01-CASE-054",
+      "documents": {
+        "phiếu_lương.pdf": "2fc557081b3cb7fd809d27489a0451f2243f4ea14dc1b7746621b3d1503e4a1c",
+        "sao_kê.pdf": "8a898c9b68a77e1a666c0563865576e6ee2802a874ca3609b335856a6d327033",
+        "sao_kê.csv": "50b290df377890ec41c7a0cf23fcfbcae43c31990cabf9acf8db85ec01b19286",
+        "chi_phí.pdf": "bfb63bc1575998075af2cfe5850d2d54c06128a4780145cb2cc7d7e08491b029",
+        "nghĩa_vụ_nợ.pdf": "bbe6596e845e795a2def524110290b468323594e104ab27ead811312926389ee"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "c45b1726-1fea-5c27-9a70-3257c11a2091",
+      "external_case_id": "DEMO-V33-QA01-CASE-055",
+      "documents": {
+        "phiếu_lương.pdf": "50345c71933a9734705ac28f5a4c5109df4e72a3e3f4f0ae07978003ea582ce1",
+        "sao_kê.pdf": "4d932db1a8f4ddab27205a99e28515e34cb6ec83f6d41c9a3f620a8054ebd499",
+        "sao_kê.csv": "f7fe47c6aa79f8d6460dad2fb5d723b83f15b9ef2713aca685f5e438e5db97e4",
+        "chi_phí.pdf": "7a1742bc5fd4e4344d78dfbe01fb1584f2be5167826047babcba87741cc89184",
+        "nghĩa_vụ_nợ.pdf": "c3e61511bdf39fe78907e7217e54e370963f89f80903b65f098225a4de92c5b1"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "ba1c45da-e29b-5095-8968-9938fe2440c7",
+      "external_case_id": "DEMO-V33-QA01-CASE-056",
+      "documents": {
+        "phiếu_lương.pdf": "72fae9629116cbbd1bfbc7f94609b29de451f672c7f22028024f1ba0362a8552",
+        "sao_kê.pdf": "2b884a82be6d9b919720c5a982caa4f1dd0a1adc86f23481d68fec5fb49923a1",
+        "sao_kê.csv": "0ac2ecc3d086cc2b05151c78ac32767312e5e5fc2b5fbad92df653f390af52fe",
+        "chi_phí.pdf": "ee6d62a209eecfc433090b2c18ac246b3c44f1268aa86636ec4bd8b8fcad3199",
+        "nghĩa_vụ_nợ.pdf": "a1dc4bcd4fe3ed0c6eefe575899f3736f08e94239a1d135c1d958a5865c4cba1"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "95e4a664-a565-58ee-94d3-ff94622d133f",
+      "external_case_id": "DEMO-V33-QA01-CASE-057",
+      "documents": {
+        "phiếu_lương.pdf": "0658b30e05fdb14975749a90fb466be1c7cab1d0d8465a234fdad7606eea1c92",
+        "sao_kê.pdf": "e5c7554149e12451634c7cdc387bc74545dfd371af587d4ed3b06ceab7cc15f3",
+        "sao_kê.csv": "16438f3feecb0841a720a7da66520455a11bd56dd9807a53ed39f429beaa92a2",
+        "chi_phí.pdf": "1bbb29fb86c818dde4857a264fa6d59bec2ae47ad19cdd8ac1ae7e71309555af",
+        "nghĩa_vụ_nợ.pdf": "9545eb8db91f18a0b2bf3a3d28201ea3496a31539ad45281d7c8fe8576e3df2f"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "ed5e0062-f8c2-5d47-a138-36a745685e88",
+      "external_case_id": "DEMO-V33-QA01-CASE-058",
+      "documents": {
+        "phiếu_lương.pdf": "d0271c988f4eb39d336184126e9903409675cd3126d50d6f3be5f7555da5d9ae",
+        "sao_kê.pdf": "5be87553511b3b081f2adbbee7f6e208c8f420eb79692d93855789dbb09ad57a",
+        "sao_kê.csv": "f9b1f28f3cbee1eda644bc482b383ed5a4ba0c1043fe76f16c5137f98c402a2b",
+        "chi_phí.pdf": "6163133e855c67c55aae796a64e32ec3b154b9c34f1c558e89378824cca038de",
+        "nghĩa_vụ_nợ.pdf": "0ffb16f3ba976650b5709f41ffe86f0bd38d8939c8ff59a821c161ef1650c0b0"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f2fff99c-8e42-53e1-a0c2-156e1bc7649b",
+      "external_case_id": "DEMO-V33-QA01-CASE-059",
+      "documents": {
+        "phiếu_lương.pdf": "d5e032992f4c87c6a168ac722e263c0217cf90f87aca22c453e1615f0990ccb6",
+        "sao_kê.pdf": "95e382bf16a45c2e4f04a17e2c370ee2ec9d4d1ca7461d9d5a36c8990f51f6ac",
+        "sao_kê.csv": "842e0fbb0fe73e238bdc8e4e8753501378ad7d8dd0700e5cfecd981e32a9cebe",
+        "chi_phí.pdf": "43d7e7a7d468bb5531c18a1fe81617ee7b66926c380fd947c2db0ee8dc16e7af",
+        "nghĩa_vụ_nợ.pdf": "e88e6b5ec1ad69ef986efb0cff45ecbc60395a2586719acd138448e5452eb807"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "e216212b-feb1-55ae-9780-3de2849b1a30",
+      "external_case_id": "DEMO-V33-QA01-CASE-060",
+      "documents": {
+        "phiếu_lương.pdf": "f5e92d7cb235516f7253114614304b970fb4272b81771d59cca6fa7dd1c00a36",
+        "sao_kê.pdf": "5fe312b3c459324dfcf330febcfc21c824f46143bc4263107cf1679449d906cb",
+        "sao_kê.csv": "a0a8f08dba9539d620fbb41be8e289e2170d70661ae2c5d2637ded5710b4ecc6",
+        "chi_phí.pdf": "dcacd8c5385c0c5da0eec023a1e6b3399ca6f11297a3fc98bd593634a3f5dd22",
+        "nghĩa_vụ_nợ.pdf": "0ee63864b1ef4241d7cc03fd89632edf976377a5319d1b7497d0d419d584ee2e"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "0d691759-2a24-5a1d-b4fc-9c58a1fcd808",
+      "external_case_id": "DEMO-V33-QA01-CASE-061",
+      "documents": {
+        "phiếu_lương.pdf": "4514d54b87c6d18ae3e11484a1920aaccdfc7686d4eb14abf16e1b01013d7759",
+        "sao_kê.pdf": "8efd53895e2685e8c1b86fbe847cf20872bdbfadadab647e92a75d7d9b53c29a",
+        "sao_kê.csv": "a6fc23618384af8e0315c2e44416c6dacbcada25c38bba07733fddae6a6a3c0f",
+        "chi_phí.pdf": "cc6a697a7f8c9af1a815a73d67bc585e7ac0b46f3f409a60a0406d305cbc24b1",
+        "nghĩa_vụ_nợ.pdf": "c1f3605eb53dde9dd64d5b999056927df44814d9a541d4af58cafaec154abdb0"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "e9554797-ac50-540b-9e64-fa39eb2c7237",
+      "external_case_id": "DEMO-V33-QA01-CASE-062",
+      "documents": {
+        "phiếu_lương.pdf": "f185882c973101fe5621e8354e87a1383092183130518f1b5b8c182d56c872fc",
+        "sao_kê.pdf": "c57b0e57f87ce486730818e6c8bdf613a29af9361f032440192fff3c621eb9c1",
+        "sao_kê.csv": "37906cb2fefbf482707f385b03897f9efc925d1d35b864cb04ec72722eab3d5f",
+        "chi_phí.pdf": "6ecabedfd1d653f9b737aac5fac477e2cea67833369769654fc805f5d437a3a1",
+        "nghĩa_vụ_nợ.pdf": "1cacbaae8dc9e4ae72c4d04c47008069d4216731a5554dc4154c9ff30979f5f9"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "80d5a107-8d2b-5090-853c-56d7746167b7",
+      "external_case_id": "DEMO-V33-QA01-CASE-063",
+      "documents": {
+        "phiếu_lương.pdf": "175f499af4d1774bf6683096865c273869055b7608b3d0a72a133ac60afe16b1",
+        "sao_kê.pdf": "6ab83d02272825d7ff71b054e65bf1b17aa49d33b6a1cc5c36ea5debac85f774",
+        "sao_kê.csv": "3219a6b814aa49f07987c27979e7884324a7b1246985c2e4ea80f64cb7cdce49",
+        "chi_phí.pdf": "71097727c6c62506a9c740132d860908ee1505807c79ae8622c49b19096f5429",
+        "nghĩa_vụ_nợ.pdf": "13def78830a089a2f6265578724c65e57c07f3259a0d64e0a2842bace00bb79a"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "0ab94ef5-6927-5e55-b0b2-f66e276278ce",
+      "external_case_id": "DEMO-V33-QA01-CASE-064",
+      "documents": {
+        "phiếu_lương.pdf": "c36b346dd1ab98ee96fd12f2e5aa2622abf447012cc3358b6f42b26fc3531e1b",
+        "sao_kê.pdf": "05f9fc519ca4285f00a381f9cc3a06cdc3c47e585b8a5e9da88f74a7a5be7705",
+        "sao_kê.csv": "e125820e6abb0d10723d94a7043d87f0f829f2df8009ec1387a2336b7c9b220c",
+        "chi_phí.pdf": "89e6e2411c100213cd3fbea5d847a75d6cd2954022b63a045aa20ed74a0f226c",
+        "nghĩa_vụ_nợ.pdf": "0a682eee7394d8abb707009f41fa8e4563492344701cb387cd7c253aa39b1797"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "2ef012d3-d4f8-5f21-b196-feb26a3bf9a2",
+      "external_case_id": "DEMO-V33-QA01-CASE-065",
+      "documents": {
+        "phiếu_lương.pdf": "0c7c5ccb68ac82121a60a7b2f59d8e846b63525928a148bef29db3e7e69e9a12",
+        "sao_kê.pdf": "eb137c870346e0be08aa4cd3adf1ac8029f6b428cb67504372aabcd4aaf93b48",
+        "sao_kê.csv": "52921931fa0772b8303f2f18cdb6ddcf01ea3fba0dc0723cb6266ee33cbe9cc2",
+        "chi_phí.pdf": "4d48a9723dd80566c19d9e39a41c7d3cdc69503b9e553311b941d3b78d4e9d87",
+        "nghĩa_vụ_nợ.pdf": "8326ac0a437392d477fd5d267e056d0832285734dabd99db01694c2ed335c21a"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "fa459a7a-cc33-5722-b1ca-680db570d59a",
+      "external_case_id": "DEMO-V33-QA01-CASE-066",
+      "documents": {
+        "phiếu_lương.pdf": "0c595f04803d8989f2bcdaaa2ac84207bf8b64b50538582ee97ab9560b149fb8",
+        "sao_kê.pdf": "e5a9681de8cc6dfd42de76e62269856434a9df0d8e7976071af319b4304ba2d5",
+        "sao_kê.csv": "6fed1541e1797e957896cf3899861db62feb55ab61c889c3c3ea9733a3b5e80a",
+        "chi_phí.pdf": "733a43a315aa7eb6461706c3621c5acf58954c9822306d88eb29d28f1adbd390",
+        "nghĩa_vụ_nợ.pdf": "c964189b49e3f2a3ab4b8504f7487b1361ea703694a00c3e5ee3a1514b6192c8"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "b8dafc0f-0d1a-5414-80e1-5bbdc1d81a08",
+      "external_case_id": "DEMO-V33-QA01-CASE-067",
+      "documents": {
+        "phiếu_lương.pdf": "ed22ad99880b4dbb6eece54853c9df9d9050b6c62eca037c60d9951897678a5a",
+        "sao_kê.pdf": "57b7b7e20ccffbee28eaba2a7e2ed772b4e5b7efc00f4fa308416c698dd9b6f8",
+        "sao_kê.csv": "9081dbc8ba754dd96e40bfcd0321390eeef03c465e50692c3e935124a97b6a40",
+        "chi_phí.pdf": "a9fcbf44e4a5f8e6cdad0e9251c98ddc5c9fb6b0b8785b97fd32005f29617285",
+        "nghĩa_vụ_nợ.pdf": "25b39a416191ad86a82ce15446d2133b2607abf21ee7746f3c490c10b438717c"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "85795271-23b7-5340-afba-2a904416b4d1",
+      "external_case_id": "DEMO-V33-QA01-CASE-068",
+      "documents": {
+        "phiếu_lương.pdf": "f15b40dbd6e60d83f3f3892c5605d477fa9ff9f95145aa32fdea9991e4bc53be",
+        "sao_kê.pdf": "3e0e99d81de1fcd949e5a67e1e2e976ac7418c228476873cc42693a2ef04fe65",
+        "sao_kê.csv": "88ce5f842fecadcb8e8ceebe1542b04b7731e8d4a2cf2510e812d60867a37d00",
+        "chi_phí.pdf": "824149b592e4547742b7424765d93a335bfbb4008c682566f248cb8d83df3e45",
+        "nghĩa_vụ_nợ.pdf": "c1746ee4336a47e7223ef96490ed58539b14c8380be252901786e34958d5b8b6"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "23cdf47c-d4da-5dad-bca0-ed3f43d7d74a",
+      "external_case_id": "DEMO-V33-QA01-CASE-069",
+      "documents": {
+        "phiếu_lương.pdf": "3b62938d1a862cccd6c6c563368c705d3d2f2ae636e1a20f0d4f1908906583ae",
+        "sao_kê.pdf": "304994a6284e96bc5094d2ed829a1cc746f82796984e53b2ba952956942a4e44",
+        "sao_kê.csv": "b85beb47a25dd1a3e34f86f25359c8d529bbdaf219a3c3c572a2bf90904508e8",
+        "chi_phí.pdf": "d72f737985069528852a7f82201d1443b8f5eda164d4ef9fb0dd639c48300cdf",
+        "nghĩa_vụ_nợ.pdf": "52979662c513ef39b7f62ba4893ba09be9d48ec61df848c3d802c2ec0d4d3e70"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "8b274ccf-6894-5627-a0f7-7ee0bcd4f494",
+      "external_case_id": "DEMO-V33-QA01-CASE-070",
+      "documents": {
+        "phiếu_lương.pdf": "9cd9fb8e8e6f66cca76fcfe45fead50b6f89be16ab0de0cdcaf16f6e817e1133",
+        "sao_kê.pdf": "3dce16ce64c9a625c3111965c6a1102602949539052f4f0d770bbe464ba92aa6",
+        "sao_kê.csv": "ef1de9d697b9014b31cf49d672e9b7a28db76f5ca9c2fa9fc597ef56469663f7",
+        "chi_phí.pdf": "490fafe4d4839a313c8ad3e2c5df9b2a40b947ebe390d6b13185a145d7ac5023",
+        "nghĩa_vụ_nợ.pdf": "d02d15af602bed0f6850826a7514824585944ffafee505a9a6e08f53b3705ebf"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "e0a78c3e-477a-5baf-a0b8-53b92e3ed0aa",
+      "external_case_id": "DEMO-V33-QA01-CASE-071",
+      "documents": {
+        "phiếu_lương.pdf": "569beee920c8bb852d4fec7b1b77865bc57fff98da5cfbd577d813964e218081",
+        "sao_kê.pdf": "fbe4e1dd21e1a6a1f730dac16162040be6b9615cf5f2e91584a3ec64ae9491bd",
+        "sao_kê.csv": "73fb2ad6f4f250c2dc7843ad44deab95200c1283868b43b3255262653f86dd32",
+        "chi_phí.pdf": "e9e460311b34353ea45540b4c7999607f07d65a93227c9e57c6472723f98acda",
+        "nghĩa_vụ_nợ.pdf": "d4ad9faaf98f7cd2a8e10fa2428efe8da20cddfbe65c9c149ff30b62f4cff47d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "714063f8-fb6f-5d26-beb9-ba2ae672e003",
+      "external_case_id": "DEMO-V33-QA01-CASE-072",
+      "documents": {
+        "phiếu_lương.pdf": "ea7342eed66e80def584c031b219c620eea9e929d6aa4e294b493d46d41a8eb4",
+        "sao_kê.pdf": "b47ed54377a76e1023a8b7b165a203fde47062cb83947de9e5f9d60941903853",
+        "sao_kê.csv": "14f04a6ffe73c4fce630afed54cc381f0372137020aa79b1fb26cb7df47e01d5",
+        "chi_phí.pdf": "69d679a025f0f63e243ad859a4a18ec598621644a7b762f4028c33e5ba134ed0",
+        "nghĩa_vụ_nợ.pdf": "0f0c88772a356f00f5a4995afd523b75fb1a10dbb5dc674f961104cb0d5cf48e"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "2db2fcd5-23db-5b74-a4ba-a69d926171d2",
+      "external_case_id": "DEMO-V33-QA01-CASE-073",
+      "documents": {
+        "phiếu_lương.pdf": "cb9e9ea0d0fb0ae5e209c9a04010d3e69e9c37de81b01f01b41c413ede8bd4e8",
+        "sao_kê.pdf": "054b5a684370c842040a1bb211f2f0955a20e19e53d9342365d79ff180ed7f60",
+        "sao_kê.csv": "998f39f458cad1e3e4340184ac8057618eff2215d3ea40b925205e59e335ab68",
+        "chi_phí.pdf": "ec4fdf45beea186911c24d3a5a49f040f5142355a5de85855654fe1696de45da",
+        "nghĩa_vụ_nợ.pdf": "41cc58d4201dab9cbd87f7117353030b9aea86fbd4023cb579b9e08c7902f8cb"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "41d16430-e230-5834-8d1d-ab385814f509",
+      "external_case_id": "DEMO-V33-QA01-CASE-074",
+      "documents": {
+        "phiếu_lương.pdf": "0e09440213996cbd2a71d64b8f4250c4818e0df862e81c11da819c8e8a4fc3f7",
+        "sao_kê.pdf": "b225ee6e25eea71e5ed4db56340c1a843ed23094de6c1c7b4eea62565b46c621",
+        "sao_kê.csv": "060e29ae9f1a759cf607ce680321a945a0a8849160e14e1d6add1d7ad885d3ee",
+        "chi_phí.pdf": "78c5ec2a6a7109770f9abb93821e385f278b382cfc6140f5cf8ffeb2b04f1b89",
+        "nghĩa_vụ_nợ.pdf": "b53d11f89915dcd173cc9767487cd1bb8835786eb8dc5327838341acac4976cd"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "53d8cf27-91f7-54de-a1f7-57bb4905bdac",
+      "external_case_id": "DEMO-V33-QA01-CASE-075",
+      "documents": {
+        "phiếu_lương.pdf": "c1f50b8238ced5d66627efea42dbcc77ee4385977228ea97e8e641ad8d6611bc",
+        "sao_kê.pdf": "e0309eff069c26b0c940d72246b441d439c05c49e27984d1518741522c9196f2",
+        "sao_kê.csv": "340fa1b1490a38ba2ceafbc34a2c824485918e1662f6188fdaca42232f5be277",
+        "chi_phí.pdf": "2f4cc186644dce5e85be80a853ba9fcbaafa18775177ddfde5cc4aeb9fc51c8c",
+        "nghĩa_vụ_nợ.pdf": "7619a2d52f297c050183eca835675a06a6faa214de86df0ba368999bf1ea174d"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "dca614c0-9b78-59ce-b9e0-b0680e6cea75",
+      "external_case_id": "DEMO-V33-QA01-CASE-076",
+      "documents": {
+        "phiếu_lương.pdf": "712b6e4a2d49cf6e5c5d3e9d76e8246f1343a299378718b72370dcddecd9de80",
+        "sao_kê.pdf": "c33dc9201410d2713d46d4bb1cd4d312c0bf109edbea5109f65bb8017487b22e",
+        "sao_kê.csv": "17670026aa23e2a94001eb142678638c454d58e3194bdaf3d6223eb3ca5f7226",
+        "chi_phí.pdf": "230c38f44788eb85ca7e04fa72a663442d886adbff996280b8cb0af27a46783d",
+        "nghĩa_vụ_nợ.pdf": "97bf8f7c0a31fe43712bc9105fcb53e976696e87290824b3263b46384cd9a787"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "9f61eaec-5e6b-5924-978b-9384b808adb6",
+      "external_case_id": "DEMO-V33-QA01-CASE-077",
+      "documents": {
+        "phiếu_lương.pdf": "414bbd75cba75a7af161249d3e73ae523bfb0e74ffd4cb0e30deffc4bdfc6acf",
+        "sao_kê.pdf": "741be3860377dd9eeeeea49fbb0363f079da744fe35ab6421d8f1250ac5c4dc1",
+        "sao_kê.csv": "5a8c4e78c977e3c515808c8c3d5b3e6b99b91dc7890c626cc85336dcae0ce532",
+        "chi_phí.pdf": "10af654989dad23cec1c494cefa412bc419afc9d6998300a0d6c2bccbd0d2227",
+        "nghĩa_vụ_nợ.pdf": "e2f464fc994f84975b9ab80c776fb7ab2f2ad110ee764b5a26334b49c4384314"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "86d53486-ee6a-5b4f-9001-286db3fd9079",
+      "external_case_id": "DEMO-V33-QA01-CASE-078",
+      "documents": {
+        "phiếu_lương.pdf": "c5354b72dd0d71dee2a447cb92a6831c63750b9f48ad4436ddc5adbe29a34051",
+        "sao_kê.pdf": "9fc56ac8d7c30cf36af517023e20083b4145cd92302b91e480225636995c2608",
+        "sao_kê.csv": "fb50d77785d4bf9eecb045e234a3bd0b66cee0df6c8da8beaaaa627bba8a0db6",
+        "chi_phí.pdf": "bd7bd008db3e1a7136ff44b3cf2add6a5804b9466975900fd7d70e558f6b186f",
+        "nghĩa_vụ_nợ.pdf": "08766225cc43974c0c705ec6f8e03bb15f0ce3e3e52b2e6a1d4f32dfa5029160"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "40bbfaa8-6754-5713-a2b7-de9fea1edeae",
+      "external_case_id": "DEMO-V33-QA01-CASE-079",
+      "documents": {
+        "phiếu_lương.pdf": "3e2e71c7d8da57de1a42e45b944145b78592a6929ad5e3f8cfb99e0588e66f6d",
+        "sao_kê.pdf": "25d6036fc8aaf9d7ede933265bbd4f8f74dc671fe9e3154b988ac88922eacf7b",
+        "sao_kê.csv": "38cebffe24a9d63b1c5d603011b845dc61dd7f997eab74c3cf1163eb9f321eab",
+        "chi_phí.pdf": "2543a35a84ecd93249b06b5e2ee620b496f4e09ce58045841249243e5536b21f",
+        "nghĩa_vụ_nợ.pdf": "a4d7cee39e7395f4aacf7d100e88e10faf1eeb7692a78fa77591f8105030bc25"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "f1baedee-936c-5254-8cea-b2afdbc84ffe",
+      "external_case_id": "DEMO-V33-QA01-CASE-080",
+      "documents": {
+        "phiếu_lương.pdf": "7f7b4de4eb7c3618ed7e8dcbc862c0025f5ef4d7edc9711444159897495d522c",
+        "sao_kê.pdf": "a2948e127a7e252641d261d847a3f45bf444e093736bd4f96c79956395ce35c6",
+        "sao_kê.csv": "71744306a0f4a68b55bd34e508556eecb030317029767e853fead3341bd23f4f",
+        "chi_phí.pdf": "40861f5f967513f55dc867e4afef5b830a51872a5b6b2b02277305a693f24a95",
+        "nghĩa_vụ_nợ.pdf": "fd044b7d1f3d7d8dc72fa63547891b0af1189924196c81dcf4e95f5c27f0d1de"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "ad835802-04a7-57e3-b250-dc02789bfaca",
+      "external_case_id": "DEMO-V33-QA01-CASE-081",
+      "documents": {
+        "phiếu_lương.pdf": "7f189c413bac4eb6f025040b98ae23c1c9264abbf53a3156e0bcad57c65fe2f5",
+        "sao_kê.pdf": "c968bb75bcd01c2cccedba31684afa175f82789fe72bc07a04516ea25258de98",
+        "sao_kê.csv": "b42ad6355acacc6d666d70587aa56d9a533e5fe84d9b1ae879c21ad867642b6c",
+        "chi_phí.pdf": "db0a67417e55c1341c8ccb1480c9de07a6829efc5be3f95531e951839705e65c",
+        "nghĩa_vụ_nợ.pdf": "f90690d76b24805e65779ec1366e12f231482c3b13913a126a47a487e4f7e184"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "4ebb25b1-3894-539f-97cc-68a74e9a0948",
+      "external_case_id": "DEMO-V33-QA01-CASE-082",
+      "documents": {
+        "phiếu_lương.pdf": "01bf830cf160e9b7ea725a4b29201639f9ef3b6953805d42066753812add0fbd",
+        "sao_kê.pdf": "6ead52b072662ff5cdd361195c907ed25145022bb1c2f659fa8afde928e8462b",
+        "sao_kê.csv": "ac8f21340d730452e0bb3cbe8a90f92c44f7a11543d51ee99500baae1d467aef",
+        "chi_phí.pdf": "f65ded575a02593c467df403e70df0b10fab2377f6ecaf8ed9242fd9fed9662b",
+        "nghĩa_vụ_nợ.pdf": "796be7a3753bb1fc3eaae1e6b129ec988b5b4378ae7d3d7cd3480e296b468879"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "bcecaa03-bf59-57e9-b239-3e42b46cf636",
+      "external_case_id": "DEMO-V33-QA01-CASE-083",
+      "documents": {
+        "phiếu_lương.pdf": "72055d4c488da358bf68efa282c5772c86d4fa75e42463ddb3b0f02f441cb4c2",
+        "sao_kê.pdf": "815e303f1258ae36395e887d4bd27a75c91b73b5faf49422bc2557fc52d3bbf7",
+        "sao_kê.csv": "2d2352cf68e623e4df15cb65b43520cfcc20fc2b5d20992d0fe33b7b2bcb9b27",
+        "chi_phí.pdf": "578da3a3668c232540db75b8c8df2bbf67e7ac624ee79ef51ab2940c190da22e",
+        "nghĩa_vụ_nợ.pdf": "0df944d8223dc12904196329836936b1ccd92ba27615a50362ec6897917064ec"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "8403d9f9-5efc-5d58-866a-2983c4b7f31b",
+      "external_case_id": "DEMO-V33-QA01-CASE-084",
+      "documents": {
+        "phiếu_lương.pdf": "04fab6439b2b68522f4e16d00918a44d0d1985cae760526bd97887de3de42c01",
+        "sao_kê.pdf": "c6ecc23f1f81258dd9904d0819ce9f486319b4a1d45aa55192a3a6785840b028",
+        "sao_kê.csv": "2040fe9cae9852836f65549c403f0e901d9a01e34439802903a9686294f712cf",
+        "chi_phí.pdf": "389b1b9d897357f52da34f24ca86acdb47961c5bee1e9695cf78a60cd939fb3a",
+        "nghĩa_vụ_nợ.pdf": "834dca16f08641bbc9e3fd857f50a2492c322412308eafd37b08c4b65343ed69"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "26e7fdab-408b-5b11-9ad0-76c4d15fa03d",
+      "external_case_id": "DEMO-V33-QA01-CASE-085",
+      "documents": {
+        "phiếu_lương.pdf": "8dc6c94a51bebd41662fa710e46cbacecbb088e9ee7be5eec4f7a4374bf103c2",
+        "sao_kê.pdf": "e0eb1eb3b4991db1a106c4725ad049270a0d97649f59540a0c8df68aae2e4b9e",
+        "sao_kê.csv": "29fb6c0e0134615f32d94b23a30b36581a17aef4faa1e896f566bcdc64a79b27",
+        "chi_phí.pdf": "42234b5530401e32fb64f53c8977334e705cee44cf63288771620cd9510f9e2b",
+        "nghĩa_vụ_nợ.pdf": "095de0f9155733f18d42b9ea039fecf608ffa4f72a49b63fe3336bc75b81738c"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "92864809-b8d4-5542-86a9-d20c9695bd26",
+      "external_case_id": "DEMO-V33-QA01-CASE-086",
+      "documents": {
+        "phiếu_lương.pdf": "8f4f2b1d57430b7cb541cb4fb20b09d2c75e4ba8397866e203a869a41e99d75c",
+        "sao_kê.pdf": "f1c05726ec051fd228863761061f95b328507bb0060c5478974b34978cf07d16",
+        "sao_kê.csv": "d3e2d107598ad17b311aa51190e7661ff689a2faf73f4bd3ea5c54db0ffbb180",
+        "chi_phí.pdf": "7b683e87eb5ab615527ae5569550f22224e365657c8ac1eb4f3cffe4351a752c",
+        "nghĩa_vụ_nợ.pdf": "447eb0b1e1d16cbc3e9a897df07362bea7c7a082b08a1341ee19dab87f7f0d27"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "1b634132-cb32-5c61-b51f-5522fb7204ed",
+      "external_case_id": "DEMO-V33-QA01-CASE-087",
+      "documents": {
+        "phiếu_lương.pdf": "475839fd2c72a50e52234d6475642f1ee60e8abf13dfb6f4fd9bd2c96de3dfe3",
+        "sao_kê.pdf": "51f3aa2371495c3b624a88349b99d9c18c9e6a0764ec1192ca82b8c4e3149bea",
+        "sao_kê.csv": "e746f9df71000f6c3f5de88a72b96e82b67fa8f5d49a80d645c2225d983dd4e1",
+        "chi_phí.pdf": "22c1e73c125e9d464a5c51691e34b28d5a790325b4ad2fd9a3ae49e44ee6bcab",
+        "nghĩa_vụ_nợ.pdf": "96c9a395a17c966be2e67b700f5b6d677fa59d5d171c70cd4042243cc4d5e456"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "8b61641e-a79a-5b1d-a9b4-8df75f46b3ef",
+      "external_case_id": "DEMO-V33-QA01-CASE-088",
+      "documents": {
+        "phiếu_lương.pdf": "c392b7611dc99598ad2cf4c162d016b0600a4281bcbd41d845134b4cd180d080",
+        "sao_kê.pdf": "68dbc83c0a4ec9ddd88bcc60793c677e5a466d0fd47a0b002f6da4b4373dbb5a",
+        "sao_kê.csv": "d2412351a021102673410dc2551617b251755966f0a2930673ee4eb52552821e",
+        "chi_phí.pdf": "0bf601dd4bfbca1719b4399878a18aa390cc815e03dfb76452a3ccdcf70d68f5",
+        "nghĩa_vụ_nợ.pdf": "c27c4ea69cab8b8187ae26d7b632d66f94821ff8b2cd3e92a79717cbeb63dc4e"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "d07d4252-92ad-5814-84a2-ddc4cc483495",
+      "external_case_id": "DEMO-V33-QA01-CASE-089",
+      "documents": {
+        "phiếu_lương.pdf": "34eefb7f3d1d375916b3ac4db673fd0c1912d2db736209ed790a56e5c1b91725",
+        "sao_kê.pdf": "8cecde5801a0ccafd133a40430cef568b4db58d5026dc685b17ae5cf99566c11",
+        "sao_kê.csv": "a79f459e138ed35ea80a239f549303e582d9ffbc110258d87cee47ff595e7ffe",
+        "chi_phí.pdf": "a310507265f4df1e9778b9c1229dae62f517911f9e9446a17713e829dbe7b3a8",
+        "nghĩa_vụ_nợ.pdf": "c15d244e58f799e1345c55197a3fe1e6782ec33c1b59347d263ae7a0669b9867"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "4b42a182-9e3c-5327-bbf7-fc1264cfbc43",
+      "external_case_id": "DEMO-V33-QA01-CASE-090",
+      "documents": {
+        "phiếu_lương.pdf": "2a5a1474f83e1245f52a0d0af3f5e04b74b779aa5f9c26e313d491d9162ae84a",
+        "sao_kê.pdf": "db21f72d0467c0b1a5470094a20ac1ab12a0c05a602a10645bc844887caa796f",
+        "sao_kê.csv": "18e1afc144906e25ed8635e32249dce0b98b4cfddbd255924e44b649d1c69c7b",
+        "chi_phí.pdf": "516efdcd32fb3d9e522cc6f6e3b6110ffb2e359df8dc9bc38d69e90e96d96ce8",
+        "nghĩa_vụ_nợ.pdf": "cf12cf146f6ad9fef502890c620a58b31ebe44ee94cd818a087b773b08fa7740"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    },
+    {
+      "case_id": "da165dcf-df86-5d13-bb71-68370a70a4a1",
+      "external_case_id": "DEMO-V33-QA01-CASE-091",
+      "documents": {
+        "phiếu_lương.pdf": "63e65399823d44efa7b64a6f2367e964454ce694d7dddbe28f23740d19a50064",
+        "sao_kê.pdf": "0dea9874bdb3df19512c76ef50f6c010c6207a180b8905544d87bbd45be31328",
+        "sao_kê.csv": "6c02f20e2944ddb5941b75d0fb7ad3ef8b2dddcb04f51a6ac1929e343b71c089",
+        "chi_phí.pdf": "d569529a13385499194027866bc3704ade4685155bf828d5c115a9f857dc122d",
+        "nghĩa_vụ_nợ.pdf": "b8d9252ac3fae6917c6cfdc4bcc6cf3d2c1839d69e6256dd7c33346866b7a5b9"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "60f7f566-54fc-54f5-a3ae-3200b80b2c72",
+      "external_case_id": "DEMO-V33-QA01-CASE-092",
+      "documents": {
+        "phiếu_lương.pdf": "1f2f359b59054fc38b1a7f304066c0028144ae12b2769e5601dc5f7ebcec8a46",
+        "sao_kê.pdf": "7177a2f762f041602058ee948cc6748d0f71d0273265b15da024738808b8cdf5",
+        "sao_kê.csv": "da86a3d7fdd12e24e5f08278608d1ee0d80dd6917868eb02ca397a7eed64c9fc",
+        "chi_phí.pdf": "84433d001f3a384dfb7e36dc7eb0ecd6f76e83053a2e9f3ca92498850293862c",
+        "nghĩa_vụ_nợ.pdf": "77cb98ba7ade8f6d94dcd394539881b4e52cedf227b6d7077cda284b7a330cb3"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "d1968764-9482-516b-98bb-3abf883eeb92",
+      "external_case_id": "DEMO-V33-QA01-CASE-093",
+      "documents": {
+        "phiếu_lương.pdf": "da83b271cc8ff922a2fe3ef19609697065a6fd14357ef68f35042c0d82a35e93",
+        "sao_kê.pdf": "99a560300afa8c38f1df2e794a801a87de7ac40679aa4c6e0500908dcefa22e6",
+        "sao_kê.csv": "9b97132c7d5fbd453e6ffb9e1889bb6d8d91e4c7f8b67fe76d015653b7ef0d6f",
+        "chi_phí.pdf": "faf770852a5e4207fc91bf724518287274042b99c9f814c8bd3c8241ffdb98ce",
+        "nghĩa_vụ_nợ.pdf": "96066be76a26c5d0f9ba20f4b984dca43264b7b683186898a15c6a851d72de56"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "9325a66f-4947-51e0-a899-c0d4e4fbb2d5",
+      "external_case_id": "DEMO-V33-QA01-CASE-094",
+      "documents": {
+        "phiếu_lương.pdf": "dd536d8325a07f717728f0c93e85c0348ce4136b14126c007d36f5cc82c40c26",
+        "sao_kê.pdf": "f89ca16a827c1c1399d8fb4a1d165ed030d45a0be4006355651171fc55ec1b90",
+        "sao_kê.csv": "aee9b02a2aa5f9b4f7825b162d5fcd7283225e73e5c9263f4a90ef705ddf546b",
+        "chi_phí.pdf": "c48af66c57fba44507b0e9574f76f4fa4310a780e5ca11f79be5d833580ec19a",
+        "nghĩa_vụ_nợ.pdf": "c54ba4b7bbcf6cbb2ac351cbb82c3d78575d0a4e04fbdde61bd87e13c76db49a"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "be5dfb41-4ab9-5585-8245-17eb83252d2d",
+      "external_case_id": "DEMO-V33-QA01-CASE-095",
+      "documents": {
+        "phiếu_lương.pdf": "7850fee6695543f7e2025414c0c13dfe3826f52a3f3567a077d9fef75e314d28",
+        "sao_kê.pdf": "8e32382ce8f0d1fa95ef5f7a4db400a3c7705ceb7cf566c0bbeddb9a696c99b1",
+        "sao_kê.csv": "ab9d93680396c87b7db8d5d72040f74c3d35f2694b939c6f03b816680645cd9e",
+        "chi_phí.pdf": "4a35ec341d9065677667b4b00def94e48a0a535802992883805e491db7a124b3",
+        "nghĩa_vụ_nợ.pdf": "ac48d17353e39069ca115644af668b99fd3b969cc052f1d98e2da5df80439252"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "37958e37-4086-5f3f-9b8f-c287d7a21385",
+      "external_case_id": "DEMO-V33-QA01-CASE-096",
+      "documents": {
+        "phiếu_lương.pdf": "2b63ffcaaea910d6b15de86ff08ca2f896aff312074cd06f6bae4c819565c24a",
+        "sao_kê.pdf": "b6a72f8fc2f79b9b1c4f2e542c1730f4e19542df5efb1cf533ea137941c74f72",
+        "sao_kê.csv": "4ac285c007681dce91033224bdcc3c33c930b27660842c04b128a2922c602597",
+        "chi_phí.pdf": "4a2a4a6ca9c0188cbb07bcd5643bcba6c5661fc28daddfcdc60fda8c6eee9c00",
+        "nghĩa_vụ_nợ.pdf": "2498e044d5a7b247a56d825a495872bac4b814d71764e3bc0bd5d9fbe8c117b0"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "10155abb-b95b-53b1-981d-df710187528c",
+      "external_case_id": "DEMO-V33-QA01-CASE-097",
+      "documents": {
+        "phiếu_lương.pdf": "b83f58d480fe6df9ab2547d4cb561d7ba00fa36165b6ea8ed0134bef6a37b644",
+        "sao_kê.pdf": "a03ffef9ea3a6d8aace68a0daf2ad837fb7f7723e6222be987d993f99c0bc9e6",
+        "sao_kê.csv": "0bb944573768410d6f73392fb9c3bb30eeac69a241aebe1c00e39447aba9effb",
+        "chi_phí.pdf": "b729329c6e26a92b17e7a2277987ed8154a84d3339fb1c2375fc9b581b2617f7",
+        "nghĩa_vụ_nợ.pdf": "d96bd28180d3754ea429c787fb51e63a2b558d878d04e31b39fcaac37a2bb720"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "421b5729-dde8-5828-96f1-5628b5153454",
+      "external_case_id": "DEMO-V33-QA01-CASE-098",
+      "documents": {
+        "phiếu_lương.pdf": "71c222f99a22c421e5f6301d446bd663a8df5ab32ce4f39bea3b118844047eff",
+        "sao_kê.pdf": "d72dafeb6a4138cd7764f21440d9734b45f0abbafb423157fc5ccbc284b6f397",
+        "sao_kê.csv": "7d71e63e92a8a607eb589ff378d7048b1329e5331e0e57c46e351f2099750362",
+        "chi_phí.pdf": "93265fe9df0ad58dc311875d2f94e4f07167b010297ae9a932967186979bf8b0",
+        "nghĩa_vụ_nợ.pdf": "24f8bad81da77c1b45b46ffdbf6c012f388f0113e63c874200a2a8dd2ead99d5"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "ab425c78-3b35-5abc-ae9b-6e59cc04517b",
+      "external_case_id": "DEMO-V33-QA01-CASE-099",
+      "documents": {
+        "phiếu_lương.pdf": "2658c8025e0553f4cda6f5d57e5a5790fb56a99e2580c4ea21875da4dd38bf6f",
+        "sao_kê.pdf": "928f5e06f74c0d01f64268b76427525faa6df82cd9db9b12baaefe414a6bd244",
+        "sao_kê.csv": "cb8a3ebdef1a184c12171a1fefb35b4b6711f501325621aff451367bb85cbdcc",
+        "chi_phí.pdf": "d983eb692e08e2ee8be3ddaab8686e1a5e00bf01d9ff6881f427da37e6b89393",
+        "nghĩa_vụ_nợ.pdf": "f3ab695a5afa77568a7356f96e45e6cec042402d619f974e6bf276e7f97f1266"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 0
+    },
+    {
+      "case_id": "d6c5f316-268b-5b0b-9600-424fc7f408b0",
+      "external_case_id": "DEMO-V33-QA01-CASE-100",
+      "documents": {
+        "phiếu_lương.pdf": "58721437a3c343a0e88d1c7a729fa26b85bd1e29dea3d892d4e8a76306e90ba8",
+        "sao_kê.pdf": "fa8534be317c671bbb4ab633add0ce4d154e985b7f65780b9a14744a89448f80",
+        "sao_kê.csv": "b93864948c7fa209f2a6b80b1c1b1d08eeb4f17da507f907ac14656fdc717fe4",
+        "chi_phí.pdf": "cfdb57f02baa374e9b95224f3a71ba76553d5e48f3b0b8f006d72263d6831967",
+        "nghĩa_vụ_nợ.pdf": "9bdd4df5839b1af22eb318795bc91a77d0b8083f543024e9cb39eaa73bb8c1e0"
+      },
+      "salary_periods": 6,
+      "expected_salary_discrepancies": 1
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 from datetime import date, datetime, timedelta
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 class CaseCreate(BaseModel):
     external_case_id: str
-    bank_id: str
+    bank_id: str = Field(default="UNIT", deprecated=True)
     analysis_date: date | None = None
 
 class CaseOut(BaseModel):
@@ -62,6 +62,7 @@ class ApplicantSubmissionIn(BaseModel):
     form_version: str = Field(default="1.1", min_length=1, max_length=40)
     form_data: dict[str, Any]
     consent_reference: str = Field(min_length=1, max_length=160)
+    consent_notice_version: str | None = Field(default=None, min_length=1, max_length=60)
 
 class ApplicantSubmissionOut(BaseModel):
     id: UUID
@@ -114,7 +115,6 @@ class CustomerCreate(BaseModel):
     marital_status: str | None = None
     dependents_count: int | None = None
     preferred_contact_method: str | None = None
-    bank_id: UUID | None = None
     address: AddressIn | None = None
     employment: EmploymentIn | None = None
 
@@ -148,7 +148,7 @@ class CustomerUpdate(BaseModel):
 
 class LoanApplicationCreate(BaseModel):
     external_case_id: str
-    bank_id: str
+    bank_id: str = Field(default="UNIT", deprecated=True)
     requested_amount: Decimal
     requested_term_months: int
     loan_purpose: str
@@ -157,6 +157,7 @@ class LoanApplicationCreate(BaseModel):
     form_version: str = "1.1"
     form_data: dict[str, Any] = Field(default_factory=dict)
     consent_reference: str = Field(min_length=1, max_length=160)
+    consent_notice_version: str | None = Field(default=None, min_length=1, max_length=60)
 
     @field_validator("requested_amount")
     @classmethod
@@ -176,30 +177,26 @@ class StaffSyncIn(BaseModel):
     employee_code: str
     full_name: str
     email: str
-    bank_id: UUID | None = None
-    branch_id: UUID | None = None
     phone: str | None = None
-    staff_type: str = "BANK_STAFF"
     external_identity_id: str | None = None
-    roles: list[str] = Field(default_factory=lambda: ["BANK_STAFF"])
+    roles: list[str]
+
+    @field_validator("roles")
+    @classmethod
+    def human_roles_only(cls, value):
+        roles = {r.strip().upper() for r in value}
+        if not roles or not roles <= {"SYSTEM_ADMIN", "MAKER", "CHECKER"}:
+            raise ValueError("Only SYSTEM_ADMIN, MAKER, CHECKER are allowed")
+        if len(roles) != 1:
+            raise ValueError("One dedicated human role per account is required")
+        return sorted(roles)
 
 class FormDefinitionUpdate(BaseModel):
     form_name: str
     version: str
-    audience: str = "CUSTOMER"
+    audience: str = "MAKER"
     definition_json: dict[str, Any]
     fields: list[dict[str, Any]] = Field(default_factory=list)
-
-class BankOrganizationIn(BaseModel):
-    bank_code: str
-    bank_name: str
-    status: str = "ACTIVE"
-
-class BankBranchIn(BaseModel):
-    branch_code: str
-    branch_name: str
-    address: str | None = None
-    status: str = "ACTIVE"
 
 class OCRLayoutProfileOut(BaseModel):
     profile_id: str

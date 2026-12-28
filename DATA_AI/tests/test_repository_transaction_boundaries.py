@@ -10,6 +10,10 @@ class RecordingSession:
         self.commit_calls = 0
         self.refresh_calls = 0
 
+    def execute(self, statement, params=None):
+        # Transaction-local actor attribution is not committed independently.
+        self.last_execute = (statement, params)
+
     def add(self, obj):
         self.added.append(obj)
 
@@ -82,8 +86,8 @@ def test_create_case_endpoint_commits_at_api_boundary(monkeypatch):
     result = main.create_case(
         CaseCreate(external_case_id="EXT-CASE-002", bank_id="BANK-001"),
         db=db,
-        x_actor_id="backend-service",
-        x_actor_roles="DATA_AI_SERVICE",
+        x_actor_id="maker-1",
+        x_actor_roles="MAKER",
         x_bank_id="BANK-001",
     )
 
@@ -128,8 +132,8 @@ def test_create_case_endpoint_rolls_back_when_commit_fails(monkeypatch):
         main.create_case(
             CaseCreate(external_case_id="EXT-CASE-003", bank_id="BANK-001"),
             db=db,
-            x_actor_id="backend-service",
-            x_actor_roles="DATA_AI_SERVICE",
+            x_actor_id="maker-1",
+            x_actor_roles="MAKER",
             x_bank_id="BANK-001",
         )
 

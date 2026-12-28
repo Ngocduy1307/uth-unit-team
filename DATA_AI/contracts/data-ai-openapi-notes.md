@@ -1,3 +1,7 @@
+# V30 current contract note
+
+No bank organization CRUD or bank UUID in staff/customer intake. Signed X-Bank-Id remains a legacy integration scope, use UNIT for new records; service callbacks to historical cases keep the original signed scope. Three human roles only: MAKER, CHECKER, SYSTEM_ADMIN. Historical notes below may mention removed tables and roles.
+
 # DATA-AI API contract notes (V9.5.2 alignment pass)
 
 - OpenAPI source of truth: `app.main:app`.
@@ -58,7 +62,8 @@
 | GET | `/api/v1/admin/staff` | List staff |
 | GET | `/api/v1/admin/audit-logs` | Read management audit log |
 | POST | `/api/v1/admin/banks` | Create bank organization |
-| POST | `/api/v1/admin/banks/{bank_id}/branches` | Create bank branch |
+| GET | `/api/v1/cases/{case_id}/history` | Case version history (bank-scoped) |
+| GET | `/api/v1/customers/{customer_id}/history` | Customer version history (bank-scoped) |
 | GET | `/api/v1/cases/{case_id}/quality-issues` | Read case data-quality issues |
 | GET | `/api/v1/cases/{case_id}/pipeline-runs` | Read processing lineage |
 | GET | `/api/v1/admin/source-inventory` | Read configured source inventory |

@@ -1,0 +1,86 @@
+V32 Step 2 — offline local verification (28/12/2026)
+The 467 V31 tests and 49 V32 tests were executed using the isolated Python test dependency environment. No PostgreSQL server, Camunda cluster, signed Backend, ClamAV or Calculation Service were available. The database verification script was checked with --help only.
+Commands:
+python -m scripts.check_camunda_v32
+python -m scripts.check_openapi_contract
+python -m camunda.v32_worker --check
+python -m camunda.v32_extraction_worker --check
+python -m scripts.verify_v32_database --help
+python -m pytest -q --disable-warnings
+
+{
+  "contract": "DATA_AI_CAMUNDA_V32",
+  "original_job_types": 30,
+  "job_types": 33,
+  "local_jobs": 14,
+  "bridge_jobs": 18,
+  "release_blocked_jobs": 1,
+  "sequence_flows": 119,
+  "boundaries": 8,
+  "decisions": 3,
+  "original_migration_hashes_verified": 30
+}
+Schema generator versions:
+  fastapi==0.115.12
+  starlette==0.46.2
+  pydantic==2.13.4
+  pydantic-core==2.46.4
+  pydantic-settings==2.15.0
+  typing-inspection==0.4.5
+  typing-extensions==4.16.0
+  annotated-types==0.8.0
+PASS: checked-in OpenAPI exactly matches runtime application
+evidence.intake.createManifest Task_IntakeManifest DATA
+evidence.intake.safeValidate Task_SafeIntake BRIDGE
+evidence.intake.quarantineFile Task_QuarantineFile BRIDGE
+evidence.ai.classifyAndExtract Task_ExtractData DATA
+domain.aggregate.income Task_AggregateIncome BRIDGE
+calc.aggregate.expenseBasis Task_AggregateExpense BRIDGE
+calc.aggregate.obligationRegister Task_AggregateDebt BRIDGE
+calc.schedule.validateProposal Task_ValidateSchedule BRIDGE
+calc.scenario.buildProvisional Task_ProvisionalScenario BRIDGE
+bank.request.evidence Event_SendEvidenceRequest BRIDGE
+evidence.intake.processResubmission Task_ProcessResubmit BRIDGE
+domain.case.markExpired Task_MarkExpiredWait DATA
+calc.affordability.residualAndRatio Task_CalcResidualRatio BRIDGE
+calc.affordability.stressScenarios Task_StressAnalysis BRIDGE
+calc.policy.evaluateThresholds Task_DmnPolicyThreshold BRIDGE
+ops.incident.holdAndNotify Task_CalcHoldIncident DATA
+calc.explanation.generateTemplate Task_GenerateExplanation DATA
+domain.review.freezeAndCheckSegregation Task_FreezeVersion BRIDGE
+domain.export.analysisPackage Task_ExportPackage BRIDGE
+domain.review.supersedeAndReturn Task_RejectBack DATA
+domain.snapshot.reopenEvidenceChange Task_InvalidateReopenEvidence DATA
+domain.snapshot.reopenPolicyChange Task_InvalidateReopenPolicy DATA
+domain.snapshot.markPostExpired Task_MarkPostExpired DATA
+ops.case.stopAndInvalidate Task_RecordIntegrityStop DATA
+bank.handoff.manualProcess Event_NotifyManualProcess DATA
+bank.handoff.outOfScope Event_RouteOutOfScope BRIDGE
+bank.notify.processingBlocked Event_RouteNoConsent BRIDGE
+bank.notify.escalationSlaReminder Event_NotifyEscalationSLA BRIDGE
+bank.handoff.shadowComparison Event_ShadowSave BRIDGE
+ops.extraction.recordFallback Task_V32ExtractionFallback DATA
+ops.extraction.verifyResult Task_V32VerifyExtractionResult DATA
+ops.incident.verifyResolution Task_V32VerifyIncidentResolution DATA
+G4 operational job remains release-blocked
+V32 OCR consumer: signed DATA_AI_SERVICE claim/process/finish; no remote calls
+usage: verify_v32_database.py [-h] [--write-smoke]
+                              [--confirm-test-db CONFIRM_TEST_DB]
+
+Run on the user's actual PostgreSQL clone; default read-only; optional rolled-
+back smoke. Not executed in the packaging environment (no PostgreSQL server).
+
+options:
+  -h, --help            show this help message and exit
+  --write-smoke
+  --confirm-test-db CONFIRM_TEST_DB
+
+........................................................................ [ 13%]
+........................................................................ [ 27%]
+........................................................................ [ 41%]
+........................................................................ [ 55%]
+........................................................................ [ 69%]
+........................................................................ [ 83%]
+........................................................................ [ 97%]
+............                                                             [100%]
+516 passed, 6 warnings in 5.83s

@@ -3,7 +3,7 @@
   "info": {
     "title": "UNIT Income & Affordability - DATA AI Service",
     "description": "DATA-AI evidence, document intelligence, provenance, Maker input review and hash-bound handoff service. Backend owns identity/consent; Camunda owns orchestration; the external Financial Engine owns calculations and policy. DATA-AI never approves loans.",
-    "version": "10.0.0"
+    "version": "10.3.0"
   },
   "paths": {
     "/health": {
@@ -1495,7 +1495,7 @@
           "data-export"
         ],
         "summary": "Export Excel",
-        "description": "Create an XLSX snapshot for the staff member's bank. Backend must overwrite identity headers.",
+        "description": "Create an XLSX snapshot for the single DATA-AI workspace. Backend must overwrite identity headers.",
         "operationId": "export_excel_api_v1_admin_exports_excel_get",
         "parameters": [
           {
@@ -1883,23 +1883,6 @@
         "summary": "List Customers",
         "operationId": "list_customers_api_v1_customers_get",
         "parameters": [
-          {
-            "name": "bank_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Bank Id"
-            }
-          },
           {
             "name": "limit",
             "in": "query",
@@ -2463,38 +2446,6 @@
             }
           },
           {
-            "name": "x-internal-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Service-Token"
-            }
-          },
-          {
-            "name": "x-service-assertion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Service-Assertion"
-            }
-          },
-          {
             "name": "x-actor-roles",
             "in": "header",
             "required": false,
@@ -2524,6 +2475,38 @@
                 }
               ],
               "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
             }
           },
           {
@@ -3312,288 +3295,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/banks": {
-      "post": {
-        "tags": [
-          "bank-management"
-        ],
-        "summary": "Create Bank Organization",
-        "operationId": "create_bank_organization_api_v1_admin_banks_post",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Actor-Id"
-            }
-          },
-          {
-            "name": "x-actor-roles",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Actor-Roles"
-            }
-          },
-          {
-            "name": "x-internal-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Service-Token"
-            }
-          },
-          {
-            "name": "x-service-assertion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Service-Assertion"
-            }
-          },
-          {
-            "name": "x-bank-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Bank-Id"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Stable key for safe replay of this mutation. Reuse the same key only for the same logical command and identical request.",
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BankOrganizationIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Idempotency key conflict, request in progress, or outcome requires reconciliation"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/banks/{bank_id}/branches": {
-      "post": {
-        "tags": [
-          "bank-management"
-        ],
-        "summary": "Create Bank Branch",
-        "operationId": "create_bank_branch_api_v1_admin_banks__bank_id__branches_post",
-        "parameters": [
-          {
-            "name": "bank_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Bank Id"
-            }
-          },
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Actor-Id"
-            }
-          },
-          {
-            "name": "x-actor-roles",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Actor-Roles"
-            }
-          },
-          {
-            "name": "x-bank-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Bank-Id"
-            }
-          },
-          {
-            "name": "x-internal-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Service-Token"
-            }
-          },
-          {
-            "name": "x-service-assertion",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Service-Assertion"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Stable key for safe replay of this mutation. Reuse the same key only for the same logical command and identical request.",
-            "schema": {
-              "type": "string",
-              "minLength": 8,
-              "maxLength": 128,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BankBranchIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Idempotency key conflict, request in progress, or outcome requires reconciliation"
           }
         }
       }
@@ -11257,10 +10958,1450 @@
           }
         }
       }
+    },
+    "/api/v1/cases/{case_id}/history": {
+      "get": {
+        "tags": [
+          "case-history"
+        ],
+        "summary": "Case Version History",
+        "operationId": "case_version_history_api_v1_cases__case_id__history_get",
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/history": {
+      "get": {
+        "tags": [
+          "case-history"
+        ],
+        "summary": "Customer Version History",
+        "operationId": "customer_version_history_api_v1_customers__customer_id__history_get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v31/job-projection": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V31 Job Projection",
+        "description": "Low-data, read-only projection; no Maker/Checker impersonation.",
+        "operationId": "camunda_v31_job_projection_api_v1_workflow_v31_job_projection_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobProjectionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/job": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Job",
+        "operationId": "camunda_v32_job_api_v1_workflow_v32_job_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/signal": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Signal",
+        "operationId": "camunda_v32_signal_api_v1_workflow_v32_signal_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/messages/claim": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Claim",
+        "operationId": "camunda_v32_claim_api_v1_workflow_v32_messages_claim_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/messages/{event_id}/ack": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Ack",
+        "operationId": "camunda_v32_ack_api_v1_workflow_v32_messages__event_id__ack_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/extraction/claim": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Extraction Claim",
+        "operationId": "camunda_v32_extraction_claim_api_v1_workflow_v32_extraction_claim_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/extraction/{event_id}/process": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Extraction Process",
+        "operationId": "camunda_v32_extraction_process_api_v1_workflow_v32_extraction__event_id__process_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/extraction/{event_id}/finish": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Extraction Finish",
+        "operationId": "camunda_v32_extraction_finish_api_v1_workflow_v32_extraction__event_id__finish_post",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workflow/v32/provisional-input": {
+      "post": {
+        "tags": [
+          "workflow-integration"
+        ],
+        "summary": "Camunda V32 Provisional Input",
+        "operationId": "camunda_v32_provisional_input_api_v1_workflow_v32_provisional_input_post",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Id"
+            }
+          },
+          {
+            "name": "x-actor-roles",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Actor-Roles"
+            }
+          },
+          {
+            "name": "x-bank-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bank-Id"
+            }
+          },
+          {
+            "name": "x-internal-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          },
+          {
+            "name": "x-service-assertion",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Service-Assertion"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisionalIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AckIn": {
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{8,120}$",
+            "title": "Worker Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Attempt"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "RETRY",
+              "DEAD_LETTER"
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "worker_id",
+          "attempt",
+          "decision"
+        ],
+        "title": "AckIn"
+      },
       "AddressIn": {
         "properties": {
           "address_type": {
@@ -11362,6 +12503,19 @@
             "maxLength": 160,
             "minLength": 1,
             "title": "Consent Reference"
+          },
+          "consent_notice_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Notice Version"
           }
         },
         "type": "object",
@@ -11371,63 +12525,6 @@
           "consent_reference"
         ],
         "title": "ApplicantSubmissionIn"
-      },
-      "BankBranchIn": {
-        "properties": {
-          "branch_code": {
-            "type": "string",
-            "title": "Branch Code"
-          },
-          "branch_name": {
-            "type": "string",
-            "title": "Branch Name"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status",
-            "default": "ACTIVE"
-          }
-        },
-        "type": "object",
-        "required": [
-          "branch_code",
-          "branch_name"
-        ],
-        "title": "BankBranchIn"
-      },
-      "BankOrganizationIn": {
-        "properties": {
-          "bank_code": {
-            "type": "string",
-            "title": "Bank Code"
-          },
-          "bank_name": {
-            "type": "string",
-            "title": "Bank Name"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status",
-            "default": "ACTIVE"
-          }
-        },
-        "type": "object",
-        "required": [
-          "bank_code",
-          "bank_name"
-        ],
-        "title": "BankOrganizationIn"
       },
       "Body_upload_document_api_v1_cases__case_id__documents_post": {
         "properties": {
@@ -11576,7 +12673,9 @@
           },
           "bank_id": {
             "type": "string",
-            "title": "Bank Id"
+            "title": "Bank Id",
+            "default": "UNIT",
+            "deprecated": true
           },
           "analysis_date": {
             "anyOf": [
@@ -11593,8 +12692,7 @@
         },
         "type": "object",
         "required": [
-          "external_case_id",
-          "bank_id"
+          "external_case_id"
         ],
         "title": "CaseCreate"
       },
@@ -11686,6 +12784,34 @@
           "created_at"
         ],
         "title": "CaseOut"
+      },
+      "ClaimIn": {
+        "properties": {
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          },
+          "worker_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{8,120}$",
+            "title": "Worker Id"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definition_key",
+          "worker_id"
+        ],
+        "title": "ClaimIn"
       },
       "CustomerCreate": {
         "properties": {
@@ -11800,18 +12926,6 @@
               }
             ],
             "title": "Preferred Contact Method"
-          },
-          "bank_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bank Id"
           },
           "address": {
             "anyOf": [
@@ -12355,7 +13469,7 @@
           "audience": {
             "type": "string",
             "title": "Audience",
-            "default": "CUSTOMER"
+            "default": "MAKER"
           },
           "definition_json": {
             "additionalProperties": true,
@@ -12536,6 +13650,195 @@
         ],
         "title": "InputDeclarationRevisionIn"
       },
+      "JobIn": {
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "DATA_AI_CAMUNDA_V32",
+            "title": "Contract"
+          },
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "process_id": {
+            "type": "string",
+            "const": "Process_IncomeAffordabilityOrchestrator",
+            "title": "Process Id"
+          },
+          "correlation_key": {
+            "type": "string",
+            "pattern": "^v32:[0-9a-f-]{36}$",
+            "title": "Correlation Key"
+          },
+          "process_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Process Key"
+          },
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          },
+          "job_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Job Key"
+          },
+          "job_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Job Type"
+          },
+          "element_id": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Element Id"
+          },
+          "operation_key": {
+            "type": "string",
+            "pattern": "^v32:[a-f0-9]{64}$",
+            "title": "Operation Key"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "authorize",
+              "project",
+              "verify",
+              "failure"
+            ],
+            "title": "Phase"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 16,
+            "title": "Inputs"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 16,
+            "title": "Outputs"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "contract",
+          "case_id",
+          "process_id",
+          "correlation_key",
+          "process_key",
+          "definition_key",
+          "job_key",
+          "job_type",
+          "element_id",
+          "operation_key",
+          "phase"
+        ],
+        "title": "JobIn"
+      },
+      "JobProjectionIn": {
+        "properties": {
+          "contract": {
+            "type": "string",
+            "const": "DATA_AI_CAMUNDA_V31",
+            "title": "Contract"
+          },
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "process_id": {
+            "type": "string",
+            "const": "Process_IncomeAffordabilityOrchestrator",
+            "title": "Process Id"
+          },
+          "process_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Process Key"
+          },
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          },
+          "job_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Job Key"
+          },
+          "job_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Job Type"
+          },
+          "element_id": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Element Id"
+          },
+          "operation_key": {
+            "type": "string",
+            "pattern": "^v31:[a-f0-9]{64}$",
+            "title": "Operation Key"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "authorize",
+              "project",
+              "verify"
+            ],
+            "title": "Phase"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 12,
+            "title": "Inputs"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 12,
+            "title": "Outputs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "contract",
+          "case_id",
+          "process_id",
+          "process_key",
+          "definition_key",
+          "job_key",
+          "job_type",
+          "element_id",
+          "operation_key",
+          "phase"
+        ],
+        "title": "JobProjectionIn"
+      },
       "LoanApplicationCreate": {
         "properties": {
           "external_case_id": {
@@ -12544,7 +13847,9 @@
           },
           "bank_id": {
             "type": "string",
-            "title": "Bank Id"
+            "title": "Bank Id",
+            "default": "UNIT",
+            "deprecated": true
           },
           "requested_amount": {
             "anyOf": [
@@ -12603,12 +13908,24 @@
             "maxLength": 160,
             "minLength": 1,
             "title": "Consent Reference"
+          },
+          "consent_notice_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Notice Version"
           }
         },
         "type": "object",
         "required": [
           "external_case_id",
-          "bank_id",
           "requested_amount",
           "requested_term_months",
           "loan_purpose",
@@ -12993,6 +14310,33 @@
         ],
         "title": "ProposedScheduleReferenceIn"
       },
+      "ProvisionalIn": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "process_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Process Key"
+          },
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "case_id",
+          "process_key",
+          "definition_key"
+        ],
+        "title": "ProvisionalIn"
+      },
       "Scenario": {
         "properties": {
           "reference": {
@@ -13192,6 +14536,66 @@
         ],
         "title": "ScopeConsentAttestationIn"
       },
+      "SignalIn": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "process_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Process Key"
+          },
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EXTRACTION_COMPLETED",
+              "EXTRACTION_FAILED",
+              "INCIDENT_RESOLVED",
+              "EVIDENCE_RESUBMITTED",
+              "EVIDENCE_CHANGED",
+              "POLICY_CHANGED",
+              "MAKER_SUBMITTED"
+            ],
+            "title": "Kind"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Reference"
+          },
+          "resolution_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Reference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "case_id",
+          "process_key",
+          "definition_key",
+          "kind",
+          "reference"
+        ],
+        "title": "SignalIn"
+      },
       "StaffDocumentOut": {
         "properties": {
           "id": {
@@ -13306,30 +14710,6 @@
             "type": "string",
             "title": "Email"
           },
-          "bank_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bank Id"
-          },
-          "branch_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Branch Id"
-          },
           "phone": {
             "anyOf": [
               {
@@ -13340,11 +14720,6 @@
               }
             ],
             "title": "Phone"
-          },
-          "staff_type": {
-            "type": "string",
-            "title": "Staff Type",
-            "default": "BANK_STAFF"
           },
           "external_identity_id": {
             "anyOf": [
@@ -13369,7 +14744,8 @@
         "required": [
           "employee_code",
           "full_name",
-          "email"
+          "email",
+          "roles"
         ],
         "title": "StaffSyncIn"
       },
@@ -13516,6 +14892,75 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WorkIn": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Case Id"
+          },
+          "process_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Process Key"
+          },
+          "definition_key": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$",
+            "title": "Definition Key"
+          },
+          "worker_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{8,120}$",
+            "title": "Worker Id"
+          },
+          "attempt": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Attempt"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "COMPLETED",
+                  "FAILED",
+                  "RETRY",
+                  "INTEGRITY_FAILURE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "case_id",
+          "process_key",
+          "definition_key",
+          "worker_id",
+          "attempt"
+        ],
+        "title": "WorkIn"
       },
       "WorkflowBindingIn": {
         "properties": {

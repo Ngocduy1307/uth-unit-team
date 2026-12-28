@@ -1,0 +1,68 @@
+{
+  "scope": "synthetic native evidence benchmark; raster exploratory; no DB/scanner/engine/credit decisions",
+  "native_required_checks": "PASS",
+  "totals": {
+    "dossiers": 100,
+    "documents": 500,
+    "native_pdf_pages": 1000,
+    "native_pdf_files": 400,
+    "document_classification_correct": 400,
+    "transaction_rows": 30000,
+    "classification_correct": 30000,
+    "untrusted_income_auto_eligible": 0,
+    "false_salary_candidates": 0,
+    "balance_arithmetic_correct": 30000,
+    "salary_crosscheck_expected": 600,
+    "salary_crosscheck_correct": 600,
+    "salary_crosscheck_mismatches": 10
+  },
+  "native_net_salary": {
+    "expected": 600,
+    "anchored": 600,
+    "exact": 600
+  },
+  "document_classification_predictions": {
+    "phiếu_lương.pdf:PAYSLIP": 100,
+    "sao_kê.pdf:BANK_STATEMENT": 100,
+    "chi_phí.pdf:APPLICANT_BUDGET": 100,
+    "nghĩa_vụ_nợ.pdf:LOAN_DOCUMENT": 100
+  },
+  "transaction_classification_predictions": {
+    "not_credit": 27600,
+    "reversal": 600,
+    "transfer": 600,
+    "variable_pay": 150,
+    "salary_candidate": 600,
+    "unknown": 150,
+    "borrowing": 150,
+    "reimbursement": 150
+  },
+  "raster_samples": {
+    "scan": {
+      "pages": 6,
+      "expected": 6,
+      "anchored": 6,
+      "exact": 6,
+      "seconds": 14.376
+    },
+    "blur": {
+      "pages": 6,
+      "expected": 6,
+      "anchored": 6,
+      "exact": 6,
+      "seconds": 12.876
+    },
+    "mixed": {
+      "pages": 6,
+      "expected": 6,
+      "anchored": 6,
+      "exact": 6,
+      "seconds": 8.111
+    }
+  },
+  "timing_seconds": {
+    "native_dossier_p50": 0.055,
+    "native_dossier_p95": 0.061,
+    "wall": 43.512
+  }
+}

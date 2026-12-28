@@ -1,3 +1,13 @@
+# V31 — Camunda v1.1 integration, step 1/3
+
+**Flyway remains V30 (22 physical tables).** Read [V31 Vietnamese handoff and runbook](docs/V31_CAMUNDA_STEP1_HANDOFF_VI.md) before using the candidate BPMN. Legacy README below remains for existing API/data workflows. Do not deploy the old and new BPMN together.
+
+---
+
+# V30 – Compact DATA-AI, Maker-only, single workspace
+
+**Latest upgrade:** [docs/V30_COMPACT_DATABASE_VI.md](docs/V30_COMPACT_DATABASE_VI.md). V30 targets 21 business tables + Flyway (22 total), 54 compatibility views, three human roles. Stop all writers, restore a clone and validate before upgrading. Earlier sections and migration documents describe previous releases; they may mention removed bank or old physical tables.
+
 ## V9.2.1 Authorization Boundary Hardening
 
 - Shared trusted actor/role/bank assertion validation in `app/security.py`.
@@ -275,3 +285,11 @@ See [LOCAL100_DEMO_VI](docs/LOCAL100_DEMO_VI.md) for safe local backup, V27 to V
 ## Final review V28.2 (schema remains Flyway V28)
 
 See [docs/FINAL_REVIEW_V28_2_VI.md](docs/FINAL_REVIEW_V28_2_VI.md) for the final technical review, validated tests, Jira/week 9 acceptance boundary and safe Windows update. No migration, reseed, or Word re-import is required for existing V28 databases. Install development dependencies with `python -m pip install -r requirements-dev.txt`; use the existing local environment and keys. Use only the source-only release for GitHub.
+
+## V32 — Camunda lifecycle and recovery (step 2/3)
+
+See [V32 Vietnamese runbook](docs/V32_CAMUNDA_STEP2_HANDOFF_VI.md). This is an additive software release (10.2.0); Flyway remains V30. The 22 physical tables are preserved. V32 model includes 30 original and 3 guard jobs. Do not deploy V31 and V32 workers against the same active instance. The real PostgreSQL/Camunda/Backend acceptance gate is V33.
+
+## V33 — Camunda acceptance and final handoff (step 3/3)
+
+Read [V33 Vietnamese acceptance runbook](docs/V33_CAMUNDA_STEP3_FINAL_HANDOFF_VI.md) before starting live workers. V33 service 10.3.0 preserves all Flyway V1–V30 migrations and 22 physical tables. Deploy the two files in camunda/v33/ together; all three DMN calls are deployment-bound and the V32 wire contract stays compatible. Run scripts/check_camunda_v33.py via python -m, scripts/benchmark_v33_offline.py, and scripts/v33_preflight.py. For staging/production configure explicit per-key actor/role/scope policies. The source can generate 100 synthetic dossiers in an isolated clone, without faking scans/review/consent. Reports distinguish offline results and actual live acceptance; G4 remains release-blocked.

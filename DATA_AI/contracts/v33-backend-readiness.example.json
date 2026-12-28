@@ -1,0 +1,26 @@
+{
+  "contract": "DATA_AI_CAMUNDA_V32",
+  "status": "ready",
+  "supported_jobs": [
+    "bank.handoff.outOfScope",
+    "bank.handoff.shadowComparison",
+    "bank.notify.escalationSlaReminder",
+    "bank.notify.processingBlocked",
+    "bank.request.evidence",
+    "calc.affordability.residualAndRatio",
+    "calc.affordability.stressScenarios",
+    "calc.aggregate.expenseBasis",
+    "calc.aggregate.obligationRegister",
+    "calc.policy.evaluateThresholds",
+    "calc.scenario.buildProvisional",
+    "calc.schedule.validateProposal",
+    "domain.aggregate.income",
+    "domain.export.analysisPackage",
+    "domain.review.freezeAndCheckSegregation",
+    "evidence.intake.processResubmission",
+    "evidence.intake.quarantineFile",
+    "evidence.intake.safeValidate"
+  ],
+  "financial_engine_status": "ready",
+  "operational_release_enabled": false
+}

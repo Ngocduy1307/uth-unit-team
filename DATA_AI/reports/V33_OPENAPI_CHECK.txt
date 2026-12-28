@@ -1,0 +1,10 @@
+Schema generator versions:
+  fastapi==0.115.12
+  starlette==0.46.2
+  pydantic==2.13.4
+  pydantic-core==2.46.4
+  pydantic-settings==2.15.0
+  typing-inspection==0.4.5
+  typing-extensions==4.16.0
+  annotated-types==0.8.0
+PASS: checked-in OpenAPI exactly matches runtime application

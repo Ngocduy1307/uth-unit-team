@@ -1,0 +1,122 @@
+[
+  {
+    "field_name": "identity_number_masked",
+    "raw_value": "062082977334 0951810",
+    "normalized_value": {
+      "value": "0620829773340951810"
+    },
+    "confidence": 1.0,
+    "page_number": 1,
+    "source_line": 12,
+    "bbox": {
+      "x": 191.81,
+      "y": 155.15,
+      "width": 51.02000000000001,
+      "height": 9.430000000000007
+    },
+    "coordinate_space": "PDF_POINT",
+    "extraction_method": "PDF_TEXT_LAYER",
+    "confidence_basis": "NATIVE_TEXT_LAYER_UNCALIBRATED",
+    "validation_status": "VALID",
+    "extraction_decision": "ABSTAIN",
+    "abstain_reason": "CONFIDENCE_NOT_CALIBRATED",
+    "extraction_rule_version": "2026-12-18.1",
+    "review_status": "NEEDS_REVIEW"
+  },
+  {
+    "field_name": "phone_number",
+    "raw_value": "0781331023",
+    "normalized_value": {
+      "value": "0781331023"
+    },
+    "confidence": 1.0,
+    "page_number": 1,
+    "source_line": 21,
+    "bbox": {
+      "x": 191.81,
+      "y": 246.71,
+      "width": 42.50999999999999,
+      "height": 9.429999999999978
+    },
+    "coordinate_space": "PDF_POINT",
+    "extraction_method": "PDF_TEXT_LAYER",
+    "confidence_basis": "NATIVE_TEXT_LAYER_UNCALIBRATED",
+    "validation_status": "VALID",
+    "extraction_decision": "ABSTAIN",
+    "abstain_reason": "CONFIDENCE_NOT_CALIBRATED",
+    "extraction_rule_version": "2026-12-18.1",
+    "review_status": "NEEDS_REVIEW"
+  },
+  {
+    "field_name": "currency",
+    "raw_value": "VNĐ",
+    "normalized_value": {
+      "code": "VND"
+    },
+    "confidence": 1.0,
+    "page_number": 1,
+    "source_line": 23,
+    "bbox": {
+      "x": 251.14,
+      "y": 267.26,
+      "width": 21.189999999999998,
+      "height": 9.430000000000007
+    },
+    "coordinate_space": "PDF_POINT",
+    "extraction_method": "PDF_TEXT_LAYER",
+    "confidence_basis": "NATIVE_TEXT_LAYER_UNCALIBRATED",
+    "validation_status": "VALID",
+    "extraction_decision": "ABSTAIN",
+    "abstain_reason": "CONFIDENCE_NOT_CALIBRATED",
+    "extraction_rule_version": "2026-12-18.1",
+    "review_status": "NEEDS_REVIEW"
+  },
+  {
+    "field_name": "employee_name",
+    "raw_value": "Đỗ Quốc Long Quan hệ với Bên vay: Đồng nghiệp Giới tính: ☒ Nam ☐ Nữ",
+    "normalized_value": {
+      "value": "Đỗ Quốc Long Quan hệ với Bên vay: Đồng nghiệp Giới tính: ☒ Nam ☐ Nữ"
+    },
+    "confidence": 1.0,
+    "page_number": 1,
+    "source_line": 30,
+    "bbox": {
+      "x": 79.42,
+      "y": 339.14,
+      "width": 436.0199999999999,
+      "height": 10.629999999999995
+    },
+    "coordinate_space": "PDF_POINT",
+    "extraction_method": "PDF_TEXT_LAYER",
+    "confidence_basis": "NATIVE_TEXT_LAYER_UNCALIBRATED",
+    "validation_status": "VALID",
+    "extraction_decision": "ABSTAIN",
+    "abstain_reason": "CONFIDENCE_NOT_CALIBRATED",
+    "extraction_rule_version": "2026-12-18.1",
+    "review_status": "NEEDS_REVIEW"
+  },
+  {
+    "field_name": "currency",
+    "raw_value": "VNĐ",
+    "normalized_value": {
+      "code": "VND"
+    },
+    "confidence": 1.0,
+    "page_number": 1,
+    "source_line": 33,
+    "bbox": {
+      "x": 162.7,
+      "y": 371.54,
+      "width": 20.47999999999999,
+      "height": 9.430000000000007
+    },
+    "coordinate_space": "PDF_POINT",
+    "extraction_method": "PDF_TEXT_LAYER",
+    "confidence_basis": "NATIVE_TEXT_LAYER_UNCALIBRATED",
+    "validation_status": "VALID",
+    "extraction_decision": "ABSTAIN",
+    "abstain_reason": "CONFIDENCE_NOT_CALIBRATED",
+    "extraction_rule_version": "2026-12-18.1",
+    "review_status": "NEEDS_REVIEW"
+  }
+]

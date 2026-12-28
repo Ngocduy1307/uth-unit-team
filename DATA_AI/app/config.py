@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-DATA_AI_SCHEMA_VERSION = "28"
+DATA_AI_SCHEMA_VERSION = "30"
 from pathlib import Path
 from pydantic import Field
 
@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     ocr_lang: str = "vie+eng"
     internal_service_token: str = ""
     # JSON object: {"kid-2026-01": "base64-or-raw-secret"}. Keep secrets in a vault.
-    service_assertion_keys: str = ""
+    service_assertion_keys: str = Field(default="", repr=False)
+    # V33: optional per-key actor/role/scope restriction; mandatory for V33 worker acceptance.
+    service_assertion_key_policies: str = ""
     service_assertion_max_skew_seconds: int = Field(default=120, ge=1, le=600)
     service_assertion_issuer: str = "spring-boot-backend"
     service_assertion_audience: str = "data-ai"
@@ -50,6 +52,8 @@ class Settings(BaseSettings):
     required_flyway_version: str = DATA_AI_SCHEMA_VERSION
     # Enforce Backend scope + consent attestation before any OCR processing in production.
     require_scope_consent: bool = False
+    # Records are not an actual bank decision. V33 does not activate the operational handoff.
+    v33_allow_g4_gate_record: bool = False
     max_request_body_mb: int = Field(default=28, ge=1, le=300)
     model_config = SettingsConfigDict(
         env_file=".env",

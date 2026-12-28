@@ -100,7 +100,7 @@ def test_v14_guard_list_covers_every_case_scoped_orm_table_except_audit_and_gove
         "evidence_review_decisions", "document_security_events", "ocr_field_corrections", "document_replacements",
     }
     excluded = {"audit_events", "case_analysis_versions", "case_governance_events",
-                "case_audit_entries", "case_override_requests", "case_override_events",
+                "case_audit_chain", "case_override_requests", "case_override_events",
                 # V16 workflow correlation, inbox/outbox, evidence lifecycle and immutable package ledgers
                 "case_workflow_bindings", "workflow_outbox_events", "workflow_inbox_events",
                 "case_evidence_requests", "case_resubmissions", "case_workflow_reopens",

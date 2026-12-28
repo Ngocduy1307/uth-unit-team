@@ -685,11 +685,14 @@ def evaluate_data_readiness(db: Session, case: models.Case) -> dict:
     }
 
 
-def build_financial_input_payload(db: Session, case: models.Case, readiness: dict) -> dict:
-    if readiness["status"] != "READY_FOR_BUSINESS_ENGINE":
+def build_financial_input_payload(db: Session, case: models.Case, readiness: dict, *, allow_provisional: bool = False) -> dict:
+    provisional = allow_provisional and readiness["status"] == "INSUFFICIENT_EVIDENCE" and readiness.get("workflow_route_hint") == "AWAITING_EVIDENCE"
+    if readiness["status"] != "READY_FOR_BUSINESS_ENGINE" and not provisional:
         raise HTTPException(409, detail={"message": "Case is not ready for Financial Engine handoff", "readiness": readiness})
     declarations = latest_declarations(db, case.id)
     application = db.query(models.LoanApplication).filter_by(case_id=case.id).first()
+    if application is None:
+        raise HTTPException(409, "Provisional input requires a case loan application")
     documents = db.query(models.Document).filter_by(case_id=case.id).order_by(models.Document.created_at, models.Document.id).all()
     payrolls = db.query(models.PayrollEvidence).filter_by(case_id=case.id).all()
     ledgers = db.query(models.IncomeLedgerMonth).filter_by(case_id=case.id).order_by(models.IncomeLedgerMonth.period_month).all()
@@ -784,7 +787,8 @@ def build_financial_input_payload(db: Session, case: models.Case, readiness: dic
         "created_at": r.created_at.isoformat()} for r in evidence_reviews]
 
     return {
-        "contract_version": FINANCIAL_INPUT_CONTRACT_VERSION,
+        "contract_version": "FINANCIAL_INPUT_PROVISIONAL_V32" if provisional else FINANCIAL_INPUT_CONTRACT_VERSION,
+        **({"operational_use_allowed": False, "provisional_only": True} if provisional else {}),
         "case_id": str(case.id),
         "external_case_id": case.external_case_id,
         "analysis_date": ((case.analysis_date.date() if isinstance(case.analysis_date, datetime)

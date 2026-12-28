@@ -24,7 +24,7 @@ def uid(bank, kind, i):
 
 def font_name():
     if "Week9VN" not in pdfmetrics.getRegisteredFontNames():
-        for candidate in (Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path("C:/Windows/Fonts/arial.ttf")):
+        for candidate in (Path(__file__).resolve().parents[1] / "sample_data/fonts/DejaVuSans.ttf", Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path("C:/Windows/Fonts/arial.ttf")):
             if candidate.is_file():
                 pdfmetrics.registerFont(TTFont("Week9VN", str(candidate)))
                 break
@@ -128,12 +128,6 @@ def seed(bank_code):
     try:
         # Serialize same dataset seed across operators.
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:tag))"),{"tag":f"week9:{bank_code}"})
-        bank = db.query(m.BankOrganization).filter_by(bank_code=bank_code).first()
-        if bank is None:
-            bank = m.BankOrganization(id=uid(bank_code,"bank",0),bank_code=bank_code,bank_name="Synthetic Week 9 Test Bank")
-            db.add(bank);db.flush()
-        if bank.id != uid(bank_code,"bank",0):
-            raise RuntimeError("Refusing to seed an existing non-fixture bank")
         db.commit()
         for i in range(1,101):
             stored=[]
@@ -145,14 +139,14 @@ def seed(bank_code):
                         raise RuntimeError("Partial or modified fixture; investigate rather than overwrite")
                     skipped+=1;db.rollback();continue
                 name, employer, amount, account, docs, truth, cls=fixture(i,bank_code)
-                db.add(m.CustomerProfile(id=cid,bank_id=bank.id,customer_code=f"{bank_code}-CUS-{i:03d}",full_name=name,
+                db.add(m.CustomerProfile(id=cid,customer_code=f"{bank_code}-CUS-{i:03d}",full_name=name,
                     date_of_birth=date(1990+i%12,1+i%12,1+i%27),phone=f"000{i:07d}",email=f"week9-{i:03d}@example.invalid",
                     identity_type="CCCD",identity_last4=account[-4:]))
                 db.flush()
                 db.add(m.CustomerAddress(customer_id=cid,address_type="RESIDENTIAL",province_name="TP. Hồ Chí Minh",ward_name="Phường giả lập",street_address=f"Địa chỉ thử nghiệm {i}",is_primary=True))
                 db.add(m.CustomerEmployment(customer_id=cid,employment_type="SALARIED",employer_name=employer,job_title="Nhân viên giả lập",
                     start_date=date(2022,1,1),monthly_income_declared=Decimal(amount),income_basis="NET",income_currency="VND"))
-                case=m.Case(id=case_id,external_case_id=f"{bank_code}-CASE-{i:03d}",bank_id=bank_code,bank_organization_id=bank.id,
+                case=m.Case(id=case_id,external_case_id=f"{bank_code}-CASE-{i:03d}",bank_id=bank_code,
                             customer_id=cid,analysis_date=ANALYSIS_DATE,status="SUBMITTED")
                 db.add(case);db.flush()
                 db.add(m.LoanApplication(id=uid(bank_code,"loan",i),case_id=case_id,customer_id=cid,

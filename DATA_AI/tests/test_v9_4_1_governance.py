@@ -218,7 +218,7 @@ def test_case_snapshot_captures_tenant_and_security_provenance_without_storage_p
     )
     snapshot, _ = build_case_snapshot(FakeDB(), case)
     assert snapshot["case"]["customer_id"] == str(customer_id)
-    assert snapshot["case"]["bank_organization_id"] == str(org_id)
+    assert "bank_organization_id" not in snapshot["case"]
     assert snapshot["documents"][0]["detected_mime_type"] == "application/pdf"
     assert "stored_path" not in snapshot["documents"][0]
     assert "storage_object_key" not in snapshot["documents"][0]

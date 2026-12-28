@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 
-// Public browser calls Spring Boot only. Spring Boot authenticates the customer,
-// validates ownership/consent, maps this DTO and calls DATA-AI internally.
+// Maker-only example: Spring Boot authenticates the Maker and verifies customer
+// consent before forwarding the signed request to DATA-AI. No customer self-service.
 export default function CustomerApplicationForm() {
   const [form, setForm] = useState({
     fullName: "",
@@ -42,7 +42,7 @@ export default function CustomerApplicationForm() {
     setSubmitting(true);
     setMessage("Đang gửi hồ sơ...");
     try {
-      const response = await fetch("/api/customer-applications", {
+      const response = await fetch("/api/staff/maker/applications", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -96,7 +96,7 @@ export default function CustomerApplicationForm() {
 
   return (
     <form onSubmit={submit} style={{ maxWidth: 760, margin: "24px auto", display: "grid", gap: 16 }}>
-      <h2>Đăng ký nhu cầu vay</h2>
+      <h2>Maker tạo hồ sơ vay</h2>
       <p>Biểu mẫu ban đầu chỉ thu thập thông tin cần thiết để mở hồ sơ. Ngân hàng có thể yêu cầu chứng từ hoặc kê khai bổ sung sau.</p>
 
       <h3>1. Thông tin cá nhân</h3>
@@ -107,7 +107,7 @@ export default function CustomerApplicationForm() {
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
         <input type="checkbox" checked={form.residencyDeclaration}
           onChange={e => change("residencyDeclaration", e.target.checked)} required />
-        Tôi xác nhận là cá nhân cư trú tại Việt Nam.
+        Khách hàng xác nhận là cá nhân cư trú tại Việt Nam.
       </label>
 
       <h3>2. Địa chỉ hiện tại</h3>
@@ -130,7 +130,7 @@ export default function CustomerApplicationForm() {
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
         <input type="checkbox" checked={form.salaryPaidToBank}
           onChange={e => change("salaryPaidToBank", e.target.checked)} required />
-        Tôi xác nhận nhận lương qua tài khoản ngân hàng.
+        Khách hàng xác nhận nhận lương qua tài khoản ngân hàng.
       </label>
       <small style={{ color: "#666" }}>
         Số tiền khai báo chỉ là thông tin tham khảo, chưa phải thu nhập ròng hợp lệ. Ngân hàng sẽ đối chiếu bảng lương và sao kê 6 tháng.
@@ -149,7 +149,7 @@ export default function CustomerApplicationForm() {
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
         <input type="checkbox" checked={form.consent}
           onChange={e => change("consent", e.target.checked)} required />
-        Tôi xác nhận thông tin đã khai là trung thực và đồng ý việc xử lý dữ liệu theo thông báo và cơ chế đồng ý của ngân hàng.
+        Maker đã kiểm tra việc khách hàng xác nhận thông tin và đồng ý xử lý dữ liệu theo thông báo của ngân hàng.
       </label>
       <small style={{ color: "#666" }}>
         Không nhập số CCCD đầy đủ, số tài khoản ngân hàng đầy đủ hoặc mật khẩu tại biểu mẫu này.

@@ -143,7 +143,7 @@ def verify_audit_chain(rows: list[models.CaseAuditEntry]) -> dict:
 
 
 def require_named_authority(actor_id: str, roles: set[str]) -> None:
-    denied = {"MAKER", "CHECKER", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF", "DATA_AI_SERVICE"}
+    denied = {"MAKER", "CHECKER", "BANK", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF", "DATA_AI_SERVICE"}
     if not actor_id or not actor_id.strip() or "NAMED_AUTHORITY" not in roles or roles.intersection(denied):
         raise HTTPException(403, "A dedicated Named Authority identity is required")
 

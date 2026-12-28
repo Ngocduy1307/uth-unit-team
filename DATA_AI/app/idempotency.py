@@ -70,6 +70,10 @@ class IdempotencyMiddleware:
             await self.app(scope, receive, send)
             return
         request_id = self._request_id(scope)
+        # This signed, read-only projection must always observe current authorization/state.
+        if path.rstrip("/") == "/api/v1/workflow/v31/job-projection" or path.startswith("/api/v1/workflow/v32/"):
+            await self._json_error(send, 400, "LIVE_PROJECTION_REQUIRES_FRESH_READ", "Do not supply Idempotency-Key to a live V31 projection", request_id)
+            return
         if len(raw_keys) != 1:
             await self._json_error(send, 400, "INVALID_IDEMPOTENCY_KEY", "Exactly one Idempotency-Key header is allowed", request_id)
             return

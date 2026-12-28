@@ -1,0 +1,734 @@
+{
+  "contract": "DATA_AI_CAMUNDA_V31",
+  "process_id": "Process_IncomeAffordabilityOrchestrator",
+  "flyway_schema": "30",
+  "jobs": [
+    {
+      "job_type": "evidence.intake.createManifest",
+      "element": "Task_IntakeManifest",
+      "owner": "DATA",
+      "inputs": [],
+      "outputs": [
+        "scopeStatus",
+        "consentStatus",
+        "evidenceManifestRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/evidence/provenance",
+        "POST /api/v1/cases/{case_id}/scope-consent-attestations",
+        "POST /api/v1/cases/{case_id}/documents"
+      ],
+      "acceptance": "Local signed readback: manifest already recorded by upload; scope/consent from authoritative attestation. Denied consent returns null manifest.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "evidence.intake.safeValidate",
+      "element": "Task_SafeIntake",
+      "owner": "BRIDGE",
+      "inputs": [
+        "evidenceManifestRef"
+      ],
+      "outputs": [
+        "fileStatus",
+        "intakeResultRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/documents/{document_id}/security-scan",
+        "GET /api/v1/cases/{case_id}/documents"
+      ],
+      "acceptance": "Bridge executes scanner with DOCUMENT_SCANNER only, parser sandbox/allowlist and total dossier limits. intakeResultRef must equal input manifest UUID; domain verifies CLEAN byte-bound scan/hash before accepting. Rejected files/rows retained with reason.",
+      "allowed_bpmn_errors": [
+        "EVIDENCE_INTEGRITY_FAILURE"
+      ]
+    },
+    {
+      "job_type": "evidence.intake.quarantineFile",
+      "element": "Task_QuarantineFile",
+      "owner": "BRIDGE",
+      "inputs": [
+        "intakeResultRef"
+      ],
+      "outputs": [
+        "quarantineRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/documents/{document_id}/security-scan"
+      ],
+      "acceptance": "Confirm existing quarantine; no deletion or parse. Domain confirms recorded QUARANTINED/INFECTED.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "evidence.ai.classifyAndExtract",
+      "element": "Task_ExtractData",
+      "owner": "BRIDGE",
+      "inputs": [
+        "intakeResultRef"
+      ],
+      "outputs": [
+        "extractionOperationKey"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/documents/{document_id}/process",
+        "GET /api/v1/cases/{case_id}/fields",
+        "GET /api/v1/cases/{case_id}/transactions"
+      ],
+      "acceptance": "Bridge must persist extraction command by operation key, trigger process endpoint using DATA_AI_SERVICE, durable extraction result publisher. Return extractionOperationKey exactly equal to operation_key. Late-message correlation lifecycle V32; no fake worker response.",
+      "allowed_bpmn_errors": [
+        "EVIDENCE_INTEGRITY_FAILURE",
+        "EXTRACTION_SERVICE_OUTAGE"
+      ]
+    },
+    {
+      "job_type": "domain.aggregate.income",
+      "element": "Task_AggregateIncome",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "ledgerVersionRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/data-readiness",
+        "POST /api/v1/cases/{case_id}/input-reviews",
+        "POST /api/v1/cases/{case_id}/evidence/reconciliations"
+      ],
+      "acceptance": "Read/rebuild observed ledger via DATA service and persist authoritative ledger ref, never infer accepted salary. Bridge owns exact pinned draft ledger reference.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.aggregate.expenseBasis",
+      "element": "Task_AggregateExpense",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "expenseBasisRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/declarations/{section_code}/revisions",
+        "POST /api/v1/cases/{case_id}/input-reviews"
+      ],
+      "acceptance": "External Calculation Service validates E and approved floor; do not synthesize missing declaration.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.aggregate.obligationRegister",
+      "element": "Task_AggregateDebt",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "obligationRegisterRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/declarations/{section_code}/revisions",
+        "POST /api/v1/cases/{case_id}/input-reviews"
+      ],
+      "acceptance": "External Calculation Service deduplicates obligations, records source refs and D.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.schedule.validateProposal",
+      "element": "Task_ValidateSchedule",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "scheduleValid",
+        "scheduleRef",
+        "readinessStatus",
+        "historyStatus",
+        "supplementable"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/data-readiness",
+        "POST /api/v1/cases/{case_id}/financial-input-bundles",
+        "POST /api/v1/cases/{case_id}/proposed-schedule-references"
+      ],
+      "acceptance": "External approved schedule validation (math, charges, product). Domain replaces readiness/status and evidence coverage from DB; scheduleRef is same-case schedule UUID or null if invalid.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.scenario.buildProvisional",
+      "element": "Task_ProvisionalScenario",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "provisionalResultRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [],
+      "acceptance": "V32: distinct PROVISIONAL contract, never treated as complete.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.request.evidence",
+      "element": "Event_SendEvidenceRequest",
+      "owner": "BRIDGE",
+      "inputs": [
+        "evidenceRequestRoute"
+      ],
+      "outputs": [
+        "evidenceRequestId",
+        "evidenceDueAt"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/evidence-requests"
+      ],
+      "acceptance": "Backend records authorized evidence request then returns UUID and due date. Domain re-reads binding and due_at. Manual-review route must not send arbitrary request.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "evidence.intake.processResubmission",
+      "element": "Task_ProcessResubmit",
+      "owner": "BRIDGE",
+      "inputs": [
+        "evidenceRequestId"
+      ],
+      "outputs": [
+        "resubmissionRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/evidence-requests/{request_id}/resubmit",
+        "POST /api/v1/cases/{case_id}/documents/{document_id}/replace"
+      ],
+      "acceptance": "Backend submits authorized evidence against exact evidenceRequestId; same-case resubmission UUID required.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "domain.case.markExpired",
+      "element": "Task_MarkExpiredWait",
+      "owner": "BRIDGE",
+      "inputs": [
+        "evidenceRequestId"
+      ],
+      "outputs": [
+        "expiryRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/workflow/events"
+      ],
+      "acceptance": "Backend submits contiguous EVIDENCE_EXPIRED event, not before due_at. Domain verifies expiry recorded on bound process.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.affordability.residualAndRatio",
+      "element": "Task_CalcResidualRatio",
+      "owner": "BRIDGE",
+      "inputs": [
+        "scheduleRef"
+      ],
+      "outputs": [
+        "calculationResultRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/financial-input-bundles/{bundle_id}"
+      ],
+      "acceptance": "Calculation Service owns R/Q; consumes immutable bundle and exact schedule; no money in variables.",
+      "allowed_bpmn_errors": [
+        "CALC_INPUT_REJECTED",
+        "DETERMINISTIC_CALC_FAILURE"
+      ]
+    },
+    {
+      "job_type": "calc.affordability.stressScenarios",
+      "element": "Task_StressAnalysis",
+      "owner": "BRIDGE",
+      "inputs": [
+        "calculationResultRef"
+      ],
+      "outputs": [
+        "stressResultRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/financial-input-bundles/{bundle_id}"
+      ],
+      "acceptance": "Calculation Service owns baseline plus two approved stress scenarios, bound to same calculation.",
+      "allowed_bpmn_errors": [
+        "CALC_INPUT_REJECTED",
+        "DETERMINISTIC_CALC_FAILURE"
+      ]
+    },
+    {
+      "job_type": "calc.policy.evaluateThresholds",
+      "element": "Task_DmnPolicyThreshold",
+      "owner": "BRIDGE",
+      "inputs": [
+        "calculationResultRef",
+        "stressResultRef"
+      ],
+      "outputs": [
+        "policyLabel",
+        "businessEngineReceiptId"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/business-engine-receipts"
+      ],
+      "acceptance": "External policy registry decides label; signed BUSINESS_ENGINE receipt with hash-bound exact output required before completing.",
+      "allowed_bpmn_errors": [
+        "CALC_INPUT_REJECTED",
+        "DETERMINISTIC_CALC_FAILURE"
+      ]
+    },
+    {
+      "job_type": "ops.incident.holdAndNotify",
+      "element": "Task_CalcHoldIncident",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "calcIncidentKey"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/workflow/events"
+      ],
+      "acceptance": "V32: calcIncidentKey + durable incident state and correlated resolution.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "calc.explanation.generateTemplate",
+      "element": "Task_GenerateExplanation",
+      "owner": "DATA",
+      "inputs": [
+        "businessEngineReceiptId"
+      ],
+      "outputs": [
+        "explanationRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "GET /api/v1/cases/{case_id}/business-engine-receipts/{receipt_id}/explanation"
+      ],
+      "acceptance": "Local readback requires latest completed exact receipt, bundle/schedule binding and output hash; render template. Return receipt UUID, not explanation text.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "domain.review.freezeAndCheckSegregation",
+      "element": "Task_FreezeVersion",
+      "owner": "BRIDGE",
+      "inputs": [
+        "businessEngineReceiptId",
+        "makerUserId",
+        "checkerUserId"
+      ],
+      "outputs": [
+        "analysisVersionId",
+        "hasOverride"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/governance/freeze",
+        "GET /api/v1/cases/{case_id}/governance/versions",
+        "POST /api/v1/cases/{case_id}/governance/versions/{version_id}/override-requests"
+      ],
+      "acceptance": "Backend records actual Maker freeze, Checker assignment independent; re-read version and receipt. Never sign as a human from the worker.",
+      "allowed_bpmn_errors": [
+        "EVIDENCE_INTEGRITY_FAILURE",
+        "STALE_VERSION"
+      ]
+    },
+    {
+      "job_type": "domain.export.analysisPackage",
+      "element": "Task_ExportPackage",
+      "owner": "BRIDGE",
+      "inputs": [
+        "analysisVersionId",
+        "businessEngineReceiptId"
+      ],
+      "outputs": [
+        "exportPackageRef",
+        "reviewExported"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/export-packages"
+      ],
+      "acceptance": "Backend performs export with authenticated Maker/Checker. Domain re-reads latest confirmed snapshot and package hash; never output success on stale ref.",
+      "allowed_bpmn_errors": [
+        "EVIDENCE_INTEGRITY_FAILURE",
+        "STALE_VERSION"
+      ]
+    },
+    {
+      "job_type": "domain.review.supersedeAndReturn",
+      "element": "Task_RejectBack",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "reworkRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/governance/versions/{version_id}/checker-review"
+      ],
+      "acceptance": "V32: durable supersede/return lifecycle (no auto overwrite).",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "domain.snapshot.reopenEvidenceChange",
+      "element": "Task_InvalidateReopenEvidence",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "reopenRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/reopen"
+      ],
+      "acceptance": "V32: reopen during review + after completion.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "domain.snapshot.reopenPolicyChange",
+      "element": "Task_InvalidateReopenPolicy",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "reopenRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/reopen"
+      ],
+      "acceptance": "V32: reopen policy or schedule reference change.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "domain.snapshot.markPostExpired",
+      "element": "Task_MarkPostExpired",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "expiryRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/workflow/events"
+      ],
+      "acceptance": "V32: historical snapshot invalidation and export gate.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "ops.case.stopAndInvalidate",
+      "element": "Task_RecordIntegrityStop",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "integrityStopRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/workflow/events"
+      ],
+      "acceptance": "V32: transactional technical hold + invalidation.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.handoff.manualProcess",
+      "element": "Event_NotifyManualProcess",
+      "owner": "BRIDGE",
+      "inputs": [
+        "integrityStopRef"
+      ],
+      "outputs": [
+        "handoffRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [],
+      "acceptance": "V32: approved manual process after recorded technical stop.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.handoff.outOfScope",
+      "element": "Event_RouteOutOfScope",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "handoffRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [],
+      "acceptance": "Backend external handoff; no credit decision. Domain scope must be OUT_OF_SCOPE.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.notify.processingBlocked",
+      "element": "Event_RouteNoConsent",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "notificationRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [],
+      "acceptance": "Backend notification; no consent, no OCR.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.notify.escalationSlaReminder",
+      "element": "Event_NotifyEscalationSLA",
+      "owner": "BRIDGE",
+      "inputs": [],
+      "outputs": [
+        "notificationRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [],
+      "acceptance": "Backend approved notification/SSO and SLA; no new approval.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.handoff.shadowComparison",
+      "element": "Event_ShadowSave",
+      "owner": "BRIDGE",
+      "inputs": [
+        "exportPackageRef",
+        "analysisVersionId"
+      ],
+      "outputs": [
+        "shadowRef"
+      ],
+      "deferred": false,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/release-gates"
+      ],
+      "acceptance": "G3 only: authoritative gate + current hash-verified package required, external comparison reference.",
+      "allowed_bpmn_errors": []
+    },
+    {
+      "job_type": "bank.handoff.operationalCreditDecision",
+      "element": "Event_OperationalHandoff",
+      "owner": "BRIDGE",
+      "inputs": [
+        "exportPackageRef",
+        "analysisVersionId"
+      ],
+      "outputs": [
+        "handoffRef"
+      ],
+      "deferred": true,
+      "existing_data_api": [
+        "POST /api/v1/cases/{case_id}/workflow/release-gates"
+      ],
+      "acceptance": "Disabled until separately authorized G4 runtime acceptance; never active in V31.",
+      "allowed_bpmn_errors": []
+    }
+  ],
+  "bridge_endpoint": "POST /api/v1/camunda/v31/execute",
+  "projection_endpoint": "POST /api/v1/workflow/v31/job-projection",
+  "bridge_auth": "Dedicated Bearer credential, stable signed domain requests, operation_key idempotency; never impersonate Maker/Checker.",
+  "known_errors": "V32/G4 jobs are disabled and never return success in V31.",
+  "field_types": {
+    "analysisVersionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "businessEngineReceiptId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "calcIncidentKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "calculationResultRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "checkerUserId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "consentStatus": {
+      "type": "string",
+      "enum": [
+        "GRANTED",
+        "NOT_GRANTED",
+        "REVOKED",
+        "UNKNOWN"
+      ]
+    },
+    "evidenceDueAt": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 35
+    },
+    "evidenceManifestRef": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidenceRequestId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "evidenceRequestRoute": {
+      "type": "string",
+      "enum": [
+        "MANUAL_REVIEW",
+        "REPLACE_REJECTED",
+        "REPLACE_UNSAFE",
+        "SUPPLEMENT",
+        "VERIFY_OWNERSHIP"
+      ]
+    },
+    "expenseBasisRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "expiryRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "explanationRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "exportPackageRef": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "extractionOperationKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "fileStatus": {
+      "type": "string",
+      "enum": [
+        "ACCEPTED",
+        "QUARANTINE",
+        "REJECTED"
+      ]
+    },
+    "handoffRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "hasOverride": {
+      "type": "boolean"
+    },
+    "historyStatus": {
+      "type": "string",
+      "enum": [
+        "COMPLETE",
+        "SHORT",
+        "UNKNOWN"
+      ]
+    },
+    "intakeResultRef": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "integrityStopRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "ledgerVersionRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "makerUserId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "notificationRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "obligationRegisterRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "policyLabel": {
+      "type": "string",
+      "enum": [
+        "EXCEPTION",
+        "INSUFFICIENT_EVIDENCE",
+        "MET",
+        "OUT_OF_SCOPE"
+      ]
+    },
+    "provisionalResultRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "quarantineRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "readinessStatus": {
+      "type": "string",
+      "enum": [
+        "BLOCKED",
+        "INSUFFICIENT_EVIDENCE",
+        "NEEDS_MAKER_REVIEW",
+        "READY_FOR_BUSINESS_ENGINE"
+      ]
+    },
+    "reopenRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "resubmissionRef": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reviewExported": {
+      "type": "boolean"
+    },
+    "reworkRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "scheduleRef": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scheduleValid": {
+      "type": "boolean"
+    },
+    "scopeStatus": {
+      "type": "string",
+      "enum": [
+        "IN_SCOPE",
+        "OUT_OF_SCOPE",
+        "UNKNOWN"
+      ]
+    },
+    "shadowRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "stressResultRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$"
+    },
+    "supplementable": {
+      "type": "boolean"
+    }
+  }
+}

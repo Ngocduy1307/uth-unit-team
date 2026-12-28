@@ -67,7 +67,7 @@ export type WordIntakePreview = {
 };
 export type CaseSummary = {
   local_word_import?: boolean; intake_preview?: WordIntakePreview | null;
-  id: string; external_case_id: string; bank_id: string; customer_id: string | null;
+  id: string; external_case_id: string; /** Deprecated integration scope; not a bank selector. */ bank_id: string; customer_id: string | null;
   customer_name: string | null; customer_code: string | null; application_id: string | null;
   status: string; analysis_date: string | null; requested_amount: MoneyVnd | null;
   requested_term_months: number | null; currency: "VND"; synthetic_demo: boolean;

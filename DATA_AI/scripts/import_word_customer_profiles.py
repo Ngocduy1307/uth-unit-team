@@ -133,24 +133,19 @@ def import_records(source_hash,records):
     with get_session_factory()() as db:
         # Entire batch atomic; advisory lock prevents concurrent imports.
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"),{"name":WORD_BANK_CODE})
-        bank=db.query(m.BankOrganization).filter_by(bank_code=WORD_BANK_CODE).first()
-        if bank is None:
-            bank=m.BankOrganization(id=uid("bank",0),bank_code=WORD_BANK_CODE,bank_name="Local Word intake - test only")
-            db.add(bank);db.flush()
-        if bank.id!=uid("bank",0):raise RuntimeError("Refusing to modify a pre-existing non-import tenant")
         for r in records:
             no=r["no"];cid=uid("customer",no);case_id=uid("case",no)
             case=db.get(m.Case,case_id)
             if case is not None:
                 snapshot=db.query(m.ApplicantSubmission).filter_by(case_id=case_id,form_version=WORD_FORM_VERSION).first()
                 customer=db.get(m.CustomerProfile,cid)
-                if not snapshot or snapshot.form_data.get("source_sha256")!=source_hash or case.customer_id!=cid or not customer or case.bank_organization_id!=bank.id:
+                if not snapshot or snapshot.form_data.get("source_sha256")!=source_hash or case.customer_id!=cid or not customer or case.bank_id!=WORD_BANK_CODE:
                     raise RuntimeError(f"Imported case {no:03d} is conflicting/partial; refusing overwrite")
                 skipped+=1;continue
             if db.get(m.CustomerProfile,cid):raise RuntimeError(f"Orphan customer for record {no:03d}; refusing overwrite")
             customer_code=f"{WORD_BANK_CODE}-CUS-{no:03d}"
             case_code=f"{WORD_BANK_CODE}-CASE-{no:03d}"
-            db.add(m.CustomerProfile(id=cid,bank_id=bank.id,customer_code=customer_code,full_name=r["name"],
+            db.add(m.CustomerProfile(id=cid,customer_code=customer_code,full_name=r["name"],
                 date_of_birth=r["dob"],gender=r["gender"],phone=r["phone"],email=r["email"],
                 identity_type="CCCD",identity_last4=r["last4"],dependents_count=None))
             db.flush()
@@ -159,7 +154,7 @@ def import_records(source_hash,records):
             db.add(m.CustomerEmployment(id=uid("employment",no),customer_id=cid,employment_type="SALARIED",employer_name=r["employer"],
                        job_title=r["job_title"],work_address=r["work_address"],monthly_income_declared=Decimal(r["income"]["salary"]),
                        income_basis=None,income_currency="VND",is_current=True))
-            case=m.Case(id=case_id,external_case_id=case_code,bank_id=WORD_BANK_CODE,bank_organization_id=bank.id,
+            case=m.Case(id=case_id,external_case_id=case_code,bank_id=WORD_BANK_CODE,
                         customer_id=cid,status="DRAFT",analysis_date=None)
             db.add(case);db.flush()
             submission=m.ApplicantSubmission(id=uid("snapshot",no),case_id=case_id,applicant_ref=customer_code,

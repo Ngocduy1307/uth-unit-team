@@ -23,14 +23,16 @@ def trusted_actor_context(actor_id: str | None, actor_roles: str | None, bank_id
     if not actor_id or not actor_id.strip():
         raise HTTPException(401, "Missing trusted actor context from Backend")
     if require_bank and (not bank_id or not bank_id.strip()):
-        raise HTTPException(401, "Missing trusted bank context from Backend")
+        raise HTTPException(401, "Missing signed integration scope from Backend")
     actor = actor_id.strip()
     bank = bank_id.strip() if bank_id and bank_id.strip() else None
     if len(actor) > 160 or _CONTROL_CHARS.search(actor):
         raise HTTPException(400, "Invalid actor context")
     if bank is not None and (len(bank) > 100 or _CONTROL_CHARS.search(bank)):
-        raise HTTPException(400, "Invalid bank context")
+        raise HTTPException(400, "Invalid integration scope")
     roles = parse_trusted_roles(actor_roles)
+    if "BANK" in roles:
+        raise HTTPException(403, "Retired BANK role; assign a supported role in Backend")
     if len(roles) > 32 or any(len(role) > 64 or _CONTROL_CHARS.search(role) for role in roles):
         raise HTTPException(400, "Invalid role context")
     return actor, roles, bank
@@ -42,7 +44,7 @@ def require_any_role(roles: set[str], allowed: set[str], *, message: str) -> Non
 
 
 def enforce_bank_scope(resource_bank_id: str | None, caller_bank_id: str | None, roles: set[str], *, system_admin_role: str = "SYSTEM_ADMIN", not_found_message: str = "Resource not found") -> None:
-    if system_admin_role in roles:
+    if roles in ({system_admin_role}, {"MAKER"}, {"CHECKER"}):
         return
     if not caller_bank_id or resource_bank_id != caller_bank_id:
         raise HTTPException(404, not_found_message)
@@ -113,3 +115,43 @@ def verify_service_assertion(assertion: str | None, *, keys: dict[str, str], met
     if not hmac.compare_digest(expected, supplied_signature):
         raise HTTPException(401, "Invalid service assertion signature")
     return nonce, int(timestamp) + max_skew_seconds
+
+
+def parse_assertion_key_policies(raw: str, keys: dict[str, str]) -> dict:
+    """All configured keys must be explicitly mapped when policy is enabled.
+    Role combinations must fit the key allowlist. Bank wildcard is deliberately forbidden.
+    """
+    if not raw.strip():
+        return {}
+    try:
+        policies = json.loads(raw)
+        if not isinstance(policies, dict) or not keys or set(policies) != set(keys):
+            raise ValueError()
+        for rule in policies.values():
+            if not isinstance(rule, dict) or set(rule) != {"roles", "banks", "actors"}:
+                raise ValueError()
+            for attr in ("roles", "banks", "actors"):
+                values = rule[attr]
+                if (not isinstance(values, list) or not values or len(values) > 100
+                    or any(not isinstance(v, str) or not v or v != v.strip()
+                           or len(v) > 160 or v == "*" or _CONTROL_CHARS.search(v)
+                           for v in values) or len(set(values)) != len(values)):
+                    raise ValueError()
+            if any(not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", role) for role in rule["roles"]):
+                raise ValueError()
+        # Reject shared secrets: an issuer must not impersonate another key ID.
+        if len(set(keys.values())) != len(keys):
+            raise ValueError()
+        return policies
+    except (ValueError, TypeError, AttributeError):
+        raise RuntimeError("Invalid SERVICE_ASSERTION_KEY_POLICIES") from None
+
+
+def enforce_assertion_key_policy(policies: dict, key_id: str, actor_id, actor_roles, bank_id) -> None:
+    if not policies:
+        return
+    actor, roles, bank = trusted_actor_context(actor_id, actor_roles, bank_id)
+    rule = policies.get(key_id)
+    if (not rule or not roles or not roles <= set(rule["roles"])
+            or actor not in rule["actors"] or bank not in rule["banks"]):
+        raise HTTPException(403, "Service assertion key is not authorized for this identity or scope")

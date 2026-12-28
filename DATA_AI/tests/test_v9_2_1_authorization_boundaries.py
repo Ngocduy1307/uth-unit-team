@@ -55,9 +55,9 @@ def test_unrelated_role_does_not_grant_access():
     assert exc.value.status_code == 403
 
 
-def test_cross_bank_resource_is_hidden_as_not_found():
+def test_cross_scope_service_resource_is_hidden_as_not_found():
     with pytest.raises(HTTPException) as exc:
-        enforce_bank_scope("BANK-B", "BANK-A", {"MAKER"})
+        enforce_bank_scope("BANK-B", "BANK-A", {"DATA_AI_SERVICE"})
     assert exc.value.status_code == 404
 
 
@@ -69,7 +69,7 @@ def test_system_admin_may_cross_bank_only_with_explicit_role():
     assert enforce_bank_scope("BANK-B", "BANK-A", {"SYSTEM_ADMIN"}) is None
 
 
-def test_empty_bank_scope_does_not_grant_non_admin_access():
+def test_empty_scope_does_not_grant_service_access():
     with pytest.raises(HTTPException) as exc:
-        enforce_bank_scope("BANK-A", None, {"MAKER"})
+        enforce_bank_scope("BANK-A", None, {"DATA_AI_SERVICE"})
     assert exc.value.status_code == 404

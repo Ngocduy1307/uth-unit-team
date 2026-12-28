@@ -14,8 +14,8 @@ def test_v8_document_security_columns_are_mapped():
     } <= _columns("documents")
 
 
-def test_v8_case_bank_organization_reference_is_mapped():
-    assert "bank_organization_id" in _columns("cases")
+def test_v30_case_bank_organization_reference_is_removed():
+    assert "bank_organization_id" not in _columns("cases")
 
 
 def test_v8_payroll_extraction_provenance_is_mapped():
@@ -49,15 +49,12 @@ def test_v9_extraction_coordinate_provenance_is_mapped():
     assert {"coordinate_space", "extraction_method"} <= _columns("extracted_fields")
 
 
-def test_v8_composite_tenant_constraints_are_represented_in_orm_metadata():
+def test_v30_customer_consistency_is_preserved_without_bank_organization():
     cases = models.Base.metadata.tables["cases"]
-    assert any(
-        {column.name for column in constraint.columns} == {"customer_id", "bank_organization_id"}
-        for constraint in cases.foreign_key_constraints
-    )
+    assert any({c.name for c in f.columns} == {"customer_id"}
+               for f in cases.foreign_key_constraints)
     assert any(index.name == "uq_cases_id_customer" and index.unique for index in cases.indexes)
-    assert any(index.name == "uq_customer_profiles_id_bank" and index.unique
-               for index in models.Base.metadata.tables["customer_profiles"].indexes)
+    assert "bank_id" not in _columns("customer_profiles")
 
 
 def test_v9_2_2_service_assertion_nonce_table_is_in_orm_metadata():

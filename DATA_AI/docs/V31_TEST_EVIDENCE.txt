@@ -1,0 +1,40 @@
+V31 Camunda Step 1 - local isolated verification
+Scope: static model/contract verification and Python regression/unit tests. No live PostgreSQL, Camunda or Backend/Financial Engine cluster.
+Original migrations V1-V30 preserved; no migration V31.
+Commands:
+python -m scripts.check_camunda_v31
+python -m scripts.check_openapi_contract
+python -m pytest -q --disable-warnings
+
+{
+  "contract": "DATA_AI_CAMUNDA_V31",
+  "job_types": 30,
+  "data_projections": 2,
+  "bridge_jobs_v31": 19,
+  "deferred_jobs": 9,
+  "decisions": 3,
+  "sequence_flows": 115,
+  "boundaries": 8,
+  "shape_layout_preserved": true,
+  "rerouted_edge": "SF_39c",
+  "migration_hashes_verified": 30
+}
+Schema generator versions:
+  fastapi==0.115.12
+  starlette==0.46.2
+  pydantic==2.13.4
+  pydantic-core==2.46.4
+  pydantic-settings==2.15.0
+  typing-inspection==0.4.5
+  typing-extensions==4.16.0
+  annotated-types==0.8.0
+PASS: checked-in OpenAPI exactly matches runtime application
+
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+........................................................................ [ 46%]
+........................................................................ [ 61%]
+........................................................................ [ 77%]
+........................................................................ [ 92%]
+...................................                                      [100%]
+467 passed, 6 warnings in 3.85s

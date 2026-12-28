@@ -5,7 +5,7 @@ from pathlib import Path
 from app.file_safety import is_link_or_reparse
 import secrets
 from contextlib import asynccontextmanager
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, Request, Query
 from fastapi.responses import FileResponse, JSONResponse
@@ -25,7 +25,8 @@ from app.schemas import (CaseCreate, CaseOut, DocumentOut, StaffDocumentOut, Sta
                           ProposedScheduleReferenceIn, BusinessEngineReceiptIn)
 from app.config import settings
 from app.security import (trusted_actor_context, require_any_role, enforce_bank_scope,
-                          parse_assertion_keys, verify_service_assertion)
+                          parse_assertion_keys, verify_service_assertion,
+                          parse_assertion_key_policies, enforce_assertion_key_policy)
 from app.idempotency import IdempotencyMiddleware
 from app.audit_governance import (append_case_audit_entry, verify_audit_chain,
                                   require_named_authority, override_request_state,
@@ -53,7 +54,7 @@ def _assert_case_bank_scope(case, x_actor_id: str | None, x_actor_roles: str | N
     )
     require_any_role(
         roles,
-        {"DATA_AI_SERVICE", "SYSTEM_ADMIN", "BANK_ADMIN", "BANK_STAFF", "MAKER", "CHECKER", "DATA_AI_STAFF"},
+        {"DATA_AI_SERVICE", "SYSTEM_ADMIN", "MAKER", "CHECKER"},
         message="No authorized case access role",
     )
     enforce_bank_scope(
@@ -71,7 +72,7 @@ async def app_lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="UNIT Income & Affordability - DATA AI Service",
-    version="10.0.0",
+    version="10.3.0",
     description=("DATA-AI evidence, document intelligence, provenance, Maker input review and "
                 "hash-bound handoff service. Backend owns identity/consent; Camunda owns orchestration; "
                 "the external Financial Engine owns calculations and policy. DATA-AI never approves loans."),
@@ -152,6 +153,7 @@ async def _authenticate_internal_request(
 
     try:
         assertion_keys = parse_assertion_keys(settings.service_assertion_keys)
+        key_policies = parse_assertion_key_policies(settings.service_assertion_key_policies, assertion_keys)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Service assertion keys are misconfigured") from exc
 
@@ -160,6 +162,9 @@ async def _authenticate_internal_request(
             raise HTTPException(status_code=503, detail="Signed service assertions are required but not configured")
         request.state.internal_service_authenticated = True
         return  # Explicit local/test compatibility; never permitted in production.
+
+    if production and not key_policies:
+        raise HTTPException(503, "V33 service assertion key policies are required")
 
     max_signed_bytes = settings.max_signed_request_mb * 1024 * 1024
     content_length = request.headers.get("content-length")
@@ -181,6 +186,7 @@ async def _authenticate_internal_request(
         max_skew_seconds=settings.service_assertion_max_skew_seconds,
         idempotency_key=x_idempotency_key,
     )
+    enforce_assertion_key_policy(key_policies, x_service_assertion.split(".")[1], x_actor_id, x_actor_roles, x_bank_id)
     # Persist nonce in an independent transaction so a later business rollback
     # cannot make the assertion reusable. PostgreSQL's PK arbitrates concurrent replay.
     from app.models import ServiceAssertionNonce
@@ -290,16 +296,36 @@ def ready(db: Session = Depends(get_db)):
     return {"status": "ready", "database": "reachable", "flyway_latest_version": migration_version,
             "malware_scanner": scanner_status}
 
+def _require_maker_writer(actor, roles, db):
+    if roles != {"MAKER"}:
+        raise HTTPException(403, "Only a dedicated Maker can create or edit customer cases")
+    _set_history_actor(db, actor)
+
+
+def _set_history_actor(db, actor):
+    # transaction-local: cannot leak an actor into a pooled connection
+    db.execute(text("SELECT set_config('data_ai.actor_id', :actor, true)"), {"actor": actor})
+
+
+def _record_maker_consent(db, case, actor, reference, notice_version, form_version):
+    if not reference or not reference.strip():
+        raise HTTPException(422, "Consent reference is required")
+    # Capture reported agreement, not a fabricated legal/SSO scope attestation.
+    db.add(models.ConsentEvent(case_id=case.id, customer_id=case.customer_id,
+        consent_reference=reference, purpose_code="LOAN_APPLICATION",
+        notice_version=notice_version or "UNVERIFIED", consent_status="GRANTED",
+        captured_at=datetime.now(timezone.utc), captured_by=actor,
+        capture_channel="MAKER", metadata_json={"source": "MAKER_RECORDED",
+                                                "legal_validation_owner": "BACKEND", "form_version": form_version}))
+
+
 @app.post("/api/v1/cases", response_model=CaseOut, status_code=201, dependencies=[Depends(require_internal_token)])
 def create_case(payload: CaseCreate, db: Session = Depends(get_db),
                 x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
                 x_bank_id: str | None = Header(default=None)):
-    if not x_actor_id or not x_bank_id:
-        raise HTTPException(401, "Missing trusted Backend context")
-    roles = {r.strip().upper() for r in (x_actor_roles or "").replace(";", ",").split(",") if r.strip()}
-    if not roles.intersection({"DATA_AI_SERVICE", "SYSTEM_ADMIN", "BANK_ADMIN"}):
-        raise HTTPException(403, "Backend service or authorized administrator required")
-    if "SYSTEM_ADMIN" not in roles and payload.bank_id != x_bank_id:
+    actor, roles, bank_code = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id)
+    _require_maker_writer(actor, roles, db)
+    if payload.bank_id != bank_code:
         raise HTTPException(403, "Case bank_id is outside authenticated caller scope")
     if db.query(models.Case).filter_by(external_case_id=payload.external_case_id).first():
         raise HTTPException(409, "external_case_id already exists")
@@ -335,7 +361,8 @@ async def upload_document(case_id: UUID, file: UploadFile = File(...), db: Sessi
     case = repository.get_case(db, case_id)
     if not case:
         raise HTTPException(404, "Case not found")
-    _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    actor, roles = _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    _require_maker_writer(actor, roles, db)
     # Enforce size while streaming into memory for this pilot-sized upload limit.
     content = await file.read(settings.max_file_mb * 1024 * 1024 + 1)
     if len(content) > settings.max_file_mb * 1024 * 1024:
@@ -561,7 +588,11 @@ def process(case_id: UUID, document_id: UUID, db: Session = Depends(get_db),
             x_bank_id: str | None = Header(default=None)):
     case = repository.get_case(db, case_id)
     if case:
-        _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+        actor, roles = _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+        if roles not in ({"MAKER"}, {"DATA_AI_SERVICE"}):
+            raise HTTPException(403, "Maker or dedicated DATA_AI_SERVICE required")
+        _set_history_actor(db, actor)
+        v32.version_guard(db,case_id)
     doc = db.query(models.Document).filter_by(id=document_id, case_id=case_id).first()
     if not case or not doc:
         raise HTTPException(404, "Case/document not found")
@@ -642,7 +673,7 @@ def ocr_governance_catalog(x_actor_id: str | None = Header(default=None),
                           x_bank_id: str | None = Header(default=None)):
     """Read-only provisional layout/field catalogue; not a bank approval endpoint."""
     _, roles, _ = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id, require_bank=True)
-    require_any_role(roles, {"SYSTEM_ADMIN", "BANK_ADMIN", "DATA_AI_STAFF", "DATA_AI_SERVICE"},
+    require_any_role(roles, {"SYSTEM_ADMIN", "DATA_AI_SERVICE"},
                      message="OCR catalogue access requires an authorized service or administrator role")
     from app.document_intelligence import get_ocr_catalog
     return get_ocr_catalog()
@@ -669,14 +700,16 @@ def create_applicant_submission(
     case = repository.get_case(db, case_id)
     if not case:
         raise HTTPException(404, "Case not found")
-    _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    actor, roles = _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    _require_maker_writer(actor, roles, db)
+    if payload.form_data.get("consent") is not True:
+        raise HTTPException(422, "Explicit customer consent is required")
+    if case.customer_id is None:
+        raise HTTPException(409, "A linked customer is required before consent capture")
     if len(json.dumps(payload.form_data, ensure_ascii=False, default=str).encode("utf-8")) > 100_000:
         raise HTTPException(413, "Applicant form payload exceeds 100 KB")
-    existing = db.query(models.ApplicantSubmission).filter_by(
-        case_id=case_id, applicant_ref=payload.applicant_ref, form_version=payload.form_version
-    ).first()
-    if existing:
-        raise HTTPException(409, "This applicant form version already exists; submit a new form_version")
+    # Same form schema may have multiple immutable data revisions. V29 assigns
+    # a monotonic submission_version_no under the case row lock.
     obj = models.ApplicantSubmission(
         case_id=case_id,
         applicant_ref=payload.applicant_ref,
@@ -685,6 +718,7 @@ def create_applicant_submission(
         consent_reference=payload.consent_reference,
         submitted_by=(x_actor_id or "backend")[:120],
     )
+    _record_maker_consent(db, case, actor, payload.consent_reference, payload.consent_notice_version, payload.form_version)
     db.add(obj)
     db.add(models.AuditEvent(case_id=case_id, actor=(x_actor_id or "backend")[:100],
         action="APPLICANT_FORM_RECEIVED", entity_type="applicant_submission",
@@ -692,7 +726,7 @@ def create_applicant_submission(
     db.commit()
     db.refresh(obj)
     return {"id": str(obj.id), "case_id": str(obj.case_id), "applicant_ref": obj.applicant_ref,
-            "form_version": obj.form_version, "submitted_at": obj.submitted_at.isoformat()}
+            "form_version": obj.form_version, "submission_version_no": obj.submission_version_no, "submitted_at": obj.submitted_at.isoformat()}
 
 
 def require_export_staff(
@@ -703,7 +737,7 @@ def require_export_staff(
     roles = {r.strip().upper() for r in (x_actor_roles or "").replace(";", ",").split(",") if r.strip()}
     if not x_actor_id or not x_bank_id:
         raise HTTPException(401, "Missing trusted actor or bank context from Backend")
-    if not roles.intersection({"STAFF", "BANK_STAFF", "DATA_AI_STAFF", "MAKER", "CHECKER", "BANK_ADMIN", "SYSTEM_ADMIN"}):
+    if roles not in ({"MAKER"}, {"CHECKER"}, {"SYSTEM_ADMIN"}):
         raise HTTPException(403, "Staff role required to export data")
     return {"actor_id": x_actor_id[:120], "bank_id": x_bank_id[:100], "roles": sorted(roles)}
 
@@ -714,18 +748,17 @@ def export_excel(
     staff=Depends(require_export_staff),
     db: Session = Depends(get_db),
 ):
-    """Create an XLSX snapshot for the staff member's bank. Backend must overwrite identity headers."""
+    """Create an XLSX snapshot for the single DATA-AI workspace. Backend must overwrite identity headers."""
     if case_id:
         case = repository.get_case(db, case_id)
-        if not case or case.bank_id != staff["bank_id"]:
-            raise HTTPException(404, "Case not found in caller bank scope")
-    output, counts = build_data_workbook(db, staff["bank_id"], case_id)
+        if not case:
+            raise HTTPException(404, "Case not found")
+    output, counts = build_data_workbook(db, None, case_id)
     job = models.ExportJob(bank_id=staff["bank_id"], requested_by=staff["actor_id"],
         export_scope="BOTH", filters={"case_id": str(case_id) if case_id else None},
         row_counts=counts, status="COMPLETED")
     db.add(job)
-    export_bank = db.query(models.BankOrganization).filter_by(bank_code=staff["bank_id"]).first()
-    db.add(models.ManagementAuditLog(bank_id=export_bank.id if export_bank else None, actor_external_id=staff["actor_id"], action="DATA_EXCEL_EXPORTED",
+    db.add(models.ManagementAuditLog(actor_external_id=staff["actor_id"], actor_role=staff["roles"][0] if len(staff["roles"]) == 1 else None, action="DATA_EXCEL_EXPORTED",
         target_type="export_job", target_id=str(job.id),
         after_data={"scope": "BOTH", "row_counts": counts, "bank_id": staff["bank_id"],
                     "case_id": str(case_id) if case_id else None}))
@@ -753,7 +786,7 @@ def export_history(staff=Depends(require_export_staff), db: Session = Depends(ge
 from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
-from app.schemas import CustomerCreate, CustomerUpdate, LoanApplicationCreate, StaffSyncIn, FormDefinitionUpdate, BankOrganizationIn, BankBranchIn
+from app.schemas import CustomerCreate, CustomerUpdate, LoanApplicationCreate, StaffSyncIn, FormDefinitionUpdate
 
 
 def _validate_form_values(fields, form_data):
@@ -816,14 +849,9 @@ def _customer_out(customer, db):
 def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
     actor, bank_scope_id, roles = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
-    if bank_scope_id is not None and payload.bank_id not in (None, bank_scope_id):
-        raise HTTPException(403, "Customer bank_id must match authenticated bank scope")
-    if bank_scope_id is not None:
-        payload.bank_id = bank_scope_id
+    _require_maker_writer(actor, roles, db)
     if db.query(models.CustomerProfile).filter_by(customer_code=payload.customer_code).first():
         raise HTTPException(409, "customer_code already exists")
-    if payload.bank_id and not db.query(models.BankOrganization).filter_by(id=payload.bank_id).first():
-        raise HTTPException(400, "Unknown bank_id")
     customer = models.CustomerProfile(**payload.model_dump(exclude={"address", "employment"}))
     db.add(customer)
     db.flush()
@@ -831,7 +859,7 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), x_ac
         db.add(models.CustomerAddress(customer_id=customer.id, **payload.address.model_dump()))
     if payload.employment:
         db.add(models.CustomerEmployment(customer_id=customer.id, **payload.employment.model_dump()))
-    db.add(models.ManagementAuditLog(bank_id=customer.bank_id, actor_external_id=x_actor_id or "backend", action="CUSTOMER_CREATED",
+    db.add(models.ManagementAuditLog(actor_external_id=x_actor_id or "backend", actor_role="MAKER", action="CUSTOMER_CREATED",
         target_type="customer", target_id=str(customer.id), after_data={"customer_code": customer.customer_code}))
     db.commit(); db.refresh(customer)
     return _customer_out(customer, db)
@@ -840,14 +868,12 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), x_ac
 @app.get("/api/v1/customers/{customer_id}", tags=["customer-management"], dependencies=[Depends(require_internal_token)])
 def get_customer(customer_id: UUID, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                  x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
-    _, bank_scope_id, _ = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
+    _, bank_scope_id, roles = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
     query = db.query(models.CustomerProfile).filter_by(id=customer_id)
-    if bank_scope_id is not None:
-        query = query.filter(models.CustomerProfile.bank_id == bank_scope_id)
     customer = query.first()
     if not customer:
         raise HTTPException(404, "Customer not found")
-    db.add(models.ManagementAuditLog(bank_id=customer.bank_id, actor_external_id=x_actor_id,
+    db.add(models.ManagementAuditLog(actor_external_id=x_actor_id, actor_role=next(iter(roles)) if len(roles)==1 else None,
         action="CUSTOMER_VIEWED", target_type="customer", target_id=str(customer.id),
         after_data={"access_scope": "DETAIL"}))
     db.commit()
@@ -855,19 +881,13 @@ def get_customer(customer_id: UUID, db: Session = Depends(get_db), x_actor_id: s
 
 
 @app.get("/api/v1/customers", tags=["customer-management"], dependencies=[Depends(require_internal_token)])
-def list_customers(bank_id: UUID | None = None, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+def list_customers(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
                    db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                    x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
-    _, bank_scope_id, _ = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
+    _, bank_scope_id, roles = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
     query = db.query(models.CustomerProfile)
-    if bank_scope_id is not None:
-        if bank_id is not None and bank_id != bank_scope_id:
-            raise HTTPException(403, "Requested bank_id is outside authenticated bank scope")
-        query = query.filter(models.CustomerProfile.bank_id == bank_scope_id)
-    elif bank_id:
-        query = query.filter(models.CustomerProfile.bank_id == bank_id)
     rows = query.order_by(models.CustomerProfile.created_at.desc()).offset(offset).limit(limit).all()
-    db.add(models.ManagementAuditLog(bank_id=bank_scope_id, actor_external_id=x_actor_id,
+    db.add(models.ManagementAuditLog(actor_external_id=x_actor_id, actor_role=next(iter(roles)) if len(roles)==1 else None,
         action="CUSTOMER_LIST_VIEWED", target_type="customer_collection", target_id=None,
         after_data={"result_count": len(rows), "limit": limit, "offset": offset}))
     db.commit()
@@ -877,10 +897,9 @@ def list_customers(bank_id: UUID | None = None, limit: int = Query(50, ge=1, le=
 @app.patch("/api/v1/customers/{customer_id}", tags=["customer-management"], dependencies=[Depends(require_internal_token)])
 def update_customer(customer_id: UUID, payload: CustomerUpdate, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
-    actor, bank_scope_id, _ = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
+    actor, bank_scope_id, roles = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
+    _require_maker_writer(actor, roles, db)
     query = db.query(models.CustomerProfile).filter_by(id=customer_id)
-    if bank_scope_id is not None:
-        query = query.filter(models.CustomerProfile.bank_id == bank_scope_id)
     customer = query.first()
     if not customer:
         raise HTTPException(404, "Customer not found")
@@ -905,7 +924,7 @@ def update_customer(customer_id: UUID, payload: CustomerUpdate, db: Session = De
         else:
             for key, value in employment_data.items(): setattr(employment, key, value)
     customer.updated_at = datetime.now(timezone.utc)
-    db.add(models.ManagementAuditLog(bank_id=customer.bank_id, actor_external_id=x_actor_id or "backend", action="CUSTOMER_UPDATED",
+    db.add(models.ManagementAuditLog(actor_external_id=x_actor_id or "backend", actor_role="MAKER", action="CUSTOMER_UPDATED",
         target_type="customer", target_id=str(customer.id), before_data={"changed_fields": sorted(before)},
         after_data={"changed_fields": sorted(payload.model_dump(exclude_unset=True))}))
     db.commit(); db.refresh(customer)
@@ -918,20 +937,14 @@ def create_customer_application(customer_id: UUID, payload: LoanApplicationCreat
                                 x_actor_roles: str | None = Header(default=None),
                                 x_bank_id: str | None = Header(default=None)):
     actor, roles, caller_bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"DATA_AI_SERVICE", "SYSTEM_ADMIN", "BANK_ADMIN", "BANK_STAFF", "MAKER"}):
-        raise HTTPException(403, "Backend service or authorized bank role required")
-    if "SYSTEM_ADMIN" not in roles and caller_bank_code != payload.bank_id:
+    _require_maker_writer(actor, roles, db)
+    if caller_bank_code != payload.bank_id:
         raise HTTPException(403, "Application bank_id is outside authenticated caller scope")
+    if payload.form_data.get("consent") is not True:
+        raise HTTPException(422, "Explicit customer consent is required")
     customer = db.query(models.CustomerProfile).filter_by(id=customer_id).first()
     if not customer:
         raise HTTPException(404, "Customer not found")
-    bank = db.query(models.BankOrganization).filter_by(bank_code=payload.bank_id, status="ACTIVE").first()
-    if not bank:
-        raise HTTPException(400, "Unknown or inactive bank_id. Register the bank organization first.")
-    if customer.bank_id and customer.bank_id != bank.id:
-        raise HTTPException(403, "Customer does not belong to the requested bank")
-    if customer.bank_id is None:
-        customer.bank_id = bank.id
     employment = (db.query(models.CustomerEmployment)
                   .filter_by(customer_id=customer.id, is_current=True)
                   .order_by(models.CustomerEmployment.created_at.desc()).first())
@@ -941,7 +954,7 @@ def create_customer_application(customer_id: UUID, payload: LoanApplicationCreat
         raise HTTPException(422, "Current salaried employment, positive declared income and NET/GROSS basis are required")
     if db.query(models.Case).filter_by(external_case_id=payload.external_case_id).first():
         raise HTTPException(409, "external_case_id already exists")
-    case = models.Case(external_case_id=payload.external_case_id, bank_id=payload.bank_id, bank_organization_id=bank.id, customer_id=customer.id, analysis_date=datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Ho_Chi_Minh")).date(), status="SUBMITTED")
+    case = models.Case(external_case_id=payload.external_case_id, bank_id=payload.bank_id, customer_id=customer.id, analysis_date=datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Ho_Chi_Minh")).date(), status="SUBMITTED")
     db.add(case); db.flush()
     application = models.LoanApplication(case_id=case.id, customer_id=customer.id,
         product_code=payload.product_code, requested_amount=payload.requested_amount,
@@ -983,10 +996,11 @@ def create_customer_application(customer_id: UUID, payload: LoanApplicationCreat
         invalid_fields = _validate_form_values(configured_fields, form_data)
         if invalid_fields:
             raise HTTPException(422, {"message": "Application form contains missing or invalid fields", "fields": invalid_fields})
+    _record_maker_consent(db, case, actor, payload.consent_reference, payload.consent_notice_version, payload.form_version)
     db.add(models.ApplicantSubmission(case_id=case.id, applicant_ref=customer.customer_code,
         form_version=payload.form_version, form_data=form_data, consent_reference=payload.consent_reference,
         submitted_by=x_actor_id or "backend"))
-    db.add(models.ManagementAuditLog(bank_id=bank.id, actor_external_id=x_actor_id or "backend", action="APPLICATION_CREATED",
+    db.add(models.ManagementAuditLog(actor_external_id=x_actor_id or "backend", actor_role="MAKER", action="APPLICATION_CREATED",
         target_type="loan_application", target_id=str(application.id), after_data={"case_id": str(case.id), "customer_id": str(customer.id)}))
     db.commit(); db.refresh(application)
     return {"case_id": str(case.id), "application_id": str(application.id), "customer_id": str(customer.id),
@@ -1002,38 +1016,27 @@ def _trusted_staff_context(x_actor_id: str | None, x_actor_roles: str | None, x_
 
 
 def _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db):
-    actor, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if "SYSTEM_ADMIN" in roles:
-        return actor, None, roles
-    if not roles.intersection({"BANK_ADMIN", "BANK_STAFF", "DATA_AI_STAFF", "MAKER", "CHECKER"}):
-        raise HTTPException(403, "Customer data access requires an authorized bank role")
-    bank = db.query(models.BankOrganization).filter_by(bank_code=bank_code, status="ACTIVE").first()
-    if not bank:
-        raise HTTPException(403, "Unknown or inactive caller bank scope")
-    return actor, bank.id, roles
-
-
-def _assert_customer_scope(customer, bank_scope_id):
-    if bank_scope_id is not None and customer.bank_id != bank_scope_id:
-        # Avoid disclosing whether a customer exists in another bank.
-        raise HTTPException(404, "Customer not found")
+    actor, roles, _ = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
+    if roles not in ({"SYSTEM_ADMIN"}, {"MAKER"}, {"CHECKER"}):
+        raise HTTPException(403, "Authorized human staff role required")
+    return actor, None, roles
 
 
 @app.post("/api/v1/internal/staff-sync", tags=["staff-management"], dependencies=[Depends(require_internal_token)])
-def sync_staff(payload: StaffSyncIn, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None)):
+def sync_staff(payload: StaffSyncIn, db: Session = Depends(get_db),
+               x_actor_id: str | None = Header(default=None),
+               x_actor_roles: str | None = Header(default=None),
+               x_bank_id: str | None = Header(default=None)):
     """Mirror staff identity and roles from Backend/SSO. No password or credential is stored here."""
-    if payload.bank_id and not db.query(models.BankOrganization).filter_by(id=payload.bank_id).first():
-        raise HTTPException(400, "Unknown staff bank_id")
-    if payload.branch_id:
-        branch = db.query(models.BankBranch).filter_by(id=payload.branch_id).first()
-        if not branch or branch.bank_id != payload.bank_id:
-            raise HTTPException(400, "Staff branch must belong to the selected bank")
+    actor, roles, _ = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id)
+    if roles not in ({"SYSTEM_ADMIN"}, {"BACKEND_STAFF_SYNC"}):
+        raise HTTPException(403, "System Admin or dedicated staff-sync service required")
     staff = db.query(models.StaffUser).filter_by(employee_code=payload.employee_code).first()
     if not staff:
         staff = models.StaffUser(employee_code=payload.employee_code, full_name=payload.full_name, email=payload.email)
         db.add(staff)
-    staff.full_name = payload.full_name; staff.email = payload.email; staff.bank_id = payload.bank_id
-    staff.branch_id = payload.branch_id; staff.phone = payload.phone; staff.staff_type = payload.staff_type
+    staff.full_name = payload.full_name; staff.email = payload.email
+    staff.phone = payload.phone
     staff.external_identity_id = payload.external_identity_id; staff.status = "ACTIVE"
     db.flush()
     desired_roles = set(r.upper() for r in payload.roles)
@@ -1042,10 +1045,11 @@ def sync_staff(payload: StaffSyncIn, db: Session = Depends(get_db), x_actor_id: 
         existing_role = db.query(models.AccessRole).filter_by(id=existing_link.role_id).first()
         if existing_role and existing_role.role_code not in desired_roles:
             db.add(models.StaffRoleAssignmentHistory(
-                staff_user_id=staff.id, role_id=existing_link.role_id, action="REVOKED",
+                staff_user_id=staff.id, role_id=existing_link.role_id, historical_role_code=existing_role.role_code, action="REVOKED",
                 changed_by_external_id=(x_actor_id or "backend")[:160], reason="Backend/SSO role sync"
             ))
             db.delete(existing_link)
+    db.flush()  # finish revocations before inserting replacement role
     assigned = []
     for role_code in desired_roles:
         role = db.query(models.AccessRole).filter_by(role_code=role_code).first()
@@ -1055,11 +1059,11 @@ def sync_staff(payload: StaffSyncIn, db: Session = Depends(get_db), x_actor_id: 
         if not link:
             db.add(models.StaffUserRole(staff_user_id=staff.id, role_id=role.id))
             db.add(models.StaffRoleAssignmentHistory(
-                staff_user_id=staff.id, role_id=role.id, action="ASSIGNED",
+                staff_user_id=staff.id, role_id=role.id, historical_role_code=role.role_code, action="ASSIGNED",
                 changed_by_external_id=(x_actor_id or "backend")[:160], reason="Backend/SSO role sync"
             ))
         assigned.append(role_code)
-    db.add(models.ManagementAuditLog(bank_id=payload.bank_id, actor_external_id=x_actor_id or "backend", action="STAFF_SYNCED",
+    db.add(models.ManagementAuditLog(actor_external_id=actor, actor_role=next(iter(roles)), action="STAFF_SYNCED",
         target_type="staff_user", target_id=str(staff.id), after_data={"roles": assigned}))
     db.commit()
     return {"staff_id": str(staff.id), "employee_code": staff.employee_code, "roles": assigned, "status": staff.status}
@@ -1091,20 +1095,15 @@ def staff_role_history(staff_id: UUID, db: Session = Depends(get_db),
                        x_actor_roles: str | None = Header(default=None),
                        x_bank_id: str | None = Header(default=None)):
     actor, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"BANK_ADMIN", "SYSTEM_ADMIN"}):
+    if not roles.intersection({"SYSTEM_ADMIN"}):
         raise HTTPException(403, "Administrator role required")
     staff = db.query(models.StaffUser).filter_by(id=staff_id).first()
     if not staff:
         raise HTTPException(404, "Staff not found")
-    if "SYSTEM_ADMIN" not in roles:
-        bank = db.query(models.BankOrganization).filter_by(bank_code=bank_code).first()
-        if not bank or staff.bank_id != bank.id:
-            raise HTTPException(404, "Staff not found")
     rows = (db.query(models.StaffRoleAssignmentHistory)
             .filter_by(staff_user_id=staff_id)
             .order_by(models.StaffRoleAssignmentHistory.changed_at.desc()).limit(200).all())
-    role_map = {r.id: r.role_code for r in db.query(models.AccessRole).all()}
-    return [{"role_code": role_map.get(row.role_id), "action": row.action,
+    return [{"role_code": row.historical_role_code, "action": row.action,
              "changed_by": row.changed_by_external_id, "reason": row.reason,
              "changed_at": row.changed_at.isoformat()} for row in rows]
 
@@ -1127,11 +1126,8 @@ def publish_form_definition(form_code: str, payload: FormDefinitionUpdate, db: S
                             x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
                             x_bank_id: str | None = Header(default=None)):
     actor, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"BANK_ADMIN", "SYSTEM_ADMIN"}):
+    if not roles.intersection({"SYSTEM_ADMIN"}):
         raise HTTPException(403, "Administrator role required")
-    form_bank = db.query(models.BankOrganization).filter_by(bank_code=bank_code).first()
-    if "SYSTEM_ADMIN" not in roles and not form_bank:
-        raise HTTPException(404, "Bank scope not found")
     if len(payload.fields) > 150:
         raise HTTPException(422, "A form can contain at most 150 fields")
     db.query(models.FormDefinition).filter_by(form_code=form_code, is_active=True).update({"is_active": False})
@@ -1146,7 +1142,7 @@ def publish_form_definition(form_code: str, payload: FormDefinitionUpdate, db: S
             data_type=dtype, is_required=bool(item.get("is_required", False)),
             is_sensitive=bool(item.get("is_sensitive", False)), display_order=int(item.get("display_order", index)),
             validation_json=item.get("validation", {}), options_json=item.get("options", [])))
-    db.add(models.ManagementAuditLog(bank_id=form_bank.id if form_bank else None, actor_external_id=actor, action="FORM_VERSION_PUBLISHED",
+    db.add(models.ManagementAuditLog(actor_external_id=actor, actor_role="SYSTEM_ADMIN", action="FORM_VERSION_PUBLISHED",
         target_type="form_definition", target_id=str(form.id), after_data={"form_code": form_code, "version": payload.version}))
     db.commit()
     return {"form_code": form_code, "version": payload.version, "field_count": len(payload.fields), "status": "PUBLISHED"}
@@ -1156,21 +1152,16 @@ def list_staff(db: Session = Depends(get_db), x_actor_id: str | None = Header(de
                x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None),
                limit: int = Query(100, ge=1, le=300)):
     _, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"BANK_ADMIN", "SYSTEM_ADMIN"}):
+    if not roles.intersection({"SYSTEM_ADMIN"}):
         raise HTTPException(403, "Administrator role required")
-    bank = db.query(models.BankOrganization).filter_by(bank_code=bank_code).first()
     query = db.query(models.StaffUser)
-    if "SYSTEM_ADMIN" not in roles:
-        if not bank:
-            raise HTTPException(404, "Bank scope not found")
-        query = query.filter(models.StaffUser.bank_id == bank.id)
     staff_rows = query.order_by(models.StaffUser.created_at.desc()).limit(limit).all()
     output = []
     for item in staff_rows:
         role_rows = (db.query(models.AccessRole.role_code).join(models.StaffUserRole,
             models.StaffUserRole.role_id == models.AccessRole.id).filter(models.StaffUserRole.staff_user_id == item.id).all())
         output.append({"id": str(item.id), "employee_code": item.employee_code, "full_name": item.full_name,
-            "email": item.email, "phone": item.phone, "staff_type": item.staff_type,
+            "email": item.email, "phone": item.phone,
             "status": item.status, "roles": [r[0] for r in role_rows]})
     return output
 
@@ -1180,65 +1171,14 @@ def list_management_audit_logs(db: Session = Depends(get_db), x_actor_id: str | 
                                x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None),
                                limit: int = Query(100, ge=1, le=500)):
     _, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"BANK_ADMIN", "SYSTEM_ADMIN"}):
+    if not roles.intersection({"SYSTEM_ADMIN"}):
         raise HTTPException(403, "Administrator role required")
     audit_query = db.query(models.ManagementAuditLog)
-    if "SYSTEM_ADMIN" not in roles:
-        bank = db.query(models.BankOrganization).filter_by(bank_code=bank_code).first()
-        if not bank:
-            raise HTTPException(404, "Bank scope not found")
-        audit_query = audit_query.filter(models.ManagementAuditLog.bank_id == bank.id)
     rows = audit_query.order_by(models.ManagementAuditLog.created_at.desc()).limit(limit).all()
     return [{"id": str(r.id), "actor_staff_id": str(r.actor_staff_id) if r.actor_staff_id else None,
-        "actor_external_id": r.actor_external_id, "action": r.action, "target_type": r.target_type,
+        "actor_external_id": r.actor_external_id, "actor_role": r.actor_role, "action": r.action, "target_type": r.target_type,
         "target_id": r.target_id, "before_data": r.before_data, "after_data": r.after_data,
         "created_at": r.created_at} for r in rows]
-
-@app.post("/api/v1/admin/banks", status_code=201, tags=["bank-management"], dependencies=[Depends(require_internal_token)])
-def create_bank_organization(payload: BankOrganizationIn, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
-                            x_actor_roles: str | None = Header(default=None)):
-    roles = {r.strip().upper() for r in (x_actor_roles or "").replace(";", ",").split(",") if r.strip()}
-    if not x_actor_id:
-        raise HTTPException(401, "Missing trusted actor")
-    if "SYSTEM_ADMIN" not in roles:
-        raise HTTPException(403, "System administrator role required")
-    code = payload.bank_code.strip()
-    name = payload.bank_name.strip()
-    if not code or not name:
-        raise HTTPException(422, "bank_code and bank_name are required")
-    if db.query(models.BankOrganization).filter_by(bank_code=code).first():
-        raise HTTPException(409, "bank_code already exists")
-    bank = models.BankOrganization(bank_code=code, bank_name=name, status=payload.status)
-    db.add(bank); db.flush()
-    db.add(models.ManagementAuditLog(bank_id=bank.id, actor_external_id=x_actor_id, action="BANK_CREATED", target_type="bank", target_id=str(bank.id),
-        after_data={"bank_code": code, "bank_name": name}))
-    db.commit()
-    return {"id": str(bank.id), "bank_code": bank.bank_code, "bank_name": bank.bank_name, "status": bank.status}
-
-
-@app.post("/api/v1/admin/banks/{bank_id}/branches", status_code=201, tags=["bank-management"], dependencies=[Depends(require_internal_token)])
-def create_bank_branch(bank_id: UUID, payload: BankBranchIn, db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
-                       x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
-    actor, roles, bank_code = _trusted_staff_context(x_actor_id, x_actor_roles, x_bank_id)
-    if not roles.intersection({"BANK_ADMIN", "SYSTEM_ADMIN"}):
-        raise HTTPException(403, "Administrator role required")
-    bank = db.query(models.BankOrganization).filter_by(id=bank_id).first()
-    if not bank:
-        raise HTTPException(404, "Bank not found")
-    if "SYSTEM_ADMIN" not in roles and bank.bank_code != bank_code:
-        raise HTTPException(403, "Bank administrator cannot manage another bank")
-    branch_code = payload.branch_code.strip()
-    branch_name = payload.branch_name.strip()
-    if not branch_code or not branch_name:
-        raise HTTPException(422, "branch_code and branch_name are required")
-    branch = models.BankBranch(bank_id=bank.id, branch_code=branch_code, branch_name=branch_name,
-        address=payload.address, status=payload.status)
-    db.add(branch); db.flush()
-    db.add(models.ManagementAuditLog(bank_id=bank.id, actor_external_id=actor, action="BANK_BRANCH_CREATED", target_type="bank_branch",
-        target_id=str(branch.id), after_data={"bank_id": str(bank.id), "branch_code": branch_code}))
-    db.commit()
-    return {"id": str(branch.id), "bank_id": str(bank.id), "branch_code": branch.branch_code,
-        "branch_name": branch.branch_name, "status": branch.status}
 
 # ---- OCR Maker correction history and Shadow quality ----------------------
 @app.post("/api/v1/cases/{case_id}/fields/{field_id}/corrections", status_code=201,
@@ -2098,7 +2038,7 @@ def _case_governance_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, 
     if expected_role:
         require_governance_role(actor, roles, expected_role)
     elif (not roles.intersection({"MAKER", "CHECKER"})
-          or roles.intersection({"DATA_AI_SERVICE", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF"})
+          or roles.intersection({"DATA_AI_SERVICE", "BANK", "BANK_ADMIN", "SYSTEM_ADMIN", "DATA_AI_STAFF"})
           or {"MAKER", "CHECKER"}.issubset(roles)):
         raise HTTPException(403, "Governance version access requires a separated Maker or Checker identity")
     return case, actor, roles
@@ -2148,6 +2088,7 @@ def freeze_case_analysis_version(
         raise HTTPException(404, "Case not found")
     actor, roles = _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
     require_governance_role(actor, roles, "MAKER")
+    v32.version_guard(db,case_id)
     latest = get_latest_case_version(db, case_id)
     previous_state = "DRAFT"
     open_reopen = None
@@ -2324,7 +2265,7 @@ def _case_audit_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id):
         raise HTTPException(404, "Case not found")
     actor, roles, bank_id = trusted_actor_context(
         x_actor_id, x_actor_roles, x_bank_id, require_bank=True)
-    allowed = {"MAKER", "CHECKER", "NAMED_AUTHORITY", "BANK_POLICY_OWNER", "BANK_ADMIN", "SYSTEM_ADMIN"}
+    allowed = {"MAKER", "CHECKER", "NAMED_AUTHORITY", "BANK_POLICY_OWNER", "SYSTEM_ADMIN"}
     if not roles.intersection(allowed) or roles.intersection({"DATA_AI_SERVICE", "DATA_AI_STAFF"}):
         raise HTTPException(403, "No authorized human audit/override access role")
     enforce_bank_scope(case.bank_id, bank_id, roles, not_found_message="Case not found")
@@ -2679,7 +2620,7 @@ def verify_case_audit_trail(
 
 
 # ---- V9.5.1 Camunda 8 workflow integration boundary ----
-_WORKFLOW_HUMAN_DENY = {"MAKER", "CHECKER", "NAMED_AUTHORITY", "BANK_POLICY_OWNER", "BANK_ADMIN", "SYSTEM_ADMIN"}
+_WORKFLOW_HUMAN_DENY = {"MAKER", "CHECKER", "NAMED_AUTHORITY", "BANK_POLICY_OWNER", "BANK", "SYSTEM_ADMIN"}
 _WORKFLOW_EVENT_TYPES = {
     "PROCESS_STARTED", "TASK_ASSIGNED", "TASK_COMPLETED", "EVIDENCE_EXPIRED",
     "CASE_EXPIRED", "PROCESS_COMPLETED", "CAMUNDA_INCIDENT",
@@ -2787,6 +2728,16 @@ def register_case_workflow_binding(
     case, actor, _ = _workflow_case_context(
         case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"WORKFLOW_ORCHESTRATOR"})
     case = db.query(models.Case).filter_by(id=case_id).populate_existing().with_for_update().first()
+    if payload.business_key.startswith("v32:"):
+        try:
+            v32.c.safe_value("workflowCorrelationKey",payload.business_key)
+        except (ValueError,TypeError):
+            raise HTTPException(422,"Invalid V32 workflow correlation key")
+        from sqlalchemy import text as _sql_text
+        db.execute(_sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),{"key":payload.business_key})
+        reused=db.query(models.CaseWorkflowBinding).filter_by(business_key=payload.business_key).first()
+        if reused and reused.process_instance_id!=payload.process_instance_id:
+            raise HTTPException(409,"V32 workflow correlation key already bound")
     existing_process = db.query(models.CaseWorkflowBinding).filter_by(
         process_instance_id=payload.process_instance_id).first()
     if existing_process:
@@ -2824,7 +2775,7 @@ def get_case_workflow_binding(
     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None),
 ):
     _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id,
-                           {"WORKFLOW_ORCHESTRATOR", "MAKER", "CHECKER", "BANK_STAFF", "BANK_ADMIN", "SYSTEM_ADMIN"})
+                           {"WORKFLOW_ORCHESTRATOR", "MAKER", "CHECKER", "SYSTEM_ADMIN"})
     rows = (db.query(models.CaseWorkflowBinding).filter_by(case_id=case_id)
             .order_by(models.CaseWorkflowBinding.created_at.desc()).all())
     return [_workflow_binding_out(row) for row in rows]
@@ -2841,7 +2792,7 @@ def claim_workflow_outbox_events(
     now = datetime.now(timezone.utc)
     eligible = db.query(models.WorkflowOutboxEvent).join(
         models.Case, models.Case.id == models.WorkflowOutboxEvent.case_id
-    ).filter(models.Case.bank_id == bank_id).filter(
+    ).filter(models.Case.bank_id == bank_id).filter(~models.WorkflowOutboxEvent.event_type.in_(v32.DEDICATED_TYPES)).filter(
         ((models.WorkflowOutboxEvent.status == "PENDING") & (models.WorkflowOutboxEvent.available_at <= now)) |
         ((models.WorkflowOutboxEvent.status == "IN_FLIGHT") & (models.WorkflowOutboxEvent.locked_until <= now))
     ).order_by(models.WorkflowOutboxEvent.created_at.asc()).with_for_update(skip_locked=True).limit(payload.limit).all()
@@ -2875,7 +2826,7 @@ def acknowledge_workflow_outbox_event(
     row = (db.query(models.WorkflowOutboxEvent).join(models.Case, models.Case.id == models.WorkflowOutboxEvent.case_id)
            .filter(models.WorkflowOutboxEvent.id == event_id, models.Case.bank_id == bank_id)
            .with_for_update().first())
-    if not row:
+    if not row or row.event_type in v32.DEDICATED_TYPES:
         raise HTTPException(404, "Workflow outbox event not found")
     if row.status == "DELIVERED" and payload.decision == "DELIVERED":
         return {"event_id": str(row.id), "status": row.status, "idempotent": True}
@@ -2914,8 +2865,12 @@ def receive_camunda_workflow_event(
     x_bank_id: str | None = Header(default=None),
 ):
     actor, roles, bank_id = _workflow_service_context(x_actor_id, x_actor_roles, x_bank_id)
+    binding = db.query(models.CaseWorkflowBinding).filter_by(process_instance_id=payload.process_instance_id).first()
+    if not binding or binding.bank_id != bank_id:
+        raise HTTPException(404, "Workflow process binding not found")
+    db.query(models.Case).filter_by(id=binding.case_id).populate_existing().with_for_update().first()
     binding = (db.query(models.CaseWorkflowBinding).filter_by(process_instance_id=payload.process_instance_id)
-               .with_for_update().first())
+               .populate_existing().with_for_update().first())
     if not binding or binding.bank_id != bank_id:
         raise HTTPException(404, "Workflow process binding not found")
     safe_payload = sanitize_workflow_event_payload(payload.payload)
@@ -2943,17 +2898,18 @@ def receive_camunda_workflow_event(
             request_id = UUID(str(safe_payload.get("evidence_request_id")))
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(422, "Invalid evidence_request_id") from exc
-        evidence_request = (db.query(models.CaseEvidenceRequest).filter_by(id=request_id, case_id=binding.case_id)
+        evidence_request = (db.query(models.CaseEvidenceRequest).filter_by(id=request_id, case_id=binding.case_id,binding_id=binding.id)
                             .with_for_update().first())
         if not evidence_request:
             raise HTTPException(404, "Evidence request not found")
-        if evidence_request.status != "AWAITING_EVIDENCE":
+        if evidence_request.status not in {"AWAITING_EVIDENCE","EXPIRED"}:
             raise HTTPException(409, "Evidence request is no longer awaiting evidence")
         if evidence_request.due_at > datetime.now(timezone.utc):
             raise HTTPException(409, "Camunda evidence timer callback arrived before the recorded due_at")
-        evidence_request.status = "EXPIRED"
-        evidence_request.updated_at = datetime.now(timezone.utc)
-        evidence_request.resolved_at = datetime.now(timezone.utc)
+        if evidence_request.status=="AWAITING_EVIDENCE":
+            evidence_request.status = "EXPIRED"
+            evidence_request.updated_at = datetime.now(timezone.utc)
+            evidence_request.resolved_at = evidence_request.updated_at
     elif payload.event_type == "CASE_EXPIRED":
         # Expiry is a Camunda-owned lifecycle event. Do not rewrite the DATA-AI
         # Case row here: V14 may have frozen its source snapshot after Checker.
@@ -3001,7 +2957,7 @@ def get_case_workflow_event_trace(
     x_bank_id: str | None = Header(default=None),
 ):
     _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id,
-                           {"WORKFLOW_ORCHESTRATOR", "MAKER", "CHECKER", "BANK_STAFF"})
+                           {"WORKFLOW_ORCHESTRATOR", "MAKER", "CHECKER"})
     inbox = (db.query(models.WorkflowInboxEvent).filter_by(case_id=case_id)
              .order_by(models.WorkflowInboxEvent.received_at.desc()).limit(limit).all())
     outbox = (db.query(models.WorkflowOutboxEvent).filter_by(case_id=case_id)
@@ -3075,7 +3031,7 @@ def list_case_evidence_requests(
     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None),
 ):
     _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id,
-                           {"MAKER", "CHECKER", "BANK_STAFF", "BANK_ADMIN", "SYSTEM_ADMIN"})
+                           {"MAKER", "CHECKER", "SYSTEM_ADMIN"})
     rows = (db.query(models.CaseEvidenceRequest).filter_by(case_id=case_id)
             .order_by(models.CaseEvidenceRequest.request_no.desc()).all())
     return [_workflow_request_out(row) for row in rows]
@@ -3096,6 +3052,11 @@ def resubmit_case_evidence(
         raise HTTPException(404, "Evidence request not found")
     if evidence_request.status != "AWAITING_EVIDENCE":
         raise HTTPException(409, "Evidence request is not awaiting evidence")
+    if evidence_request.due_at <= datetime.now(timezone.utc):
+        raise HTTPException(409, "Evidence request deadline has elapsed")
+    if not db.query(models.CaseWorkflowBinding).filter_by(id=evidence_request.binding_id,case_id=case_id,status="ACTIVE").first():
+        raise HTTPException(409, "Evidence request belongs to an inactive workflow")
+    v32.version_guard(db,case_id)
     latest = get_latest_case_version(db, case_id)
     latest_state, _ = get_version_state(db, latest.id) if latest else ("DRAFT", [])
     open_reopen = (db.query(models.CaseWorkflowReopen).filter_by(case_id=case_id, status="OPEN")
@@ -3262,7 +3223,7 @@ def list_case_workflow_reopens(
     x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None),
 ):
     _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id,
-                           {"MAKER", "CHECKER", "BANK_POLICY_OWNER", "BANK_ADMIN", "SYSTEM_ADMIN"})
+                           {"MAKER", "CHECKER", "BANK_POLICY_OWNER", "SYSTEM_ADMIN"})
     rows = (db.query(models.CaseWorkflowReopen).filter_by(case_id=case_id)
             .order_by(models.CaseWorkflowReopen.created_at.desc()).all())
     return [_workflow_reopen_out(row) for row in rows]
@@ -3376,8 +3337,18 @@ def record_case_workflow_release_gate(
     x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
     x_bank_id: str | None = Header(default=None),
 ):
+    if payload.gate_code == "G4_OPERATIONAL" and not settings.v33_allow_g4_gate_record:
+        raise HTTPException(409, "V33_G4_RELEASE_NOT_ACCEPTED")
     required = {"RELEASE_AUTHORITY"} if payload.gate_code == "G4_OPERATIONAL" else {"BANK_POLICY_OWNER", "RELEASE_AUTHORITY"}
     case, actor, roles = _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, required)
+    if len(roles) != 1 or not roles <= required:
+        raise HTTPException(403, "Release gate requires a dedicated authority role")
+
+    db.query(models.Case).filter_by(id=case_id).populate_existing().with_for_update().first()
+    v32.version_guard(db,case_id,payload.version_id)
+    latest = get_latest_case_version(db, case_id)
+    if latest is None or latest.id != payload.version_id:
+        raise HTTPException(409, "STALE_VERSION")
     version = db.query(models.CaseAnalysisVersion).filter_by(id=payload.version_id, case_id=case_id).first()
     if not version or not verify_version_integrity(version):
         raise HTTPException(404 if not version else 409, "Analysis version not found or snapshot integrity failed")
@@ -3448,6 +3419,11 @@ def create_case_workflow_export_package(
         case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"MAKER", "CHECKER"})
     if {"MAKER", "CHECKER"}.issubset(roles):
         raise HTTPException(403, "Maker and Checker identities must remain separated")
+    db.query(models.Case).filter_by(id=case_id).populate_existing().with_for_update().first()
+    v32.version_guard(db,case_id,payload.version_id)
+    latest = get_latest_case_version(db, case_id)
+    if latest is None or latest.id != payload.version_id:
+        raise HTTPException(409, "STALE_VERSION")
     version = db.query(models.CaseAnalysisVersion).filter_by(id=payload.version_id, case_id=case_id).first()
     if not version:
         raise HTTPException(404, "Analysis version not found")
@@ -3694,12 +3670,26 @@ def download_case_workflow_export_package(
     row = db.query(models.CaseWorkflowExportPackage).filter_by(id=package_id, case_id=case_id).first()
     if not row:
         raise HTTPException(404, "Export package not found")
+    v32.version_guard(db,case_id,row.version_id)
+    latest = get_latest_case_version(db, case_id)
+    if (latest is None or latest.id != row.version_id or not verify_version_integrity(latest)
+            or latest.snapshot_sha256 != row.snapshot_sha256
+            or get_version_state(db, latest.id)[0] != "CHECKER_CONFIRMED"):
+        raise HTTPException(409, "Export package is not the current Checker-confirmed evidence version")
+    if db.query(models.CaseWorkflowReopen).filter_by(case_id=case_id, status="OPEN").first():
+        raise HTTPException(409, "Export package is blocked by pending reopen")
+    scope = _v10_latest_attestation(db, case_id)
+    if scope is None or scope.scope_status != "IN_SCOPE" or scope.consent_status != "GRANTED":
+        raise HTTPException(409, "Export package requires current scope/consent")
     from pathlib import Path as _Path
-    path = _Path(row.package_path).resolve()
+    stored = _Path(row.package_path)
     try:
+        if is_link_or_reparse(stored.lstat()):
+            raise ValueError("Export package is a link/reparse point")
+        path = stored.resolve(strict=True)
         path.relative_to(settings.export_dir.resolve())
-    except ValueError as exc:
-        raise HTTPException(409, "Stored export path is outside the configured export directory") from exc
+    except (ValueError, OSError) as exc:
+        raise HTTPException(409, "Stored export path is missing, unsafe or outside the configured export directory") from exc
     if not path.is_file() or service.sha256_file(path) != row.package_sha256:
         raise HTTPException(409, "Stored export package is missing or failed SHA-256 validation")
     return FileResponse(path, media_type="application/zip", filename=f"DATA_AI_EVIDENCE_{case_id}_{package_id}.zip")
@@ -3720,7 +3710,7 @@ def _openapi_with_idempotency():
         return app.openapi_schema
     schema = _original_openapi()
     for path, methods in schema.get("paths", {}).items():
-        if not path.startswith("/api/v1/"):
+        if path == "/api/v1/workflow/v31/job-projection" or path.startswith("/api/v1/workflow/v32/") or not path.startswith("/api/v1/"):
             continue
         for method, operation in methods.items():
             if method.lower() not in {"post", "put", "patch", "delete"}:
@@ -3749,6 +3739,7 @@ def _v10_exact_role(roles: set[str], expected: str) -> None:
 
 
 def _v10_assert_case_mutable(db: Session, case_id: UUID) -> None:
+    v32.version_guard(db,case_id)
     latest = get_latest_case_version(db, case_id)
     if latest is None:
         return
@@ -4200,6 +4191,7 @@ def get_financial_input_bundle_for_business_engine(
     _workflow_case_context(case_id, db, x_actor_id, x_actor_roles, x_bank_id, {"BUSINESS_ENGINE"})
     _, roles, _ = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id, require_bank=True)
     _v10_exact_role(roles, "BUSINESS_ENGINE")
+    v32.version_guard(db,case_id)
     row = db.query(models.CaseFinancialInputBundle).filter_by(id=bundle_id, case_id=case_id).first()
     if row is None:
         raise HTTPException(404, "Financial input bundle not found")
@@ -4279,8 +4271,18 @@ def receive_business_engine_receipt(
     _v10_exact_role(roles, "BUSINESS_ENGINE")
     _v10_assert_case_mutable(db, case_id)
     bundle = db.query(models.CaseFinancialInputBundle).filter_by(id=payload.bundle_id, case_id=case_id).first()
-    if bundle is None or bundle.readiness_status != "READY_FOR_BUSINESS_ENGINE" or sha256_json(bundle.bundle_data) != bundle.bundle_sha256:
+    provisional = (payload.result_status == "HOLD" and set(payload.scenario_references) == {"PROVISIONAL"})
+    allowed_readiness = "INSUFFICIENT_EVIDENCE" if provisional else "READY_FOR_BUSINESS_ENGINE"
+    if bundle is None or bundle.readiness_status != allowed_readiness or sha256_json(bundle.bundle_data) != bundle.bundle_sha256:
         raise HTTPException(409, "Business Engine receipt references an unknown or tampered input bundle")
+    if provisional:
+        if bundle.bundle_data.get("contract_version")!="FINANCIAL_INPUT_PROVISIONAL_V32" or bundle.bundle_data.get("operational_use_allowed") is not False:
+            raise HTTPException(409, "Provisional bundle contract not recognized")
+        if payload.calculation_output is not None or payload.schedule_reference_id is not None or not v32.old.REF_RE.fullmatch(payload.scenario_references["PROVISIONAL"]):
+            raise HTTPException(422, "Provisional HOLD requires only an opaque external scenario reference")
+        latest_bundle = db.query(models.CaseFinancialInputBundle).filter_by(case_id=case_id).order_by(models.CaseFinancialInputBundle.bundle_no.desc()).first()
+        if not latest_bundle or latest_bundle.id != bundle.id:
+            raise HTTPException(409, "Provisional bundle is stale")
     if payload.input_bundle_sha256 != bundle.bundle_sha256:
         raise HTTPException(409, "Business Engine receipt input hash does not match the consumed DATA-AI bundle")
     if payload.received_at > datetime.now(timezone.utc) + timedelta(minutes=5):
@@ -4470,9 +4472,9 @@ def list_cases(limit: int = Query(100,ge=1,le=200), offset: int = Query(0,ge=0),
                db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
     _, roles, bank = trusted_actor_context(x_actor_id,x_actor_roles,x_bank_id,require_bank=True)
-    require_any_role(roles,{"DATA_AI_SERVICE","SYSTEM_ADMIN","BANK_ADMIN","BANK_STAFF","MAKER","CHECKER","DATA_AI_STAFF"},message="No authorized case access role")
+    require_any_role(roles,{"DATA_AI_SERVICE","SYSTEM_ADMIN","MAKER","CHECKER"},message="No authorized case access role")
     q=db.query(models.Case)
-    if "SYSTEM_ADMIN" not in roles:
+    if roles not in ({"SYSTEM_ADMIN"}, {"MAKER"}, {"CHECKER"}):
         q=q.filter(models.Case.bank_id==bank)
     total=q.count()
     items=q.order_by(models.Case.created_at.desc(),models.Case.id).offset(offset).limit(limit).all()
@@ -4504,8 +4506,7 @@ def _staff_case_join(db):
     from sqlalchemy import and_
     return (db.query(models.Case, models.CustomerProfile, models.LoanApplication)
             .outerjoin(models.CustomerProfile, and_(
-                models.CustomerProfile.id == models.Case.customer_id,
-                models.CustomerProfile.bank_id == models.Case.bank_organization_id))
+                models.CustomerProfile.id == models.Case.customer_id))
             .outerjoin(models.LoanApplication, and_(
                 models.LoanApplication.case_id == models.Case.id,
                 models.LoanApplication.customer_id == models.CustomerProfile.id)))
@@ -4516,10 +4517,10 @@ def staff_case_summaries(limit: int = Query(100, ge=1, le=200), offset: int = Qu
                          db: Session = Depends(get_db), x_actor_id: str | None = Header(default=None),
                          x_actor_roles: str | None = Header(default=None), x_bank_id: str | None = Header(default=None)):
     _, roles, bank = trusted_actor_context(x_actor_id, x_actor_roles, x_bank_id, require_bank=True)
-    require_any_role(roles, {"DATA_AI_SERVICE","SYSTEM_ADMIN","BANK_ADMIN","BANK_STAFF","MAKER","CHECKER","DATA_AI_STAFF"},
+    require_any_role(roles, {"DATA_AI_SERVICE","SYSTEM_ADMIN","MAKER","CHECKER"},
                      message="No authorized case access role")
     q = _staff_case_join(db)
-    if "SYSTEM_ADMIN" not in roles:
+    if roles not in ({"SYSTEM_ADMIN"}, {"MAKER"}, {"CHECKER"}):
         q = q.filter(models.Case.bank_id == bank)
     total = q.count()
     rows = q.order_by(models.Case.created_at.desc(), models.Case.id).offset(offset).limit(limit).all()
@@ -4623,3 +4624,162 @@ def staff_transaction_details(case_id: UUID, limit: int = Query(100, ge=1, le=50
          "amount_vnd": _money_string(t.amount_vnd), "direction": t.direction, "category": t.category,
          "classification_confidence": float(t.classification_confidence or 0),
          "review_status": t.review_status, "is_income_eligible": t.is_income_eligible} for t in rows]}
+
+# ---- V29 unified history: scope-safe versions --------------------------------
+def _history_snapshot(value):
+    """Do not leak encrypted names or confidential identifiers in list history."""
+    if not isinstance(value, dict):
+        return value
+    result = dict(value)
+    for key in ("full_name", "account_holder_name", "external_identity_id",
+                "identity_last4", "preferred_disbursement_account_last4",
+                "account_number_last4", "account_ref_last4"):
+        if key in result and result[key] is not None:
+            result[key] = "[REDACTED]"
+    return result
+
+
+def _history_output(rows):
+    output = []
+    for entry in rows:
+        data = dict(entry)
+        data["before_data"] = _history_snapshot(data.get("before_data"))
+        data["after_data"] = _history_snapshot(data.get("after_data"))
+        output.append(data)
+    return output
+
+
+@app.get("/api/v1/cases/{case_id}/history", tags=["case-history"],
+         dependencies=[Depends(require_internal_token)])
+def case_version_history(case_id: UUID, limit: int = Query(100, ge=1, le=500),
+                         offset: int = Query(0, ge=0), db: Session = Depends(get_db),
+                         x_actor_id: str | None = Header(default=None),
+                         x_actor_roles: str | None = Header(default=None),
+                         x_bank_id: str | None = Header(default=None)):
+    case = repository.get_case(db, case_id)
+    if not case:
+        raise HTTPException(404, "Case not found")
+    actor, roles = _assert_case_bank_scope(case, x_actor_id, x_actor_roles, x_bank_id)
+    if not roles <= {"MAKER", "CHECKER", "SYSTEM_ADMIN"}:
+        raise HTTPException(403, "Human staff role required")
+    rows = db.execute(text("""
+        SELECT subject_type,subject_id,version_no,change_kind,before_data,after_data,
+               recorded_by,recorded_at
+        FROM data_ai.case_history
+        WHERE record_type='ENTITY_VERSION' AND case_id=:id
+        UNION ALL
+        SELECT 'applicant_submissions',id,submission_version_no,
+               CASE WHEN submission_version_no=1 THEN 'INITIAL' ELSE 'UPDATE' END,
+               NULL::jsonb,form_data,submitted_by,submitted_at
+        FROM data_ai.case_history
+        WHERE record_type='applicant_submissions' AND case_id=:id
+        ORDER BY recorded_at DESC,subject_type,subject_id,version_no DESC
+        LIMIT :limit OFFSET :offset
+    """), {"id": case_id, "limit": limit, "offset": offset}).mappings().all()
+    db.add(models.AuditEvent(case_id=case_id, actor=actor[:100], action="CASE_HISTORY_VIEWED",
+        entity_type="case", entity_id=str(case_id), details={"count": len(rows)}))
+    db.commit()
+    return _history_output(rows)
+
+
+@app.get("/api/v1/customers/{customer_id}/history", tags=["case-history"],
+         dependencies=[Depends(require_internal_token)])
+def customer_version_history(customer_id: UUID, limit: int = Query(100, ge=1, le=500),
+                             offset: int = Query(0, ge=0), db: Session = Depends(get_db),
+                             x_actor_id: str | None = Header(default=None),
+                             x_actor_roles: str | None = Header(default=None),
+                             x_bank_id: str | None = Header(default=None)):
+    actor, bank_scope_id, roles = _customer_bank_scope(x_actor_id, x_actor_roles, x_bank_id, db)
+    customer = db.query(models.CustomerProfile).filter_by(id=customer_id).first()
+    if not customer:
+        raise HTTPException(404, "Customer not found")
+    rows = db.execute(text("""
+        SELECT subject_type,subject_id,version_no,change_kind,before_data,after_data,
+               recorded_by,recorded_at
+        FROM data_ai.case_history
+        WHERE record_type='ENTITY_VERSION' AND (
+            (subject_type='customer_profiles' AND subject_id=:id)
+            OR (subject_type IN ('customer_addresses','customer_employments')
+                AND COALESCE(after_data->>'customer_id',before_data->>'customer_id')=:ref))
+        ORDER BY recorded_at DESC,subject_type,subject_id,version_no DESC
+        LIMIT :limit OFFSET :offset
+    """), {"id": customer_id, "ref": str(customer_id), "limit": limit, "offset": offset}).mappings().all()
+    db.add(models.ManagementAuditLog(actor_external_id=actor,
+        actor_role=next(iter(roles)) if len(roles)==1 else None,
+        action="CUSTOMER_HISTORY_VIEWED",target_type="customer",target_id=str(customer_id),
+        after_data={"count":len(rows)}))
+    db.commit()
+    return _history_output(rows)
+
+
+# V31 Camunda adapter: schema version intentionally remains V30.
+from app.camunda_v31 import JobProjectionIn, project as project_camunda_v31
+
+@app.post("/api/v1/workflow/v31/job-projection", tags=["workflow-integration"],
+          dependencies=[Depends(require_internal_token)])
+def camunda_v31_job_projection(
+    payload: JobProjectionIn, db: Session = Depends(get_db),
+    x_actor_id: str | None = Header(default=None), x_actor_roles: str | None = Header(default=None),
+    x_bank_id: str | None = Header(default=None),
+):
+    """Low-data, read-only projection; no Maker/Checker impersonation."""
+    # Unlike legacy dev APIs, V31 never accepts unsigned integration requests.
+    if not settings.internal_service_token or not parse_assertion_keys(settings.service_assertion_keys):
+        raise HTTPException(503, "V31 requires a configured signed integration identity")
+    return project_camunda_v31(db,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+
+# V32: durable case-bound integration. No new physical table or Flyway revision.
+from app import camunda_v32 as v32
+
+def _v32_require_signed_configuration():
+    if not settings.internal_service_token or not parse_assertion_keys(settings.service_assertion_keys):
+        raise HTTPException(503, "V32 requires signed integration identities")
+
+@app.post("/api/v1/workflow/v32/job", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_job(payload: v32.JobIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.job(db,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/signal", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_signal(payload: v32.SignalIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.signal(db,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/messages/claim", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_claim(payload: v32.ClaimIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.claim_messages(db,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/messages/{event_id}/ack", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_ack(event_id: UUID, payload: v32.AckIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.ack_message(db,event_id,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/extraction/claim", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_extraction_claim(payload: v32.ClaimIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.claim_extraction(db,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/extraction/{event_id}/process", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_extraction_process(event_id: UUID,payload: v32.WorkIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.process_extraction_document(db,event_id,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/extraction/{event_id}/finish", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_extraction_finish(event_id: UUID,payload: v32.WorkIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.finish_extraction(db,event_id,payload,x_actor_id,x_actor_roles,x_bank_id)
+
+@app.post("/api/v1/workflow/v32/provisional-input", tags=["workflow-integration"],dependencies=[Depends(require_internal_token)])
+def camunda_v32_provisional_input(payload: v32.ProvisionalIn, db: Session=Depends(get_db),
+    x_actor_id: str|None=Header(default=None), x_actor_roles: str|None=Header(default=None), x_bank_id: str|None=Header(default=None)):
+    _v32_require_signed_configuration()
+    return v32.provisional_input(db,payload,x_actor_id,x_actor_roles,x_bank_id)

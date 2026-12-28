@@ -6,7 +6,7 @@ import stat
 from pathlib import Path
 from sqlalchemy.engine import make_url
 
-from app.security import parse_assertion_keys
+from app.security import parse_assertion_keys, parse_assertion_key_policies
 from app.config import DATA_AI_SCHEMA_VERSION
 
 
@@ -37,8 +37,10 @@ def production_configuration_issues(settings) -> list[str]:
         keys = parse_assertion_keys(settings.service_assertion_keys)
         if not keys or any(_is_placeholder(secret) for secret in keys.values()):
             issues.append("SERVICE_ASSERTION_KEYS must contain at least one active, non-placeholder signing key")
+        if not parse_assertion_key_policies(getattr(settings, "service_assertion_key_policies", ""), keys):
+            issues.append("SERVICE_ASSERTION_KEY_POLICIES must map each active signing key to explicit roles, scopes and actors")
     except RuntimeError:
-        issues.append("SERVICE_ASSERTION_KEYS is invalid")
+        issues.append("SERVICE_ASSERTION_KEYS or SERVICE_ASSERTION_KEY_POLICIES is invalid")
 
     try:
         db_url = make_url(settings.database_url)

@@ -1,0 +1,16 @@
+{
+  "contract": "DATA_AI_CAMUNDA_V32",
+  "original_job_types": 30,
+  "job_types": 33,
+  "local_jobs": 14,
+  "bridge_jobs": 18,
+  "release_blocked_jobs": 1,
+  "sequence_flows": 119,
+  "boundaries": 8,
+  "decisions": 3,
+  "original_migration_hashes_verified": 30,
+  "decision_binding": "deployment",
+  "pinned_decisions": 3,
+  "bpmn_sha256": "8ee231c899c73fb3df7e7c59b191ed787e011ea18f24866f43eae78b73a7afcb",
+  "dmn_sha256": "a280367aa1ab92359816b005125694466c250deaeea3df86aa819d357b345a84"
+}

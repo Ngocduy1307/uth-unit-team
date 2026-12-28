@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv
+venv
+__pycache__
+**/__pycache__
+.pytest_cache
+storage
+exports
+_local_backups
+DATA_AI_local_backups
+*.dump
+*.dump.gz
+*.log

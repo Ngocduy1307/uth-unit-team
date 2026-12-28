@@ -52,8 +52,10 @@ def _add_sheet(wb, title, headers, rows, row_counts):
     return ws
 
 
-def build_data_workbook(db: Session, bank_id: str, case_id: UUID | None = None):
-    cases_q = db.query(models.Case).filter(models.Case.bank_id == bank_id)
+def build_data_workbook(db: Session, bank_id: str | None, case_id: UUID | None = None):
+    cases_q = db.query(models.Case)
+    if bank_id is not None:
+        cases_q = cases_q.filter(models.Case.bank_id == bank_id)
     if case_id:
         cases_q = cases_q.filter(models.Case.id == case_id)
     cases = cases_q.order_by(models.Case.created_at).all()

@@ -1,4 +1,4 @@
-"""Windows-friendly, explicit local V27 -> V28 preflight, backup and optional Flyway.
+"""Windows-friendly, explicit local V27/V28/V29 -> V30 preflight, backup and optional Flyway.
 Credentials are taken from the existing .env, never printed or placed in argv.
 """
 import argparse, os, shutil, subprocess
@@ -36,12 +36,12 @@ def main():
     with get_engine().connect() as conn:
         name, version=conn.execute(text("SELECT current_database(), current_setting('server_version')")).one()
         latest=conn.execute(text("SELECT version FROM data_ai.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1")).scalar()
-        existing_ciphertexts = conn.execute(text("SELECT count(*) FROM data_ai.customer_profiles WHERE full_name LIKE 'enc:v1:%'")).scalar_one() if latest=="28" else 0
+        existing_ciphertexts = conn.execute(text("SELECT count(*) FROM data_ai.customer_profiles WHERE full_name LIKE 'enc:v1:%'")).scalar_one() if latest in {"28","29","30"} else 0
     print(f"Local PostgreSQL: {url.host}:{url.port or 5432}/{name}; PostgreSQL {version}; Flyway V{latest}")
     if args.show_db: return
-    if args.confirm_local_db!=name or name!=url.database or latest not in {"27","28"}:
-        parser.error("Confirm exact local database and migration version V27/V28")
-    if latest=="28" and existing_ciphertexts and not settings.customer_name_keys:
+    if args.confirm_local_db!=name or name!=url.database or latest not in {"27","28","29","30"}:
+        parser.error("Confirm exact local database and migration version V27/V28/V29/V30")
+    if latest in {"28","29","30"} and existing_ciphertexts and not settings.customer_name_keys:
         parser.error("Existing encrypted customer records require the ORIGINAL key; never generate a replacement")
     if not Path(".env").is_file():
         parser.error("Existing .env is required. Run from DATA_AI; do not overwrite configuration.")
@@ -70,7 +70,7 @@ def main():
         # Persist an existing process-supplied key in the private .env so it survives restart.
         if os.environ.get("CUSTOMER_NAME_KEYS"):
             set_key(".env","CUSTOMER_NAME_KEYS",settings.customer_name_keys,quote_mode="never")
-    set_key(".env","REQUIRED_FLYWAY_VERSION","28",quote_mode="never")
+    set_key(".env","REQUIRED_FLYWAY_VERSION","30",quote_mode="never")
     shutil.copy2(".env",backup/"env-after-key.private")
     if args.flyway:
         host=f"[{url.host}]" if ":" in url.host else url.host
@@ -78,10 +78,21 @@ def main():
         fenv.update(FLYWAY_URL=f"jdbc:postgresql://{host}:{url.port or 5432}/{name}",
                     FLYWAY_USER=url.username or "",FLYWAY_PASSWORD=url.password or "",
                     FLYWAY_SCHEMAS="data_ai",FLYWAY_DEFAULT_SCHEMA="data_ai",FLYWAY_LOCATIONS="filesystem:"+str(Path("db/migration").resolve()),
-                    FLYWAY_CLEAN_DISABLED="true",FLYWAY_TARGET="28",FLYWAY_VALIDATE_ON_MIGRATE="true")
+                    FLYWAY_CLEAN_DISABLED="true",FLYWAY_TARGET="30",FLYWAY_VALIDATE_ON_MIGRATE="true")
+        if latest == "27":
+            fenv["FLYWAY_TARGET"]="28"
+            subprocess.run([args.flyway,"migrate"],env=fenv,check=True)
+        if latest != "30":
+            from scripts.encrypt_customer_names import main as encrypt_current_names
+            encrypt_current_names()
+        if name.endswith("_v30_test"):
+            from scripts.prepare_pending_v29_pg18 import prepare
+            with get_engine().connect() as conn:
+                print(prepare(conn))
+        fenv["FLYWAY_TARGET"]="30"
         for cmd in ("info","migrate","validate"):
             subprocess.run([args.flyway,cmd],env=fenv,check=True)
-        print("Flyway migration applied. Run encrypt_customer_names and seed_local_demo next.")
+        print("V30 applied. Verify schema and seed only if needed.")
     else:
-        print("Backup and V28 key ready. Run the same Flyway mechanism used for V27, then encrypt_customer_names and seed_local_demo.")
+        print("Backup and key ready. If V27, migrate to V28 first; encrypt_customer_names; then migrate to V30 and verify.")
 if __name__=="__main__": main()

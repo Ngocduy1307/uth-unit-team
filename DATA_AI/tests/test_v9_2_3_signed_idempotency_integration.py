@@ -25,6 +25,7 @@ def test_signed_v2_authentication_and_nonce_check_run_before_response_replay(tmp
     monkeypatch.setattr(main.settings, "app_env", "production")
     monkeypatch.setattr(main.settings, "internal_service_token", "service-token-for-test")
     monkeypatch.setattr(main.settings, "service_assertion_keys", json.dumps({"kid-test": secret}))
+    monkeypatch.setattr(main.settings, "service_assertion_key_policies", json.dumps({"kid-test":{"roles":["MAKER"],"banks":["BANK-007"],"actors":["maker-007"]}}))
     monkeypatch.setattr(main.settings, "service_assertion_issuer", "spring-boot-backend")
     monkeypatch.setattr(main.settings, "service_assertion_audience", "data-ai")
     monkeypatch.setattr(main.settings, "service_assertion_max_skew_seconds", 120)

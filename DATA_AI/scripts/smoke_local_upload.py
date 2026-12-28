@@ -15,16 +15,13 @@ def main():
     url=make_url(settings.database_url)
     assert settings.app_env=="test" and url.host in {"localhost","127.0.0.1","::1"} and url.database.endswith("_test")
     bank="DEMO-UPLOAD-E2E"
-    with get_session_factory()() as db:
-        if not db.query(m.BankOrganization).filter_by(bank_code=bank).first():
-            db.add(m.BankOrganization(bank_code=bank,bank_name="Synthetic API smoke bank"));db.commit()
     settings.internal_service_token=secrets.token_hex(32);key=secrets.token_hex(32)
     settings.service_assertion_keys=json.dumps({"test":key})
     suffix=uuid4().hex[:8]
     with TestClient(app) as client:
         def call(method,path,idem=None,tamper=False,**kwargs):
             request=client.build_request(method,path,**kwargs)
-            actor="local-upload-smoke";roles="BANK_ADMIN"
+            actor="local-upload-smoke";roles="MAKER"
             if idem: request.headers["Idempotency-Key"]=idem
             request.headers.update({"X-Internal-Service-Token":settings.internal_service_token,"X-Actor-Id":actor,"X-Actor-Roles":roles,"X-Bank-Id":bank,
                 "X-Service-Assertion":create_service_assertion(key_id="test",secret=key,method=method,path=path,body=request.read()+(b"x" if tamper else b""),nonce=secrets.token_hex(16),actor_id=actor,actor_roles=roles,bank_id=bank,idempotency_key=idem,
