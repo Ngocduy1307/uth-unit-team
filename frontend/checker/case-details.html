@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,14 +23,15 @@
 
         <main class="main-content">
 
-            <!-- HEADER -->
             <header class="header">
                 <h1>Case Details</h1>
 
                 <div class="header-actions">
+                    <button type="button" class="icon-btn" aria-label="Notifications">
+                        <i data-lucide="bell"></i>
+                    </button>
 
                     <div class="user-profile">
-
                         <div class="avatar">
                             <i data-lucide="user-round"></i>
                         </div>
@@ -41,7 +41,7 @@
                             <span>Checker</span>
                         </div>
 
-
+                        <i data-lucide="chevron-down" class="profile-chevron"></i>
                     </div>
                 </div>
             </header>
@@ -50,11 +50,17 @@
 
                 <!-- NO CASE SELECTED -->
                 <section class="detail-panel case-selector">
-                    <div><label for="caseSelect">Select case</label><select id="caseSelect" disabled><option value="">Select a case</option></select></div>
-                    <button class="secondary-btn" id="refreshBtn" type="button" disabled><i data-lucide="refresh-cw"></i> Refresh</button>
+                    <div>
+                        <label for="caseSelect">Select case</label>
+                        <select id="caseSelect" disabled>
+                            <option value="">Select a case</option>
+                        </select>
+                    </div>
+                    <button class="secondary-btn" id="refreshBtn" type="button" disabled>
+                        <i data-lucide="refresh-cw"></i> Refresh
+                    </button>
                 </section>
                 <section id="emptyState" class="page-message" role="status" aria-live="polite">
-
                     <i data-lucide="info"></i>
                     <p id="emptyMessage">Loading cases...</p>
                 </section>
@@ -109,8 +115,6 @@
                             </p>
                         </div>
 
-                        
-
                     </div>
 
                     <!-- INFORMATION -->
@@ -145,7 +149,7 @@
                                     <span>Bank Code</span>
                                     <strong id="bankCode">—</strong>
                                 </div>
-                                
+
                                 <div class="info-item">
                                     <span>Submitted Analysis Version</span>
                                     <strong id="submittedAnalysisVersion">—</strong>
@@ -195,221 +199,234 @@
 
                     </div>
 
-<section id="documentSection" class="document-content" aria-labelledby="documentSectionTitle">
-    <h2 id="documentSectionTitle"><i data-lucide="files"></i> Document Review</h2>
-    <div id="pageMessage" role="status" aria-live="polite">Select a case to load its documents.</div>
-    <div id="reviewWorkspace" hidden>
-    <section class="document-panel">
+                    <section id="documentSection" class="document-content" aria-labelledby="documentSectionTitle">
+                        <h2 id="documentSectionTitle"><i data-lucide="files"></i> Document Review</h2>
+                        <div id="pageMessage" role="status" aria-live="polite">Select a case to load its documents.</div>
+                        <div id="reviewWorkspace" hidden>
+                            <section class="document-panel">
 
-                        <div class="panel-heading">
-                            <h2>Documents (<span id="documentCount">0</span>)</h2>
-                            <span class="demo-label" hidden></span>
-                        </div>
+                                <div class="panel-heading">
+                                    <h2>Documents (<span id="documentCount">0</span>)</h2>
+                                    <span class="demo-label" hidden></span>
+                                </div>
 
-                        <p class="panel-description">
-                            Select a document to view its metadata and OCR results.
-                        </p>
+                                <p class="panel-description">
+                                    Select a document to view its metadata and OCR results.
+                                </p>
 
-                        <p id="recordCounts" class="srs-note" role="status"></p>
-                        <div class="evidence-filter">
-                            <label for="evidenceFilter">Evidence status</label>
-                            <select id="evidenceFilter">
-                                <option value="">All records</option>
-                                <option value="RECEIVED">Received</option>
-                                <option value="ACCEPTED">Accepted</option>
-                                <option value="QUARANTINED">Quarantined</option>
-                                <option value="REJECTED">Rejected</option>
-                                <option value="SUPERSEDED">Superseded</option>
-                                <option value="OTHER">Other / Unknown</option>
-                            </select>
-                        </div>
-                        <div class="document-table-wrapper">
+                                <p id="recordCounts" class="srs-note" role="status"></p>
+                                <div class="evidence-filter">
+                                    <label for="evidenceFilter">Evidence status</label>
+                                    <select id="evidenceFilter">
+                                        <option value="">All records</option>
+                                        <option value="RECEIVED">Received</option>
+                                        <option value="ACCEPTED">Accepted</option>
+                                        <option value="QUARANTINED">Quarantined</option>
+                                        <option value="REJECTED">Rejected</option>
+                                        <option value="SUPERSEDED">Superseded</option>
+                                        <option value="OTHER">Other / Unknown</option>
+                                    </select>
+                                </div>
+                                <div class="document-table-wrapper">
 
-                            <table class="document-table">
+                                    <table class="document-table">
 
-                                <thead>
-                                    <tr>
-                                        <th>Document Type</th>
-                                        <th>File Name</th>
-                                        <th>Upload Date</th>
-                                        <th>Processing</th>
-                                        <th>Evidence Status</th>
-                                    </tr>
-                                </thead>
+                                        <thead>
+                                            <tr>
+                                                <th>Document Type</th>
+                                                <th>File Name</th>
+                                                <th>Upload Date</th>
+                                                <th>Processing</th>
+                                                <th>Evidence Status</th>
+                                            </tr>
+                                        </thead>
 
-                                <tbody id="documentTableBody"></tbody>
+                                        <tbody id="documentTableBody"></tbody>
 
-                            </table>
+                                    </table>
 
-                        </div>
-</section>
-    <details class="case-document-manifest"><summary>Case Manifest</summary>
-        <section class="document-panel manifest-panel">
-                    
-                    <dl id="caseManifest" class="manifest-grid"></dl>
-                    <p class="srs-note">Current dossier and evidence records; a frozen submission manifest is not available from the current API.</p>
-                </section>
-    </details>
-    <p id="documentSelectionHint" class="srs-note">Select a file above to view document details and OCR.</p>
-    <div id="documentDetailArea" hidden>
-      <div class="document-grid">
-        <section class="document-panel">
-          <div class="panel-heading"><h2>Selected File</h2></div>
-          <h3>Selected File Manifest</h3>
-                        <dl id="fileManifest" class="manifest-grid file-manifest"></dl>
-                        <p class="srs-note">File hash is reported by the API. The digest algorithm and integrity verification are not confirmed here.</p>
+                                </div>
+                            </section>
+                            <details class="case-document-manifest">
+                                <summary>Case Manifest</summary>
+                                <section class="document-panel manifest-panel">
+                                    <dl id="caseManifest" class="manifest-grid"></dl>
+                                    <p class="srs-note">Current dossier and evidence records; a frozen submission manifest is not available from the current API.</p>
+                                </section>
+                            </details>
+                            <p id="documentSelectionHint" class="srs-note">Select a file above to view document details and OCR.</p>
+                            <div id="documentDetailArea" hidden>
+                                <div class="document-grid">
+                                    <section class="document-panel">
+                                        <div class="panel-heading"><h2>Selected File</h2></div>
+                                        <h3>Selected File Manifest</h3>
+                                        <dl id="fileManifest" class="manifest-grid file-manifest"></dl>
+                                        <p class="srs-note">File hash is reported by the API. The digest algorithm and integrity verification are not confirmed here.</p>
 
-                        <h3>Account Ownership & Statement Verification</h3>
-                        <dl id="accountVerification" class="manifest-grid file-manifest"></dl>
-                        <p class="srs-note">OCR values alone do not establish account ownership. Verified account records are not integrated yet.</p>
+                                        <h3>Account Ownership &amp; Statement Verification</h3>
+                                        <dl id="accountVerification" class="manifest-grid file-manifest"></dl>
+                                        <p class="srs-note">OCR values alone do not establish account ownership. Verified account records are not integrated yet.</p>
 
-                        <!-- QUALITY ISSUES -->
+                                        <!-- QUALITY ISSUES -->
+                                        <div class="quality-warning" id="qualityWarning">
 
-                        <div class="quality-warning" id="qualityWarning">
+                                            <div class="warning-heading">
+                                                <i data-lucide="triangle-alert"></i>
+                                                <strong id="warningTitle"></strong>
+                                            </div>
 
-                            <div class="warning-heading">
-                                <i data-lucide="triangle-alert"></i>
-                                <strong id="warningTitle"></strong>
+                                            <div id="warningList"></div>
+
+                                        </div>
+
+                                    </section>
+
+                                    <!-- RIGHT PANEL -->
+                                    <section class="document-panel">
+
+                                        <div class="panel-heading">
+                                            <h2>Document Preview</h2>
+                                        </div>
+
+                                        <p class="preview-filename" id="previewFilename"></p>
+
+                                        <div class="preview-container" id="documentPreview">
+                                        </div>
+
+                                        <div class="preview-caption">
+                                            Original document unavailable
+                                        </div>
+
+                                        <!-- OCR DATA -->
+                                        <h3>OCR Results</h3>
+                                        <div class="evidence-filter">
+                                            <label for="ocrVersionSelect">OCR version</label>
+                                            <select id="ocrVersionSelect" disabled></select>
+                                        </div>
+
+                                        <div class="document-table-wrapper">
+
+                                            <table class="ocr-table">
+
+                                                <thead>
+                                                    <tr>
+                                                        <th>Attribute</th>
+                                                        <th>Value</th>
+                                                        <th>Source</th>
+                                                    </tr>
+                                                </thead>
+
+                                                <tbody id="ocrTableBody"></tbody>
+
+                                            </table>
+
+                                        </div>
+
+                                        <!-- VALIDATION -->
+                                        <h3>Validation Result</h3>
+
+                                        <div id="validationResult"
+                                             class="validation-result validation-warning">
+                                        </div>
+
+                                        <!-- CHECKER REVIEW -->
+                                        <h3>Checker Review</h3>
+                                        <p class="srs-note">Saving review decisions requires a backend API. Controls remain disabled.</p>
+
+                                        <label class="review-option">
+                                            <input type="radio"
+                                                   name="documentDecision"
+                                                   value="confirmed">
+                                            Information matches requirements
+                                        </label>
+
+                                        <label class="review-option">
+                                            <input type="radio"
+                                                   name="documentDecision"
+                                                   value="issue">
+                                            Mark as missing / invalid
+                                        </label>
+
+                                        <label for="checkerNotes" class="notes-label">
+                                            Checker Notes
+                                        </label>
+
+                                        <textarea id="checkerNotes"
+                                                  rows="3"
+                                                  placeholder="Enter review comments..."></textarea>
+
+                                        <button type="button"
+                                                class="save-note-btn"
+                                                id="saveReview">
+                                            <i data-lucide="save"></i>
+                                            Save Document Review
+                                        </button>
+
+                                    </section>
+
+                                </div>
+
+                                <section class="document-panel manifest-panel">
+                                    <div class="panel-heading"><h2>Extracted Field Review</h2></div>
+                                    <p id="fieldNote" class="srs-note" role="status">Structured OCR fields unavailable.</p>
+                                    <div class="document-table-wrapper">
+                                        <table class="ocr-table field-review-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Field</th>
+                                                    <th>Raw value</th>
+                                                    <th>Normalized value</th>
+                                                    <th>Confidence (API)</th>
+                                                    <th>Source anchor</th>
+                                                    <th>Review status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="fieldReviewBody"></tbody>
+                                        </table>
+                                    </div>
+                                    <h3>Adjustment History</h3>
+                                    <p class="srs-note">OCR versions are not a record of human edits. The adjustment history requires a dedicated response with previous/new value, actor, time and reason.</p>
+                                    <div class="document-table-wrapper">
+                                        <table class="ocr-table field-review-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Field</th>
+                                                    <th>Previous value</th>
+                                                    <th>New value</th>
+                                                    <th>Edited by</th>
+                                                    <th>Time</th>
+                                                    <th>Reason</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr><td colspan="6">Chưa xác định — adjustment history unavailable.</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+
+                                <!-- FOOTER ACTIONS -->
+                                <div class="review-actions">
+
+                                    <button type="button"
+                                            class="request-btn"
+                                            id="requestDocuments">
+                                        <i data-lucide="file-plus"></i>
+                                        Request Additional Documents
+                                    </button>
+
+                                    <button type="button"
+                                            class="confirm-btn"
+                                            id="confirmReview">
+                                        Confirm Review
+                                        <i data-lucide="arrow-right"></i>
+                                    </button>
+
+                                </div>
+
                             </div>
-
-                            <div id="warningList"></div>
-
                         </div>
-
                     </section>
-
-                    <!-- RIGHT PANEL -->
-
-                    <section class="document-panel">
-
-                        <div class="panel-heading">
-                            <h2>Document Preview</h2>
-                        </div>
-
-                        <p class="preview-filename" id="previewFilename"></p>
-
-                        <div class="preview-container" id="documentPreview">
-                        </div>
-
-                        <div class="preview-caption">
-                            Original document unavailable
-                        </div>
-
-                        <!-- OCR DATA -->
-
-                        <h3>OCR Results</h3>
-                        <div class="evidence-filter">
-                            <label for="ocrVersionSelect">OCR version</label>
-                            <select id="ocrVersionSelect" disabled></select>
-                        </div>
-
-                        <div class="document-table-wrapper">
-
-                            <table class="ocr-table">
-
-                                <thead>
-                                    <tr>
-                                        <th>Attribute</th>
-                                        <th>Value</th>
-                                        <th>Source</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody id="ocrTableBody"></tbody>
-
-                            </table>
-
-                        </div>
-
-                        <!-- VALIDATION -->
-
-                        <h3>Validation Result</h3>
-
-                        <div id="validationResult"
-                             class="validation-result validation-warning">
-                        </div>
-
-                        <!-- CHECKER REVIEW -->
-
-                        <h3>Checker Review</h3>
-                        <p class="srs-note">Saving review decisions requires a backend API. Controls remain disabled.</p>
-
-                        <label class="review-option">
-                            <input type="radio"
-                                   name="documentDecision"
-                                   value="confirmed">
-                            Information matches requirements
-                        </label>
-
-                        <label class="review-option">
-                            <input type="radio"
-                                   name="documentDecision"
-                                   value="issue">
-                            Mark as missing / invalid
-                        </label>
-
-                        <label for="checkerNotes" class="notes-label">
-                            Checker Notes
-                        </label>
-
-                        <textarea id="checkerNotes"
-                                  rows="3"
-                                  placeholder="Enter review comments..."></textarea>
-
-                        <button type="button"
-                                class="save-note-btn"
-                                id="saveReview">
-                            <i data-lucide="save"></i>
-                            Save Document Review
-                        </button>
-
-                    </section>
-
-                </div>
-
-                <section class="document-panel manifest-panel">
-                    <div class="panel-heading"><h2>Extracted Field Review</h2></div>
-                    <p id="fieldNote" class="srs-note" role="status">Structured OCR fields unavailable.</p>
-                    <div class="document-table-wrapper">
-                        <table class="ocr-table field-review-table">
-                            <thead><tr><th>Field</th><th>Raw value</th><th>Normalized value</th>
-                                <th>Confidence (API)</th><th>Source anchor</th><th>Review status</th></tr></thead>
-                            <tbody id="fieldReviewBody"></tbody>
-                        </table>
-                    </div>
-                    <h3>Adjustment History</h3>
-                    <p class="srs-note">OCR versions are not a record of human edits. The adjustment history requires a dedicated response with previous/new value, actor, time and reason.</p>
-                    <div class="document-table-wrapper">
-                        <table class="ocr-table field-review-table">
-                            <thead><tr><th>Field</th><th>Previous value</th><th>New value</th><th>Edited by</th><th>Time</th><th>Reason</th></tr></thead>
-                            <tbody><tr><td colspan="6">Chưa xác định — adjustment history unavailable.</td></tr></tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- FOOTER ACTIONS -->
-
-                <div class="review-actions">
-
-                    <button type="button"
-                            class="request-btn"
-                            id="requestDocuments">
-                        <i data-lucide="file-plus"></i>
-                        Request Additional Documents
-                    </button>
-
-                    <button type="button"
-                            class="confirm-btn"
-                            id="confirmReview">
-                        Confirm Review
-                        <i data-lucide="arrow-right"></i>
-                    </button>
-
-                </div>
-
-    </div>
-    </div>
-</section>
 
                     <!-- SUBMISSION INFORMATION -->
                     <section class="detail-panel">
@@ -550,7 +567,15 @@
                         <p id="historyMessage" class="detail-note" role="status" aria-live="polite">Select a case to load its review history.</p>
                         <div class="detail-history-wrap">
                             <table class="detail-history-table" id="historyTable" hidden>
-                                <thead><tr><th>Action</th><th>Actor</th><th>Role</th><th>Time</th><th>Note</th></tr></thead>
+                                <thead>
+                                    <tr>
+                                        <th>Action</th>
+                                        <th>Actor</th>
+                                        <th>Role</th>
+                                        <th>Time</th>
+                                        <th>Note</th>
+                                    </tr>
+                                </thead>
                                 <tbody id="historyRows"></tbody>
                             </table>
                         </div>
@@ -558,32 +583,58 @@
 
                     <!-- ACTION -->
                     <div class="details-actions">
-
-                        <a href="./customer-cases.html"
-                           class="secondary-btn">
-
+                        <a href="./customer-cases.html" class="secondary-btn">
                             <i data-lucide="list-checks"></i>
                             Review Queue
-
                         </a>
 
-                        <a id="startReview" class="primary-btn" aria-disabled="true" tabindex="-1">
+                        <div class="details-actions-right">
+                            <!-- EXPORT REPORT (KAN-399) -->
+                            <div class="export-dropdown export-dropup" id="exportWidget">
+                                <button type="button" class="btn-export" id="exportToggleBtn" aria-expanded="false">
+                                    <i data-lucide="download"></i>
+                                    <span>Export Report</span>
+                                    <i data-lucide="chevron-up" class="chevron"></i>
+                                </button>
 
-                            <span id="reviewButtonLabel">
-                                View Documents
-                            </span>
+                                <div class="export-menu" id="exportMenu" hidden>
+                                    <button type="button" data-format="pdf">
+                                        <i data-lucide="file-text"></i>
+                                        <div>
+                                            <strong>Export PDF</strong>
+                                            <small>Formatted assessment report</small>
+                                        </div>
+                                    </button>
+                                    <button type="button" data-format="json">
+                                        <i data-lucide="braces"></i>
+                                        <div>
+                                            <strong>Export JSON</strong>
+                                            <small>Full structured dossier data</small>
+                                        </div>
+                                    </button>
+                                    <button type="button" data-format="csv">
+                                        <i data-lucide="table"></i>
+                                        <div>
+                                            <strong>Export CSV</strong>
+                                            <small>Financial &amp; transaction ledger</small>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
 
-                            <i data-lucide="arrow-right"></i>
+                            <a id="startReview" class="primary-btn" aria-disabled="true" tabindex="-1">
+                                <span id="reviewButtonLabel">View Documents</span>
+                                <i data-lucide="arrow-right"></i>
+                            </a>
 
-                        </a>
-                        <button type="button" id="reopenCaseBtn" class="secondary-btn" hidden>Reopen Case</button>
-
+                            <button type="button" id="reopenCaseBtn" class="secondary-btn" hidden>Reopen Case</button>
+                        </div>
                     </div>
-
                 </div>
             </div>
         </main>
     </div>
+
     <dialog id="reopenModal">
         <form id="reopenForm" method="dialog">
             <h3>Reopen Case</h3>

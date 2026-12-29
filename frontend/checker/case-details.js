@@ -3,7 +3,54 @@ import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
 import { initializeDocumentReview, resetDocumentReview, loadDocumentReview } from "./document-review.js?v=20261225-docs";
+import { exportDossierReport } from "../services/export.js";
 
+function bindExportMenu(getDossierId, showNotice) {
+    const toggleBtn = document.getElementById("exportToggleBtn");
+    const menu = document.getElementById("exportMenu");
+    if (!toggleBtn || !menu) return;
+
+    const closeMenu = () => {
+        menu.hidden = true;
+        toggleBtn.setAttribute("aria-expanded", "false");
+    };
+
+    toggleBtn.addEventListener("click", event => {
+        event.stopPropagation();
+        const willOpen = menu.hidden;
+        menu.hidden = !willOpen;
+        toggleBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    menu.addEventListener("click", async event => {
+        const btn = event.target.closest("[data-format]");
+        if (!btn) return;
+
+        const format = btn.dataset.format;
+        closeMenu();
+
+        const dossierId = getDossierId();
+        if (!dossierId) {
+            showNotice?.("Please select a case before exporting.", true);
+            return;
+        }
+
+        toggleBtn.disabled = true;
+        try {
+            await exportDossierReport(dossierId, format);
+            showNotice?.(`Exported ${format.toUpperCase()} report successfully.`);
+        } catch (error) {
+            showNotice?.(error.message, true);
+        } finally {
+            toggleBtn.disabled = false;
+        }
+    });
+
+    document.addEventListener("click", closeMenu);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeMenu();
+    });
+}
 const $ = id => document.getElementById(id);
 const select = $("caseSelect");
 const refresh = $("refreshBtn");
@@ -460,6 +507,7 @@ async function initialize() {
         }
         loadCase(select.value);
     });
+    bindExportMenu(() => currentDossier?.id, notice);
     refresh.addEventListener("click", loadCases);
     await loadCases();
 }

@@ -2,18 +2,23 @@
 .app-layout > .main-content {
     min-width: 0;
     color: #1f2937;
-    background: #f7f6fc;
+    background: transparent;
 }
 .details-content {
     min-height: calc(100vh - 80px);
     padding: 24px;
-    background: #f7f6fc;
+    background: transparent;
     color: #1f2937;
     box-sizing: border-box;
 }
 .details-content * { box-sizing: border-box; }
 .details-content [hidden] { display: none !important; }
-.main-content > .header { justify-content: space-between; background: #fff; color: #1f2937; }
+.main-content > .header {
+    justify-content: space-between;
+    background: transparent;
+    border-bottom: none;
+    color: #1f2937;
+}
 .main-content > .header h1 { font-size: 28px; font-weight: 700; }
 .case-banner, .detail-panel {
     background: #fff;
@@ -144,7 +149,6 @@
     .info-grid { grid-template-columns: 1fr; }
 }
 
-
 /* Review history */
 .detail-history-wrap { overflow-x: auto; }
 .detail-history-table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; margin-top: 16px; }
@@ -153,6 +157,7 @@
 .detail-history-table td { border-bottom: 1px solid #eeedf4; overflow-wrap: anywhere; }
 .detail-history-table td:nth-child(4) { white-space: nowrap; }
 .detail-history-table td:last-child { white-space: pre-wrap; min-width: 140px; }
+
 /* Policy Assessment Badges (KAN-290 / AFF-07) */
 .assessment-badge {
     display: inline-flex;
@@ -169,3 +174,156 @@
 .assessment-badge.insufficient-evidence { background: #fee2e2; color: #b91c1c; }
 .assessment-badge.out-of-scope { background: #e2e8f0; color: #475569; }
 .assessment-badge.not-evaluated { background: #f1f5f9; color: #64748b; }
+
+.export-dropdown {
+    position: relative;
+    display: inline-block;
+}
+
+.btn-export {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 18px;
+    background: #fff;
+    border: 1px solid #dcd7ed;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: #5948b5;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-export:hover:not(:disabled) {
+    background: #f1edfc;
+    border-color: #c8bef0;
+}
+
+.btn-export:disabled {
+    opacity: .48;
+    cursor: not-allowed;
+}
+
+.btn-export i,
+.btn-export svg {
+    width: 17px;
+    height: 17px;
+    color: #5948b5;
+}
+
+.btn-export .chevron {
+    width: 15px;
+    height: 15px;
+    color: #7c6eb5;
+}
+
+.export-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 240px;
+    background: #fff;
+    border: 1px solid #eeedf4;
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+    z-index: 50;
+}
+
+/* Mở ngược lên trên khi đặt ở cuối trang (.export-dropup) */
+.export-dropup .export-menu {
+    top: auto;
+    bottom: calc(100% + 6px);
+    box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.1);
+}
+
+.export-menu button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+.export-menu button:hover {
+    background: #f1edfc;
+}
+
+.export-menu button i,
+.export-menu button svg {
+    width: 18px;
+    height: 18px;
+    color: #5948b5;
+    flex-shrink: 0;
+}
+
+.export-menu button strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.export-menu button small {
+    display: block;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.header-actions .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    color: #1f2937;
+    cursor: pointer;
+}
+
+.header-actions .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.header-actions .icon-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.user-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.profile-chevron {
+    width: 16px;
+    height: 16px;
+    color: #475569;
+}
+
+.details-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
