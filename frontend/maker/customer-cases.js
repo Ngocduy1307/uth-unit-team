@@ -102,6 +102,13 @@ async function load(){
     }
 }
 
+function formatCaseId(id) {
+    if (!id) return "—";
+    const str = String(id);
+    if (str.length <= 14) return str; 
+    return `${str.slice(0, 12)}…`;
+}
+
 function render(){
     const rows=$('caseRows');
     rows.replaceChildren();
@@ -130,20 +137,25 @@ function render(){
     const start = (page - 1) * pageSize;
     for (const c of filtered.slice(start, start + pageSize)) {
         const r = rows.insertRow();
-        for (const v of [
-            c.applicationId ?? '—',
-            c.applicantId ?? '—',
-            date(c.createdAt)
-        ])
-            r.insertCell().textContent = v;
-        const s=status(c.status);
-        const pill=document.createElement('span');
-        pill.className='pill '+s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
-        pill.textContent=s;
+
+        // Cột Case ID rút gọn + hover xem full ID
+        const fullId = c.applicationId || c.id || '';
+        const idCell = r.insertCell();
+        idCell.textContent = formatCaseId(fullId);
+        idCell.title = fullId;
+
+        // 2 cột tiếp theo: Applicant ID, Created Date
+        r.insertCell().textContent = c.applicantId ?? '—';
+        r.insertCell().textContent = date(c.createdAt);
+
+        const s = status(c.status);
+        const pill = document.createElement('span');
+        pill.className = 'pill ' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        pill.textContent = s;
         r.insertCell().append(pill);
         r.insertCell().append(assessmentBadge(c));
-        const b=button(actions[s]||'View',()=>openCase(c),'action');
-        b.disabled=c.id==null;
+        const b = button(actions[s] || 'View', () => openCase(c), 'action');
+        b.disabled = c.id == null;
         r.insertCell().append(b);
     }
     if(!count)

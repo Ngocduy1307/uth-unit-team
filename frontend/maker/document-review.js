@@ -1,6 +1,7 @@
 import { apiRequest, updateDossierStatus, fetchFinancialGateStatus } from "../services/api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { getTabAuth } from "../auth-config.js?v=20261214c";
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 const $ = id => document.getElementById(id);
 const encode = encodeURIComponent;
@@ -340,18 +341,23 @@ async function init() {
         let cases = list(await apiRequest("/dossiers"));
         if (!cases.length) cases = list(await apiRequest("/dossiers?status=DRAFT"));
 
-        const caseLabel = dossier =>
-            `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
+        const createCaseOption = dossier => {
+            const fullId = getDisplayCaseId(dossier);
+            const label = `${formatCaseId(fullId)}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
+            const option = new Option(label, dossier.id);
+            option.title = fullId;
+            return option;
+        };
 
         $("caseSelect").replaceChildren(new Option("Select a case", ""));
         for (const dossier of cases) {
-            $("caseSelect").add(new Option(caseLabel(dossier), dossier.id));
+            $("caseSelect").add(createCaseOption(dossier));
         }
         const requested = new URLSearchParams(location.search).get("caseId");
         if (requested && !cases.some(d => d.id === requested)) {
             const dossier = await apiRequest(`/dossiers/${encode(requested)}`);
             if (dossier?.id === requested) {
-                $("caseSelect").add(new Option(caseLabel(dossier), dossier.id));
+                $("caseSelect").add(createCaseOption(dossier));
             }
         }
         $("caseSelect").value = requested || cases[0]?.id || "";

@@ -1,5 +1,6 @@
 import { apiRequest } from "../services/api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 const $ = id => document.getElementById(id);
 const enc = encodeURIComponent;
@@ -181,7 +182,13 @@ async function loadCases() {
         if (!Array.isArray(result)) throw new Error("Invalid case list.");
         caseList = result.filter(x => present(x.id));
         $("caseSelect").replaceChildren(new Option(caseList.length ? "Select a case" : "No cases available", ""));
-        for (const d of caseList) $("caseSelect").add(new Option((d.applicationId || d.id) + (d.applicantName ? " · " + d.applicantName : ""), d.id));
+        for (const d of caseList) {
+            const fullId = getDisplayCaseId(d);
+            const label = formatCaseId(fullId) + (d.applicantId ? " · " + d.applicantId : "");
+            const opt = new Option(label, d.id);
+            opt.title = fullId;
+            $("caseSelect").add(opt);
+        }
         const query = new URLSearchParams(location.search);
         const requested = query.get("caseId") || query.get("id") || old;
         const id = caseList.some(x => String(x.id) === requested) ? requested :

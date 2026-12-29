@@ -300,9 +300,11 @@ function renderTasks() {
         task.type = "button";
         task.className = "task-link";
 
+        const fullId = getCaseId(item);
         const caseId = document.createElement("strong");
 
-        caseId.textContent = getCaseId(item);
+        caseId.textContent = formatCaseId(fullId);
+        caseId.title = fullId;
 
         let description = "";
 
@@ -386,6 +388,13 @@ function goToCustomerCases() {
 
 }
 
+function formatCaseId(id) {
+    if (!id) return "—";
+    const str = String(id);
+    if (str.length <= 14) return str; // Giữ nguyên nếu đã ngắn (VD: "string" hoặc mã mới)
+    return `${str.slice(0, 12)}…`;
+}
+
 // ==============================
 // RECENT CASES
 // ==============================
@@ -420,20 +429,21 @@ function renderRecentCases() {
 
         const row = document.createElement("tr");
 
-        const values = [
-            getCaseId(item),
+        // Cột Case ID rút gọn + hover xem full ID
+        const fullId = getCaseId(item);
+        const idCell = document.createElement("td");
+        idCell.textContent = formatCaseId(fullId);
+        idCell.title = fullId;
+        row.append(idCell);
+
+        // 2 cột tiếp theo: Applicant ID, Loan Product
+        for (const value of [
             item.applicantId ?? "—",
             item.loanProduct ?? "—"
-        ];
-
-        for (const value of values) {
-
+        ]) {
             const cell = document.createElement("td");
-
             cell.textContent = value;
-
             row.append(cell);
-
         }
 
         const statusCell = document.createElement("td");
@@ -497,9 +507,11 @@ function openRequests(items = supplementCases) {
 
         header.className = "request-item-header";
 
+        const fullId = getCaseId(item);
         const title = document.createElement("strong");
 
-        title.textContent = getCaseId(item);
+        title.textContent = formatCaseId(fullId);
+        title.title = fullId;
 
         header.append(
             title,

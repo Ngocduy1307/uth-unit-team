@@ -1,6 +1,7 @@
 import { apiRequest, submitDossier } from '../services/api.js?v=20261214c';
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { getTabAuth } from '../auth-config.js?v=20261214c';
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 const $ = id => document.getElementById(id);
 
@@ -59,6 +60,7 @@ const state = {
     calcErrors: [], // Lưu lỗi từ dịch vụ tính toán (KAN-291)
     busy: false,
     requestId: 0,
+    reviewHistory: [],
     cases: []
 };
 
@@ -177,6 +179,58 @@ function clean() {
     );
 
     setWarning([]);
+    renderReviewHistory();
+}
+
+function renderReviewHistory() {
+    const container = $('reviewHistoryList');
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const items = [...state.reviewHistory].sort(
+        (a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0)
+    );
+
+    if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-history';
+        empty.textContent = 'No status history recorded yet.';
+        container.append(empty);
+        return;
+    }
+
+    items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+
+        const header = document.createElement('div');
+        header.className = 'history-header';
+
+        const action = document.createElement('strong');
+        action.textContent = item.action || 'UPDATED';
+
+        const time = document.createElement('small');
+        time.textContent = formatDateTime(item.timestamp);
+
+        header.append(action, time);
+
+        const actor = document.createElement('div');
+        actor.className = 'history-actor';
+        const role = item.actorRole ? ` (${item.actorRole})` : '';
+        actor.textContent = `Người thực hiện: ${item.actorId || 'System'}${role}`;
+
+        row.append(header, actor);
+
+        if (item.note) {
+            const note = document.createElement('p');
+            note.className = 'history-note';
+            note.textContent = item.note;
+            row.append(note);
+        }
+
+        container.append(row);
+    });
 }
 
 function render() {
@@ -195,7 +249,8 @@ function render() {
     }
 
     // 1. Customer and dossier information (mask applicantName)
-    val('customerName', dossier.applicantId || dossier.applicationId || dossier.id);
+    const fullId = getDisplayCaseId(dossier);
+    val('customerName', dossier.applicantId || formatCaseId(fullId));
     val('customerId', dossier.applicantId);
     val('loanProduct', dossier.loanProduct);
     val('loanAmount', money(dossier.requestedAmount));
@@ -424,7 +479,9 @@ function render() {
     }
 
     window.lucide?.createIcons();
+    renderReviewHistory();
 }
+
 
 // Load dossier list
 async function loadCases() {
@@ -456,12 +513,13 @@ async function loadCases() {
         );
 
         rows.forEach(item => {
-            select.add(
-                new Option(
-                    `${item.applicationId || String(item.id).slice(0, 8)}${item.applicantId ? ` – ${item.applicantId}` : ''}`,
-                    item.id
-                )
+            const fullId = getDisplayCaseId(item);
+            const opt = new Option(
+                `${formatCaseId(fullId)}${item.applicantId ? ` – ${item.applicantId}` : ''}`,
+                item.id
             );
+            opt.title = fullId;
+            select.add(opt);
         });
 
         select.disabled = rows.length === 0;
@@ -497,6 +555,7 @@ async function loadCase(id) {
     state.documents = null;
     state.obligations = null;
     state.calcErrors = [];
+    state.reviewHistory = [];
 
     $('submitCase').disabled = true;
     $('saveDraft').disabled = true;
@@ -560,6 +619,7 @@ async function loadCase(id) {
     state.dossier = detail.dossier;
     state.income = detail.incomeSummary || null;
     state.transactions = asArray(detail.transactions);
+    state.reviewHistory = asArray(detail.reviewHistory);
 
     const snapshotRows =
         snapshot.status === 'fulfilled' && Array.isArray(snapshot.value)
@@ -651,7 +711,7 @@ async function submit() {
     const dossier = state.dossier;
 
     const confirmed = window.confirm(
-        `Submit ${dossier.applicationId || dossier.id} to Checker? This will change the case status and lock the snapshot. Maker notes are NOT sent to Backend.`
+        `Submit ${formatCaseId(getDisplayCaseId(dossier))} to Checker? This will change the case status and lock the snapshot. Maker notes are NOT sent to Backend.`
     );
 
     if (!confirmed) return;

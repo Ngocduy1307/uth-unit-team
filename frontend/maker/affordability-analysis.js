@@ -2,6 +2,7 @@ import { requireRole } from '../services/auth-guard.js';
 import { apiRequest } from '../services/api.js';
 import { getTabAuth } from '../auth-config.js';
 import { formatVnd, renderScenarioWorkspace } from '../services/affordability-results.js?v=kan207';
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 const $ = id => document.getElementById(id);
 const amount = formatVnd;
@@ -163,7 +164,7 @@ async function loadCase(id) {
         showSnapshot(latest);
         const editable=["DRAFT","REJECTED"].includes(String(dossierDetail.dossier.status||"").toUpperCase());
         $("evaluateBtn").disabled=!editable;$("addObligationBtn").disabled=!editable;
-        notify("Loaded case "+(dossierDetail.dossier.applicationId||id)+".");
+        notify("Loaded case " + formatCaseId(getDisplayCaseId(dossierDetail.dossier)) + ".");
     } catch(error) {
         if(ticket!==caseRequest)return;
         dossierDetail=null;
@@ -190,10 +191,13 @@ async function loadCases() {
         notify('Backend returned no dossiers.');
         return;
     }
-    dossiers.forEach(dossier => select.add(new Option(
-        `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` · ${dossier.applicantId}` : ''}${dossier.status ? ` · ${dossier.status}` : ''}`,
-        dossier.id
-    )));
+    dossiers.forEach(dossier => {
+        const shortId = formatCaseId(getDisplayCaseId(dossier));
+        select.add(new Option(
+            `${shortId}${dossier.applicantId ? ` · ${dossier.applicantId}` : ''}${dossier.status ? ` · ${dossier.status}` : ''}`,
+            dossier.id
+        ));
+    });
     const params = new URLSearchParams(location.search);
     const queryId = params.get('caseId') || params.get('dossierId');
     select.value = dossiers.some(d => d.id === queryId) ? queryId : dossiers[0].id;

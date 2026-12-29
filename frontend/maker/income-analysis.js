@@ -1,5 +1,6 @@
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { fetchAllDossiers, fetchDossiersByStatus, fetchDossierById, fetchIncomeSummary, fetchIncomeReconciliation, fetchTransactions, updateIncomeSourceStatus, updateTransaction, normalizeStatements, matchIncome, createPayrollRecord } from '../services/api.js?v=20261214c';
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 const $ = id => document.getElementById(id), text = (id, v) => { $(id).textContent = v ?? '' }, money = v => v == null ? '—' : Number(v).toLocaleString('en-US') + ' VND';
 const DEFAULT_DATA_AI_CASE_ID = 'b2000000-0000-4000-8000-000000000001';
 let id = '', dossier = null, summary = null, selected = null, revision = 0, busy = false;
@@ -110,16 +111,22 @@ async function init() {
         if (!Array.isArray(list) || !list.length) list = await fetchDossiersByStatus('DRAFT');
         const sel = $('caseSelect');
         sel.replaceChildren(new Option('Select a case', ''));
-        const labelOf = d => `${d.applicationId || d.id}${d.applicantId ? ` – ${d.applicantId}` : ''}`;
+        const createCaseOption = d => {
+            const fullId = getDisplayCaseId(d);
+            const label = `${formatCaseId(fullId)}${d.applicantId ? ` – ${d.applicantId}` : ''}`;
+            const opt = new Option(label, d.id);
+            opt.title = fullId;
+            return opt;
+        };
 
         for (const d of list || []) {
-            sel.add(new Option(labelOf(d), d.id));
+            sel.add(createCaseOption(d));
         }
         const requested = new URLSearchParams(location.search).get('caseId');
         if (requested) {
             if (!Array.from(sel.options).some(o => o.value === requested)) {
                 const d = await fetchDossierById(requested);
-                if (d?.id) sel.add(new Option(labelOf(d), d.id));
+                if (d?.id) sel.add(createCaseOption(d));
             }
             sel.value = requested;
         }

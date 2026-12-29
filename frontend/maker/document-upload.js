@@ -2,6 +2,7 @@
 import { apiRequest } from "../services/api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { getTabAuth } from "../auth-config.js?v=20261214c";
+import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 let busy = false;
 let mutation = 0;
@@ -215,8 +216,12 @@ function renderQueue() {
 
         const row = $("case-rows").insertRow();
 
+        const fullId = getDisplayCaseId(c);
+        const idNode = node("strong", formatCaseId(fullId));
+        idNode.title = fullId;
+
         row.insertCell().append(
-            node("strong", c.applicationId || c.id),
+            idNode,
             node("small", c.applicantId || "—")
         );
 
@@ -530,8 +535,11 @@ async function openCase(id) {
             files
         };
 
-        $("case-title").textContent =
-            `${dossier.applicationId || dossier.id}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
+        const fullId = getDisplayCaseId(dossier);
+        const titleEl = $("case-title");
+        titleEl.textContent =
+            `${formatCaseId(fullId)}${dossier.applicantId ? ` – ${dossier.applicantId}` : ""}`;
+        titleEl.title = fullId;
 
         $("case-date").textContent =
             "Created Date: " + date(dossier.createdAt);
