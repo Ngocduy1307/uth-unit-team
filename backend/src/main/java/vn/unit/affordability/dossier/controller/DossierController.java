@@ -23,6 +23,7 @@ import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReopenDossierRequest;
 import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.dto.UpdateDossierStatusRequest;
 import vn.unit.affordability.dossier.service.DossierService;
@@ -44,6 +45,7 @@ public class DossierController {
 
     private static final Set<String> MAKER_ROLES = Set.of("MAKER", "ADMIN");
     private static final Set<String> CHECKER_ROLES = Set.of("CHECKER", "ADMIN");
+    private static final Set<String> READ_ROLES = Set.of("MAKER", "CHECKER", "ADMIN");
 
     private final DossierService dossierService;
 
@@ -100,12 +102,13 @@ public class DossierController {
     @Operation(summary = "Maker gửi duyệt hồ sơ sang Checker")
     public ResponseEntity<ApiResponse<DossierResponse>> submitDossier(
             @PathVariable String id,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
             @RequestHeader(value = "X-Actor-Id", required = false) String actorId,
             @RequestHeader(value = "X-Actor-Roles", required = false) String actorRoles) {
         requireAnyRole(resolveActorRoles(actorRoles), MAKER_ROLES);
         return ResponseEntity.ok(ApiResponse.success(
                 "Dossier submitted for approval",
-                dossierService.submitDossier(id, resolveActorId(actorId, "maker01"))));
+                dossierService.submitDossier(id, resolveActorId(actorId, "maker01"), ifMatch)));
     }
 
     @PostMapping("/{id}/approve")
@@ -114,12 +117,13 @@ public class DossierController {
     public ResponseEntity<ApiResponse<DossierResponse>> approveDossier(
             @PathVariable String id,
             @Valid @RequestBody(required = false) CheckerDecisionRequest request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
             @RequestHeader(value = "X-Actor-Id", required = false) String actorId,
             @RequestHeader(value = "X-Actor-Roles", required = false) String actorRoles) {
         requireAnyRole(resolveActorRoles(actorRoles), CHECKER_ROLES);
         return ResponseEntity.ok(ApiResponse.success(
                 "Dossier approved",
-                dossierService.approveDossier(id, request, resolveActorId(actorId, "checker01"))));
+                dossierService.approveDossier(id, request, resolveActorId(actorId, "checker01"), ifMatch)));
     }
 
     @PostMapping("/{id}/reject")
@@ -128,12 +132,30 @@ public class DossierController {
     public ResponseEntity<ApiResponse<DossierResponse>> rejectDossier(
             @PathVariable String id,
             @Valid @RequestBody CheckerDecisionRequest request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
             @RequestHeader(value = "X-Actor-Id", required = false) String actorId,
             @RequestHeader(value = "X-Actor-Roles", required = false) String actorRoles) {
         requireAnyRole(resolveActorRoles(actorRoles), CHECKER_ROLES);
         return ResponseEntity.ok(ApiResponse.success(
                 "Dossier rejected",
-                dossierService.rejectDossier(id, request, resolveActorId(actorId, "checker01"))));
+                dossierService.rejectDossier(id, request, resolveActorId(actorId, "checker01"), ifMatch)));
+    }
+
+    @PostMapping("/{id}/reopen")
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
+    @Operation(summary = "Mở lại hồ sơ (REOPENED) và đánh dấu calculation snapshot cũ là STALE (KAN-359)")
+    public ResponseEntity<ApiResponse<DossierResponse>> reopenDossier(
+            @PathVariable String id,
+            @Valid @RequestBody ReopenDossierRequest request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch,
+            @RequestHeader(value = "X-Actor-Id", required = false) String actorId,
+            @RequestHeader(value = "X-Actor-Roles", required = false) String actorRoles) {
+        String roles = resolveActorRoles(actorRoles);
+        requireAnyRole(roles, READ_ROLES);
+        String primaryRole = roles.contains("ADMIN") ? "ADMIN" : (roles.contains("CHECKER") ? "CHECKER" : "MAKER");
+        return ResponseEntity.ok(ApiResponse.success(
+                "Dossier reopened",
+                dossierService.reopenDossier(id, request, resolveActorId(actorId, "maker01"), primaryRole, ifMatch)));
     }
 
     @PatchMapping("/{id}/status")
@@ -141,8 +163,9 @@ public class DossierController {
     @Operation(summary = "Cập nhật trạng thái hồ sơ (Maker/Checker)")
     public ResponseEntity<ApiResponse<DossierResponse>> updateStatus(
             @PathVariable String id,
-            @Valid @RequestBody UpdateDossierStatusRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(dossierService.updateStatus(id, request)));
+            @Valid @RequestBody UpdateDossierStatusRequest request,
+            @RequestHeader(value = "If-Match", required = false) String ifMatch) {
+        return ResponseEntity.ok(ApiResponse.success(dossierService.updateStatus(id, request, ifMatch)));
     }
 
     private String resolveActorId(String headerActorId, String fallback) {

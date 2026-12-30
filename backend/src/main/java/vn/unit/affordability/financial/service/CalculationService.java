@@ -92,7 +92,7 @@ public class CalculationService {
 
         List<CalculationResult> superseded = new ArrayList<>();
         for (CalculationResult prev : previousResults) {
-            if ("VALID".equalsIgnoreCase(prev.getStatus())) {
+            if ("VALID".equalsIgnoreCase(prev.getStatus()) || "FROZEN".equalsIgnoreCase(prev.getStatus())) {
                 prev.setStatus("STALE");
                 superseded.add(prev);
             }
@@ -162,11 +162,17 @@ public class CalculationService {
         Dossier dossier = requireDossier(dossierId);
         List<CalculationResult> results =
                 calculationResultRepository.findByDossierIdOrderByAnalysisVersionDesc(dossierId);
+        if (results.isEmpty()) {
+            return List.of();
+        }
         Map<String, PolicyVersion> policyMap = loadPolicyMap(results);
+        List<String> calcIds = results.stream().map(CalculationResult::getId).toList();
+        Map<String, List<ScenarioDetail>> scenariosByCalcId =
+                scenarioDetailRepository.findByCalculationResultIdInOrderByScenarioTypeAsc(calcIds).stream()
+                        .collect(Collectors.groupingBy(ScenarioDetail::getCalculationResultId));
         return results.stream()
                 .map(calc -> {
-                    List<ScenarioDetail> scenarios =
-                            scenarioDetailRepository.findByCalculationResultIdOrderByScenarioTypeAsc(calc.getId());
+                    List<ScenarioDetail> scenarios = scenariosByCalcId.getOrDefault(calc.getId(), List.of());
                     PolicyVersion policy = policyMap.get(calc.getPolicyVersionId());
                     return toResponse(calc, policy != null ? policy.getVersionCode() : null, dossier, scenarios);
                 })

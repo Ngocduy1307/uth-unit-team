@@ -10,6 +10,7 @@ import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReopenDossierRequest;
 import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.model.Dossier;
 import vn.unit.affordability.dossier.repository.DossierRepository;
@@ -20,6 +21,8 @@ import vn.unit.affordability.financial.service.IncomeAggregationService;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.shared.exception.ForbiddenOperationException;
+import vn.unit.affordability.shared.exception.PreconditionFailedException;
 import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.statement.service.StatementService;
 import vn.unit.affordability.workflow.service.DossierWorkflowService;
@@ -129,6 +132,7 @@ class DossierServiceTest {
                         .dossierVersion(1L)
                         .status("VALID")
                         .build()));
+        when(calculationResultRepository.save(any(CalculationResult.class))).thenAnswer(inv -> inv.getArgument(0));
         when(dossierWorkflowService.startApprovalProcess(any(Dossier.class))).thenReturn(10001L);
         when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
         when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -291,5 +295,66 @@ class DossierServiceTest {
         DossierReviewDetailResponse detail = dossierService.getReviewDetail("dos-4");
         assertEquals(2, detail.getReviewHistory().size());
         assertEquals("SUBMIT", detail.getReviewHistory().get(1).getAction());
+    }
+
+    @Test
+    @DisplayName("Enforces maker_id != checker_id, freezes analysis_version on submit, validates If-Match, and reopens with STALE calc (KAN-220)")
+    void shouldEnforceMakerCheckerSeparationFreezeReopenAndIfMatch() {
+        CalculationResult validCalc = CalculationResult.builder()
+                .id("calc-v2")
+                .dossierId("dos-220")
+                .analysisVersion(2)
+                .dossierVersion(1L)
+                .status("VALID")
+                .build();
+        Dossier dossier = Dossier.builder()
+                .id("dos-220")
+                .status("DRAFT")
+                .version(1L)
+                .build();
+
+        when(dossierRepository.findById("dos-220")).thenReturn(Optional.of(dossier));
+        when(incomeAggregationService.getIncomeSummary("dos-220")).thenReturn(
+                IncomeSummaryResponse.builder()
+                        .dossierId("dos-220")
+                        .eligibleMonthlyIncome(new BigDecimal("30000000.00"))
+                        .verifiedMonths(6)
+                        .build()
+        );
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-220"))
+                .thenReturn(Optional.of(validCalc));
+        when(calculationResultRepository.save(any(CalculationResult.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(dossierRepository.save(any(Dossier.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThrows(PreconditionFailedException.class,
+                () -> dossierService.submitDossier("dos-220", "maker01", "\"99\""));
+
+        DossierResponse submitted = dossierService.submitDossier("dos-220", "maker01", "\"1\"");
+        assertEquals("PENDING_APPROVAL", submitted.getStatus());
+        assertEquals(2, submitted.getSubmittedAnalysisVersion());
+        assertEquals("FROZEN", validCalc.getStatus());
+
+        assertThrows(ForbiddenOperationException.class, () -> dossierService.approveDossier(
+                "dos-220", CheckerDecisionRequest.builder().comment("Self approve").build(), "MAKER01", "\"1\""));
+        assertThrows(ForbiddenOperationException.class, () -> dossierService.rejectDossier(
+                "dos-220", CheckerDecisionRequest.builder().comment("Self reject").build(), "maker01", "\"1\""));
+
+        DossierResponse approved = dossierService.approveDossier(
+                "dos-220", CheckerDecisionRequest.builder().comment("Approved").build(), "checker01", "\"1\"");
+        assertEquals("APPROVED", approved.getStatus());
+
+        when(calculationResultRepository.findByDossierIdOrderByAnalysisVersionDesc("dos-220"))
+                .thenReturn(List.of(validCalc));
+        DossierResponse reopened = dossierService.reopenDossier(
+                "dos-220",
+                ReopenDossierRequest.builder().reason("Customer updated income documents").build(),
+                "checker01",
+                "CHECKER",
+                "\"1\""
+        );
+        assertEquals("REOPENED", reopened.getStatus());
+        assertNull(reopened.getSubmittedAnalysisVersion());
+        assertEquals("STALE", validCalc.getStatus());
     }
 }

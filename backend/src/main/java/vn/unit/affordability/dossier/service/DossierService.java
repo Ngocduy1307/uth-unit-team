@@ -5,10 +5,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.unit.affordability.dossier.dto.CheckerDecisionPayload;
 import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.CreateDossierRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReopenDossierRequest;
 import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.dto.UpdateDossierStatusRequest;
 import vn.unit.affordability.dossier.model.Dossier;
@@ -20,6 +22,8 @@ import vn.unit.affordability.financial.service.IncomeAggregationService;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
+import vn.unit.affordability.shared.exception.ForbiddenOperationException;
+import vn.unit.affordability.shared.exception.PreconditionFailedException;
 import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 import vn.unit.affordability.shared.security.service.CustomUserDetails;
@@ -138,7 +142,7 @@ public class DossierService {
         return findReviewHistory(id);
     }
 
-    private void validateCalculationSnapshotForSubmit(Dossier dossier) {
+    private CalculationResult freezeCalculationSnapshotForSubmit(Dossier dossier) {
         CalculationResult latestCalc = calculationResultRepository
                 .findFirstByDossierIdOrderByAnalysisVersionDesc(dossier.getId())
                 .orElseThrow(() -> new BusinessValidationException(
@@ -161,6 +165,53 @@ public class DossierService {
                             + ", calculatedForVersion=" + latestCalc.getDossierVersion()
                             + "). Please recalculate before submitting.");
         }
+
+        if (!"FROZEN".equalsIgnoreCase(latestCalc.getStatus())) {
+            latestCalc.setStatus("FROZEN");
+            latestCalc.setFrozenAt(OffsetDateTime.now());
+            return calculationResultRepository.save(latestCalc);
+        }
+        return latestCalc;
+    }
+
+    private void enforceMakerCheckerSeparation(Dossier dossier, String checkerId) {
+        if (dossier.getMakerId() != null && !dossier.getMakerId().isBlank()
+                && dossier.getMakerId().trim().equalsIgnoreCase(checkerId)) {
+            throw new ForbiddenOperationException(
+                    "Maker cannot approve or reject their own dossier (maker_id must differ from checker_id)");
+        }
+    }
+
+    private void verifyIfMatchVersion(Dossier dossier, String ifMatchHeader, Long expectedVersion) {
+        Long headerVersion = parseIfMatchHeader(ifMatchHeader);
+        Long targetExpected = headerVersion != null ? headerVersion : expectedVersion;
+        if (targetExpected == null) {
+            return;
+        }
+        Long currentVersion = dossier.getVersion() != null ? dossier.getVersion() : 0L;
+        if (!Objects.equals(targetExpected, currentVersion)) {
+            throw new PreconditionFailedException(
+                    "Precondition failed: expected dossier version " + targetExpected
+                            + " does not match current version " + currentVersion);
+        }
+    }
+
+    private Long parseIfMatchHeader(String ifMatchHeader) {
+        if (ifMatchHeader == null || ifMatchHeader.isBlank()) {
+            return null;
+        }
+        String normalized = ifMatchHeader.trim();
+        if (normalized.startsWith("W/")) {
+            normalized = normalized.substring(2).trim();
+        }
+        if (normalized.startsWith("\"") && normalized.endsWith("\"") && normalized.length() >= 2) {
+            normalized = normalized.substring(1, normalized.length() - 1).trim();
+        }
+        try {
+            return Long.parseLong(normalized);
+        } catch (NumberFormatException ex) {
+            throw new BusinessValidationException("Invalid If-Match header value: " + ifMatchHeader);
+        }
     }
 
     private List<ReviewHistoryItemResponse> findReviewHistory(String dossierId) {
@@ -178,10 +229,18 @@ public class DossierService {
 
     @Transactional
     public DossierResponse submitDossier(String id, String actorId) {
+        return submitDossier(id, actorId, null);
+    }
+
+    @Transactional
+    public DossierResponse submitDossier(String id, String actorId, String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        verifyIfMatchVersion(dossier, ifMatchHeader, null);
 
-        if (!"DRAFT".equalsIgnoreCase(dossier.getStatus()) && !"REJECTED".equalsIgnoreCase(dossier.getStatus())) {
+        if (!"DRAFT".equalsIgnoreCase(dossier.getStatus())
+                && !"REJECTED".equalsIgnoreCase(dossier.getStatus())
+                && !"REOPENED".equalsIgnoreCase(dossier.getStatus())) {
             throw new BusinessValidationException("Dossier cannot be submitted from status: " + dossier.getStatus());
         }
 
@@ -192,13 +251,16 @@ public class DossierService {
                     "Dossier must have verified eligible monthly income before submitting for approval");
         }
 
-        validateCalculationSnapshotForSubmit(dossier);
+        CalculationResult frozenCalc = freezeCalculationSnapshotForSubmit(dossier);
 
         String oldStatus = dossier.getStatus();
         String effectiveMaker = (actorId != null && !actorId.isBlank()) ? actorId.trim() : resolveCurrentMakerId();
+        OffsetDateTime now = OffsetDateTime.now();
         dossier.setStatus("PENDING_APPROVAL");
         dossier.setMakerId(effectiveMaker);
-        dossier.setSubmittedAt(OffsetDateTime.now());
+        dossier.setSubmittedAt(now);
+        dossier.setSubmittedAnalysisVersion(frozenCalc.getAnalysisVersion());
+        dossier.setFrozenAt(now);
         dossier.setCheckerComment(null);
 
         Long workflowInstanceKey = dossierWorkflowService.startApprovalProcess(dossier);
@@ -212,24 +274,37 @@ public class DossierService {
                 "SUBMIT",
                 "status",
                 oldStatus,
-                "PENDING_APPROVAL",
+                "PENDING_APPROVAL:v" + frozenCalc.getAnalysisVersion(),
                 effectiveMaker,
                 "MAKER",
-                "Maker submitted dossier for Checker approval"
+                "Maker submitted dossier for Checker approval (frozen analysis_version="
+                        + frozenCalc.getAnalysisVersion() + ")"
         );
         return toResponse(saved);
     }
 
     @Transactional
     public DossierResponse approveDossier(String id, CheckerDecisionRequest request, String actorId) {
+        return approveDossier(id, request, actorId, null);
+    }
+
+    @Transactional
+    public DossierResponse approveDossier(
+            String id,
+            CheckerDecisionRequest request,
+            String actorId,
+            String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
 
         if (!"PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())) {
             throw new BusinessValidationException("Only PENDING_APPROVAL dossier can be approved");
         }
 
         String effectiveChecker = (actorId != null && !actorId.isBlank()) ? actorId.trim() : "checker01";
+        enforceMakerCheckerSeparation(dossier, effectiveChecker);
+
         String comment = (request != null && request.getComment() != null && !request.getComment().isBlank())
                 ? request.getComment().trim()
                 : "Approved by Checker";
@@ -257,19 +332,31 @@ public class DossierService {
 
     @Transactional
     public DossierResponse rejectDossier(String id, CheckerDecisionRequest request, String actorId) {
+        return rejectDossier(id, request, actorId, null);
+    }
+
+    @Transactional
+    public DossierResponse rejectDossier(
+            String id,
+            CheckerDecisionRequest request,
+            String actorId,
+            String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
 
         if (!"PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())) {
             throw new BusinessValidationException("Only PENDING_APPROVAL dossier can be rejected");
         }
+
+        String effectiveChecker = (actorId != null && !actorId.isBlank()) ? actorId.trim() : "checker01";
+        enforceMakerCheckerSeparation(dossier, effectiveChecker);
 
         String comment = (request != null && request.getComment() != null) ? request.getComment().trim() : "";
         if (comment.isBlank()) {
             throw new BusinessValidationException("Rejection reason is required");
         }
 
-        String effectiveChecker = (actorId != null && !actorId.isBlank()) ? actorId.trim() : "checker01";
         dossier.setStatus("REJECTED");
         dossier.setCheckerId(effectiveChecker);
         dossier.setReviewedAt(OffsetDateTime.now());
@@ -292,9 +379,82 @@ public class DossierService {
     }
 
     @Transactional
-    public DossierResponse updateStatus(String id, UpdateDossierStatusRequest request) {
+    public DossierResponse processCheckerDecision(
+            String id,
+            CheckerDecisionPayload payload,
+            String actorId,
+            String ifMatchHeader) {
+        CheckerDecisionRequest request = CheckerDecisionRequest.builder()
+                .comment(payload.getComment())
+                .expectedVersion(payload.getExpectedVersion())
+                .build();
+        if ("APPROVED".equalsIgnoreCase(payload.getDecision())) {
+            return approveDossier(id, request, actorId, ifMatchHeader);
+        }
+        if ("REJECTED".equalsIgnoreCase(payload.getDecision())) {
+            return rejectDossier(id, request, actorId, ifMatchHeader);
+        }
+        throw new BusinessValidationException("Unsupported checker decision: " + payload.getDecision());
+    }
+
+    @Transactional
+    public DossierResponse reopenDossier(
+            String id,
+            ReopenDossierRequest request,
+            String actorId,
+            String actorRole,
+            String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
+
+        if ("DRAFT".equalsIgnoreCase(dossier.getStatus()) || "REOPENED".equalsIgnoreCase(dossier.getStatus())) {
+            throw new BusinessValidationException("Dossier cannot be reopened from status: " + dossier.getStatus());
+        }
+
+        String oldStatus = dossier.getStatus();
+        String reason = request.getReason().trim();
+        dossier.setStatus("REOPENED");
+        dossier.setSubmittedAnalysisVersion(null);
+        dossier.setFrozenAt(null);
+
+        List<CalculationResult> calcResults =
+                calculationResultRepository.findByDossierIdOrderByAnalysisVersionDesc(id);
+        List<CalculationResult> invalidated = new java.util.ArrayList<>();
+        for (CalculationResult calc : calcResults) {
+            if ("VALID".equalsIgnoreCase(calc.getStatus()) || "FROZEN".equalsIgnoreCase(calc.getStatus())) {
+                calc.setStatus("STALE");
+                invalidated.add(calc);
+            }
+        }
+        if (!invalidated.isEmpty()) {
+            calculationResultRepository.saveAll(invalidated);
+        }
+
+        Dossier saved = dossierRepository.save(dossier);
+        recordAudit(
+                saved.getId(),
+                "REOPEN",
+                "status",
+                oldStatus,
+                "REOPENED",
+                actorId,
+                actorRole,
+                reason
+        );
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public DossierResponse updateStatus(String id, UpdateDossierStatusRequest request) {
+        return updateStatus(id, request, null);
+    }
+
+    @Transactional
+    public DossierResponse updateStatus(String id, UpdateDossierStatusRequest request, String ifMatchHeader) {
+        Dossier dossier = dossierRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        verifyIfMatchVersion(dossier, ifMatchHeader, request.getExpectedVersion());
         dossier.setStatus(request.getStatus());
         if (request.getCheckerId() != null) {
             dossier.setCheckerId(request.getCheckerId());
@@ -338,6 +498,8 @@ public class DossierService {
                 .reviewedAt(d.getReviewedAt())
                 .checkerComment(d.getCheckerComment())
                 .workflowInstanceKey(d.getWorkflowInstanceKey())
+                .submittedAnalysisVersion(d.getSubmittedAnalysisVersion())
+                .frozenAt(d.getFrozenAt())
                 .version(d.getVersion())
                 .createdAt(d.getCreatedAt())
                 .updatedAt(d.getUpdatedAt())

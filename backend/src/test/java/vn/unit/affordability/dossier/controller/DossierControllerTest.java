@@ -14,10 +14,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.unit.affordability.dossier.dto.CheckerDecisionRequest;
 import vn.unit.affordability.dossier.dto.DossierResponse;
 import vn.unit.affordability.dossier.dto.DossierReviewDetailResponse;
+import vn.unit.affordability.dossier.dto.ReopenDossierRequest;
 import vn.unit.affordability.dossier.dto.ReviewHistoryItemResponse;
 import vn.unit.affordability.dossier.service.DossierService;
 import vn.unit.affordability.financial.dto.IncomeSummaryResponse;
+import vn.unit.affordability.shared.exception.ForbiddenOperationException;
 import vn.unit.affordability.shared.exception.GlobalExceptionHandler;
+import vn.unit.affordability.shared.exception.PreconditionFailedException;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -57,7 +60,7 @@ class DossierControllerTest {
                 .makerId("maker01")
                 .build();
 
-        when(dossierService.submitDossier("dos-1", "maker01")).thenReturn(response);
+        when(dossierService.submitDossier("dos-1", "maker01", null)).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/dossiers/dos-1/submit")
                         .header("X-Actor-Id", "maker01")
@@ -90,8 +93,8 @@ class DossierControllerTest {
                 .checkerComment("Need clearer statement")
                 .build();
 
-        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01"))).thenReturn(approved);
-        when(dossierService.rejectDossier(eq("dos-1"), any(), eq("checker01"))).thenReturn(rejected);
+        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01"), any())).thenReturn(approved);
+        when(dossierService.rejectDossier(eq("dos-1"), any(), eq("checker01"), any())).thenReturn(rejected);
 
         CheckerDecisionRequest approveReq = CheckerDecisionRequest.builder().comment("Looks good").build();
         mockMvc.perform(post("/api/v1/dossiers/dos-1/approve")
@@ -182,7 +185,7 @@ class DossierControllerTest {
     @Test
     @DisplayName("POST /approve returns 409 Conflict on optimistic locking failure")
     void shouldReturn409OnOptimisticLockConflict() throws Exception {
-        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01")))
+        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01"), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException("Dossier", "dos-1"));
 
         mockMvc.perform(post("/api/v1/dossiers/dos-1/approve")
@@ -193,5 +196,57 @@ class DossierControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("POST /approve returns 412 Precondition Failed on If-Match mismatch and 403 when maker_id == checker_id")
+    void shouldReturn412OnIfMatchMismatchAnd403OnSelfApproval() throws Exception {
+        when(dossierService.approveDossier(eq("dos-1"), any(), eq("checker01"), eq("\"9\"")))
+                .thenThrow(new PreconditionFailedException("Version mismatch"));
+
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/approve")
+                        .header("If-Match", "\"9\"")
+                        .header("X-Actor-Id", "checker01")
+                        .header("X-Actor-Roles", "CHECKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isPreconditionFailed())
+                .andExpect(jsonPath("$.code").value("PRECONDITION_FAILED"));
+
+        when(dossierService.approveDossier(eq("dos-1"), any(), eq("maker01"), any()))
+                .thenThrow(new ForbiddenOperationException("Maker cannot approve own dossier"));
+
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/approve")
+                        .header("X-Actor-Id", "maker01")
+                        .header("X-Actor-Roles", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("POST /reopen requires reason and transitions dossier to REOPENED")
+    void shouldReopenDossierAndValidateReason() throws Exception {
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/reopen")
+                        .header("X-Actor-Id", "checker01")
+                        .header("X-Actor-Roles", "CHECKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        when(dossierService.reopenDossier(eq("dos-1"), any(), eq("checker01"), eq("CHECKER"), eq("\"1\"")))
+                .thenReturn(DossierResponse.builder().id("dos-1").status("REOPENED").build());
+
+        mockMvc.perform(post("/api/v1/dossiers/dos-1/reopen")
+                        .header("If-Match", "\"1\"")
+                        .header("X-Actor-Id", "checker01")
+                        .header("X-Actor-Roles", "CHECKER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                ReopenDossierRequest.builder().reason("Need new bank statement").build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REOPENED"));
     }
 }

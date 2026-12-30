@@ -92,6 +92,12 @@ public class Dossier {
     @Column(name = "workflow_instance_key")
     private Long workflowInstanceKey;
 
+    @Column(name = "submitted_analysis_version")
+    private Integer submittedAnalysisVersion;
+
+    @Column(name = "frozen_at")
+    private OffsetDateTime frozenAt;
+
     @Version
     @Column(name = "version", nullable = false)
     @Builder.Default
