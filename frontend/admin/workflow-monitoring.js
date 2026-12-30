@@ -10,7 +10,7 @@ const panels = {instances:"instancesPanel", incidents:"incidentsPanel", events:"
 const specs = {
     instances: {total:"totalInstances", body:"instanceTableBody", cols:6, count:"instanceResultCount", source:"instancesSource"},
     incidents: {total:"totalIncidents", body:"incidentTableBody", cols:7, count:"incidentResultCount", source:"incidentsSource"},
-    events: {total:"totalEvents", body:"eventTableBody", cols:6, count:"eventResultCount", source:"eventsSource"}
+    events: {total:"totalEvents", body:"eventTableBody", cols:5, count:"eventResultCount", source:"eventsSource"}
 };
 const data = {instances:null, incidents:null, events:null};
 const errors = {instances:"", incidents:"", events:""};
@@ -41,6 +41,15 @@ function key(item) {
     return EMPTY;
 }
 const caseId = item => item.applicationId || item.dossierId || EMPTY;
+let currentExportEvent = null;
+
+function shortId(value) {
+    const raw = display(value);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
+        return raw.slice(0, 8) + "…" + raw.slice(-4);
+    }
+    return raw;
+}
 function badge(v) {
     const el = document.createElement("span");
     el.className = "wm-badge " + (STATUS_CLASSES[upper(v)] || "wm-status-unknown");
@@ -158,29 +167,108 @@ function eventDescription(item) {
 }
 function renderEvents() {
     if (unavailable("events")) return;
-    const q=normalize($("eventSearch").value), type=$("eventTypeFilter").value;
-    const list=array("events").filter(i=>normalize([i.id,i.dossierId,i.actorId,i.actorRole,i.action,i.oldValue,i.newValue,i.reason].join(" ")).includes(q)
-        && (!type || type==="All" || String(i.action??"").trim()===type))
-        .sort((a,b)=>(Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0));
-    $("eventTableBody").replaceChildren();
-    if (!list.length) empty("eventTableBody",6,"No matching audit events.");
-    for (const item of list) row("eventTableBody",[date(item.timestamp),item.actorId,item.dossierId,label(item.action),item.actorRole,eventDescription(item)],5);
-    put("eventResultCount","Showing "+list.length+" of "+array("events").length+" returned events");
-}
-function details(title,subtitle,status,fields,note) {
-    put("dialogTitle",title); put("dialogSubtitle",subtitle);
-    $("dialogStatus").replaceChildren(document.createTextNode(status[0]+": "),badge(status[1]));
-    const container=$("dialogDetails"); container.replaceChildren();
-    for (const [name,value] of fields) {
-        const item=document.createElement("div"); item.className="wm-detail-item";
-        const span=document.createElement("span"); span.textContent=name;
-        const strong=document.createElement("strong"); strong.textContent=display(value);
-        item.append(span,strong); container.append(item);
+    const q = normalize($("eventSearch").value), type = $("eventTypeFilter").value;
+    const list = array("events").filter(i => normalize([i.id, i.dossierId, i.actorId, i.actorRole, i.action, i.oldValue, i.newValue, i.reason].join(" ")).includes(q)
+        && (!type || type === "All" || String(i.action ?? "").trim() === type))
+        .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+
+    const body = $("eventTableBody");
+    body.replaceChildren();
+    if (!list.length) {
+        empty("eventTableBody", 5, "No matching audit events.");
+    } else {
+        for (const item of list) {
+            const tr = body.insertRow();
+            tr.insertCell().textContent = date(item.timestamp);
+            tr.insertCell().textContent = display(item.actorId);
+
+            const idCell = tr.insertCell();
+            idCell.className = "wm-id";
+            idCell.textContent = shortId(item.dossierId);
+            idCell.title = display(item.dossierId);
+
+            tr.insertCell().textContent = label(item.action);
+
+            const btn = viewButton("View audit log " + display(item.dossierId), () => showEvent(item));
+            tr.insertCell().append(btn);
+        }
     }
-    const icon=document.createElement("i"); icon.dataset.lucide="info";
-    const text=document.createElement("span"); text.textContent=note;
-    $("dialogDescription").replaceChildren(icon,text);
-    $("workflowDialog").showModal(); icons();
+    put("eventResultCount", "Showing " + list.length + " of " + array("events").length + " returned events");
+    icons();
+}
+function details(title, subtitle, status, fields, note, exportEvent = null) {
+    currentExportEvent = exportEvent;
+    $("exportDialogBtn").hidden = !exportEvent;
+
+    put("dialogTitle", title);
+    put("dialogSubtitle", subtitle);
+    $("dialogStatus").replaceChildren(document.createTextNode(status[0] + ": "), badge(status[1]));
+    const container = $("dialogDetails");
+    container.replaceChildren();
+    for (const [name, value] of fields) {
+        const item = document.createElement("div");
+        item.className = "wm-detail-item";
+        const span = document.createElement("span");
+        span.textContent = name;
+        const strong = document.createElement("strong");
+        strong.textContent = display(value);
+        item.append(span, strong);
+        container.append(item);
+    }
+    const icon = document.createElement("i");
+    icon.dataset.lucide = "info";
+    const text = document.createElement("span");
+    text.textContent = note;
+    $("dialogDescription").replaceChildren(icon, text);
+    $("workflowDialog").showModal();
+    icons();
+}
+
+function showEvent(item) {
+    details(
+        "Audit Log Details",
+        display(item.id),
+        ["Action", item.action],
+        [
+            ["Dossier ID", item.dossierId],
+            ["Timestamp", date(item.timestamp)],
+            ["Actor ID", item.actorId],
+            ["Actor Role", item.actorRole],
+            ["Old value", item.oldValue],
+            ["New value", item.newValue],
+            ["Reason", item.reason]
+        ],
+        "Source: " + display(data.events?.source) + ". Before/after values and actor details are shown as recorded.",
+        item
+    );
+}
+
+function csvCell(value) {
+    const str = String(value ?? "");
+    return `"${str.replaceAll('"', '""')}"`;
+}
+
+function exportSingleEvent(item) {
+    if (!item) return;
+    const headers = [
+        "Log ID", "Dossier ID", "Actor ID", "Actor Role",
+        "Timestamp", "Action", "Old Value", "New Value", "Reason"
+    ];
+    const rowValues = [
+        item.id, item.dossierId, item.actorId, item.actorRole,
+        date(item.timestamp), item.action, item.oldValue, item.newValue, item.reason
+    ];
+    const csv = "\uFEFF" + headers.map(csvCell).join(",") + "\n" + rowValues.map(csvCell).join(",") + "\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const fileId = String(item.dossierId || item.id || "event").slice(0, 8);
+    a.href = url;
+    a.download = `audit-log-${fileId}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 }
 function showInstance(i) {
     details("Workflow Details",key(i),["Dossier status",i.dossierStatus],[
@@ -238,6 +326,7 @@ function bind() {
     $("incidentSearch").addEventListener("input",renderIncidents); $("incidentStatusFilter").addEventListener("change",renderIncidents);
     for(const id of ["closeDialog","doneDialog"]) $(id).addEventListener("click",()=>$("workflowDialog").close());
     $("refreshWorkflow").addEventListener("click",load);
+    $("exportDialogBtn").addEventListener("click", () => exportSingleEvent(currentExportEvent));
 }
 async function init() {
     if(!(await requireRole("admin"))) return;

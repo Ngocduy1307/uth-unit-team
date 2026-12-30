@@ -32,6 +32,14 @@ function setText(id,v) {
 function state(d){return String(d?.status||"").trim().toUpperCase();}
 function statusLabel(d){return STATUS[state(d)]?.[0] || (d.status ? String(d.status) : "Unknown");}
 function caseId(d){return d.externalCaseId || d.id || UNKNOWN;}
+function shortCaseId(d) {
+    const raw = caseId(d);
+    if (raw === UNKNOWN) return UNKNOWN;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
+        return raw.slice(0, 8) + "…" + raw.slice(-4);
+    }
+    return raw;
+}
 function version(d){return d.version==null?UNKNOWN:"V"+d.version;}
 function formatDate(v){
     if(!v||Number.isNaN(Date.parse(v)))return UNKNOWN;
@@ -44,9 +52,13 @@ function formatMoney(v){
 function normalize(v){
     return String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().trim();
 }
-function emptyRow(text){
-    const body=$("caseTableBody");body.replaceChildren();
-    const td=body.insertRow().insertCell();td.colSpan=8;td.className="cm-empty";td.textContent=text;
+function emptyRow(text) {
+    const body = $("caseTableBody");
+    body.replaceChildren();
+    const td = body.insertRow().insertCell();
+    td.colSpan = 7;
+    td.className = "cm-empty";
+    td.textContent = text;
 }
 function renderStatistics(){
     for(const [id,count] of Object.entries({
@@ -80,7 +92,7 @@ function getFilteredCases(){
     const q=normalize($("searchInput").value);
     const status=$("statusFilter").value,maker=$("makerFilter").value,checker=$("checkerFilter").value;
     return cases.filter(d=>{
-        const text=normalize([d.id,caseId(d),d.applicantName,d.makerId,d.checkerId,d.bankCode].join(" "));
+        const text=normalize([d.id,caseId(d),d.makerId,d.checkerId,d.bankCode].join(" "));
         return text.includes(q)&&
             (!status||status==="All"||(state(d)||"__UNKNOWN__")===status)&&
             (!maker||maker==="All"||d.makerId===maker)&&
@@ -104,20 +116,25 @@ function renderCases(){
     const start=(currentPage-1)*pageSize;
     const body=$("caseTableBody");body.replaceChildren();
     if(!list.length)emptyRow(cases.length?"No cases match your search.":"No cases available.");
-    else for(const d of list.slice(start,start+pageSize)){
-        const row=body.insertRow();
-        const id=row.insertCell();id.className="cm-case-id";id.textContent=caseId(d);
-        row.insertCell().textContent=d.applicantName||UNKNOWN;
-        row.insertCell().textContent=d.makerId||"Unassigned";
-        row.insertCell().textContent=d.checkerId||"Unassigned";
+    else for (const d of list.slice(start, start + pageSize)) {
+        const row = body.insertRow();
+        const id = row.insertCell();
+        id.className = "cm-case-id";
+        id.textContent = shortCaseId(d);
+        id.title = caseId(d);
+        row.insertCell().textContent = d.makerId || "Unassigned";
+        row.insertCell().textContent = d.checkerId || "Unassigned";
         row.insertCell().append(createVersionBadge(d));
-        row.insertCell().textContent=formatDate(d.updatedAt);
+        row.insertCell().textContent = formatDate(d.updatedAt);
         row.insertCell().append(createStatusBadge(d));
-        const button=document.createElement("button");
-        button.type="button";button.className="cm-view-btn";
-        button.setAttribute("aria-label","View details for "+caseId(d));
-        const icon=document.createElement("i");icon.dataset.lucide="eye";
-        button.append(icon,"View");button.addEventListener("click",()=>showCaseDetails(d));
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cm-view-btn";
+        button.setAttribute("aria-label", "View details for " + caseId(d));
+        const icon = document.createElement("i");
+        icon.dataset.lucide = "eye";
+        button.append(icon, "View");
+        button.addEventListener("click", () => showCaseDetails(d));
         row.insertCell().append(button);
     }
     setText("resultCount",list.length?"Showing "+(start+1)+"-"+Math.min(start+pageSize,list.length)+" of "+list.length+" cases":"Showing 0 of 0 cases");

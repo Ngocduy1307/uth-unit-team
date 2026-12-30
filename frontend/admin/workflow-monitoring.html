@@ -537,8 +537,7 @@
                                         <th>Actor</th>
                                         <th>Case ID</th>
                                         <th>Event</th>
-                                        <th>Actor Role</th>
-                                        <th>Description</th>
+                                        <th>Action</th>
                                     </tr>
                                 </thead>
 
@@ -606,12 +605,18 @@
 
         <div class="wm-dialog-footer">
 
+            <button id="exportDialogBtn"
+                    class="wm-secondary-btn"
+                    type="button"
+                    hidden>
+                <i data-lucide="download"></i>
+                Export CSV
+            </button>
+
             <button id="doneDialog"
                     class="wm-primary-btn"
                     type="button">
-
                 Close
-
             </button>
 
         </div>

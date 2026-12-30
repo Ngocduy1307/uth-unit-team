@@ -776,3 +776,47 @@
 #refreshStaff { margin-bottom: 12px; }
 #dataSource[data-live="true"] { background: #e0f4eb; color: #166534; }
 @media (max-width: 760px) { .um-role-grid { grid-template-columns: 1fr; } }
+/* ================= DELETE BUTTON & EDITOR FOOTER ================= */
+
+.um-editor-footer {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.um-dialog-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}
+
+.um-danger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #dc2626;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.um-danger-btn:hover:not(:disabled) {
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+.um-danger-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.um-danger-btn[hidden] {
+    display: none;
+}

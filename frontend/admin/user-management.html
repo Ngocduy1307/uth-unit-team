@@ -467,7 +467,6 @@
                 <select id="staffRole" required>
                     <option value="MAKER">Maker</option>
                     <option value="CHECKER">Checker</option>
-                    <option value="ADMIN">Admin</option>
                 </select>
             </div>
             <div class="um-form-group">
@@ -480,9 +479,15 @@
                 <select id="staffActive"><option value="true">Active</option><option value="false">Inactive</option></select>
             </div>
             <p id="staffFormError" class="um-form-error" role="alert" hidden></p>
-            <div class="um-dialog-footer">
-                <button id="cancelEditor" type="button" class="um-secondary-btn">Cancel</button>
-                <button id="saveStaff" type="submit" class="um-primary-btn">Save</button>
+            <div class="um-dialog-footer um-editor-footer">
+                <button id="deleteStaff" type="button" class="um-danger-btn" hidden>
+                    <i data-lucide="trash-2"></i>
+                    Delete
+                </button>
+                <div class="um-dialog-footer-actions">
+                    <button id="cancelEditor" type="button" class="um-secondary-btn">Cancel</button>
+                    <button id="saveStaff" type="submit" class="um-primary-btn">Save</button>
+                </div>
             </div>
         </form>
     </dialog>

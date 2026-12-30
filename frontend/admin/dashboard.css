@@ -435,3 +435,8 @@
 .health-status[data-state="down"] { background: #fee2e2; color: #991b1b; }
 .admin-stat-card small { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .admin-source-note { color: #64748b; font-size: 12px; margin: 12px 0 0; overflow-wrap: anywhere; }
+
+.admin-table th.col-dossier-id,
+.admin-table td.col-dossier-id {
+    text-align: center;
+}

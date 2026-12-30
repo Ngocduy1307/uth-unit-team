@@ -82,8 +82,11 @@ function emptyActivity(message) {
     const tbody = $("activityTableBody");
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 5; td.textContent = message; td.style.textAlign = "center";
-    tr.append(td); tbody.replaceChildren(tr);
+    td.colSpan = 4;
+    td.textContent = message;
+    td.style.textAlign = "center";
+    tr.append(td);
+    tbody.replaceChildren(tr);
 }
 const roleGroups = [
     { key:"MAKER", label:"Maker", color:"#5478df" },
@@ -116,18 +119,34 @@ function renderUsers(users) {
     }
 }
 function renderRecentActivities(response) {
-    const rows=response.events.slice().sort((a,b)=>(Date.parse(b.timestamp)||0)-(Date.parse(a.timestamp)||0)).slice(0,5);
-    const tbody=$("activityTableBody");
-    if(!rows.length)emptyActivity("No returned workflow audit events.");
-    else {
+    const rows = response.events
+        .slice()
+        .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0))
+        .slice(0, 5);
+    const tbody = $("activityTableBody");
+    if (!rows.length) {
+        emptyActivity("No returned workflow audit events.");
+    } else {
         tbody.replaceChildren();
-        for(const item of rows) {
-            const row=tbody.insertRow();
-            for(const value of [item.actorId,item.actorRole,item.action,date(item.timestamp),item.dossierId])
-                row.insertCell().textContent=value==null||value===""?UNKNOWN:String(value);
+        for (const item of rows) {
+            const row = tbody.insertRow();
+            const values = [
+                { val: item.actorId, className: "" },
+                { val: item.action, className: "" },
+                { val: date(item.timestamp), className: "" },
+                { val: item.dossierId, className: "col-dossier-id" }
+            ];
+            for (const { val, className } of values) {
+                const cell = row.insertCell();
+                if (className) cell.className = className;
+                cell.textContent = val == null || val === "" ? UNKNOWN : String(val);
+            }
         }
     }
-    setText("activitySource","Source: "+(response.source||UNKNOWN)+" — Latest 5 of the "+response.events.length+" returned workflow events.");
+    setText(
+        "activitySource",
+        "Source: " + (response.source || UNKNOWN) + " — Latest 5 of the " + response.events.length + " returned workflow events."
+    );
 }
 function resetCases(message) {
     setText("totalCases",UNKNOWN);setText("chartTotal",UNKNOWN);

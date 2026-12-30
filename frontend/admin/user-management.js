@@ -217,8 +217,11 @@ function editorError(text) {
     $("staffFormError").hidden = !text; $("staffFormError").textContent = text;
 }
 function setEditorBusy(busy) {
-    for (const id of ["saveStaff", "cancelEditor", "cancelEditorTop", "staffEmployeeId", "staffFullName", "staffEmail", "staffRole", "staffPassword", "staffActive"]) $(id).disabled = busy;
-    $("staffRole").disabled = busy || Boolean(editing && (!currentUser || isSelf(editing)));
+    for (const id of ["saveStaff", "cancelEditor", "cancelEditorTop", "deleteStaff", "staffEmployeeId", "staffFullName", "staffEmail", "staffRole", "staffPassword", "staffActive"]) {
+        const el = $(id);
+        if (el) el.disabled = busy;
+    }
+    $("staffRole").disabled = busy || Boolean(editing && (!currentUser || isSelf(editing) || roleKey(editing) === "ADMIN"));
     $("staffEmployeeId").readOnly = Boolean(editing);
 }
 function openEditor(item = null) {
@@ -229,13 +232,33 @@ function openEditor(item = null) {
     $("staffEmployeeId").value = item?.employeeId ?? "";
     $("staffFullName").value = item?.fullName ?? "";
     $("staffEmail").value = item?.email ?? "";
+
     const key = item ? roleKey(item) : "MAKER";
-    $("staffRole").value = key;
+    const isAdminAccount = Boolean(item && key === "ADMIN");
+
+    // Khi mở Edit tài khoản Admin, giữ đúng giá trị hiển thị mà không cho đổi
+    const roleSelect = $("staffRole");
+    const existingAdminOption = roleSelect.querySelector('option[value="ADMIN"]');
+    if (isAdminAccount && !existingAdminOption) {
+        const opt = document.createElement("option");
+        opt.value = "ADMIN";
+        opt.textContent = "Admin";
+        roleSelect.append(opt);
+    } else if (!isAdminAccount && existingAdminOption) {
+        existingAdminOption.remove();
+    }
+    roleSelect.value = key;
+
+    const canDelete = Boolean(item && !isAdminAccount && !isSelf(item));
+    $("deleteStaff").hidden = !canDelete;
+
     $("staffPassword").required = !item;
     $("passwordHint").textContent = item ? "Leave blank to keep the existing password." : "At least 6 characters.";
     $("initialStatusGroup").hidden = Boolean(item);
     $("staffActive").value = "true";
-    editorError(""); setEditorBusy(false);
+    editorError("");
+    setEditorBusy(false);
+    icons();
     $("staffEditor").showModal();
 }
 async function saveStaff(event) {
@@ -283,6 +306,27 @@ async function changeStatus(item) {
         saving = false; renderUsers();
     }
 }
+async function deleteStaff() {
+    if (saving || !loaded || !editing || roleKey(editing) === "ADMIN" || isSelf(editing)) return;
+    const item = editing;
+    if (!window.confirm(`Are you sure you want to delete account "${item.employeeId}"? This action cannot be undone.`)) return;
+
+    saving = true;
+    setEditorBusy(true);
+    editorError("");
+    renderUsers();
+    try {
+        await apiRequest(path(item), { method: "DELETE" });
+        $("staffEditor").close();
+        await refreshStaff("Staff account deleted.");
+    } catch (error) {
+        editorError(error.message || "Unable to delete account.");
+    } finally {
+        saving = false;
+        setEditorBusy(false);
+        renderUsers();
+    }
+}
 function bindEvents() {
     document.querySelectorAll(".um-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
     const update = () => { currentPage = 1; renderUsers(); };
@@ -300,6 +344,7 @@ function bindEvents() {
     $("staffEditor").addEventListener("cancel", event => { if (saving) event.preventDefault(); });
     $("staffEditor").addEventListener("close", () => { $("staffPassword").value = ""; });
     $("staffForm").addEventListener("submit", saveStaff);
+    $("deleteStaff").addEventListener("click", deleteStaff);
 }
 async function initializePage() {
     if (!(await requireRole("admin"))) return;

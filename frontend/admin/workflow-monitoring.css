@@ -797,3 +797,23 @@
 .wm-content button:disabled { opacity: .5; cursor: not-allowed; }
 .wm-detail-item strong { overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 760px) { .wm-heading { flex-wrap: wrap; } }
+/* ================= DIALOG FOOTER WITH EXPORT ================= */
+
+.wm-dialog-footer {
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.wm-dialog-footer #doneDialog {
+    margin-left: auto;
+}
+
+#exportDialogBtn[hidden] {
+    display: none;
+}
+
+#eventsPanel .wm-table th:last-child,
+#eventsPanel .wm-table td:last-child {
+    text-align: center;
+}

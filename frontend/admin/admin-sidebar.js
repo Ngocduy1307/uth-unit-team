@@ -14,7 +14,7 @@ if (sidebar) {
         ["user-management.html", "User Management", "users"],
         ["case-monitoring.html", "Case Monitoring", "folder-search"],
         ["workflow-monitoring.html", "Workflow Monitoring", "workflow"],
-        ["reports-audit.html", "Reports & Audit", "clipboard-list"]
+        //["reports-audit.html", "Reports & Audit", "clipboard-list"]
     ];
 
     // ================= BRAND =================
