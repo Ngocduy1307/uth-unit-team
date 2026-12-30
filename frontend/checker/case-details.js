@@ -1,4 +1,4 @@
-import { apiRequest, reopenDossier } from "../services/api.js";
+import { apiRequest, formatApiError, reopenDossier } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
@@ -8,6 +8,8 @@ import { exportDossierReport } from "../services/export.js";
 function bindExportMenu(getDossierId, showNotice) {
     const toggleBtn = document.getElementById("exportToggleBtn");
     const menu = document.getElementById("exportMenu");
+    const modeSelect = document.getElementById("exportModeSelect");
+    const metaBanner = document.getElementById("exportMetaBanner");
     if (!toggleBtn || !menu) return;
 
     const closeMenu = () => {
@@ -27,6 +29,7 @@ function bindExportMenu(getDossierId, showNotice) {
         if (!btn) return;
 
         const format = btn.dataset.format;
+        const mode = modeSelect?.value || "PREVIEW";
         closeMenu();
 
         const dossierId = getDossierId();
@@ -36,11 +39,18 @@ function bindExportMenu(getDossierId, showNotice) {
         }
 
         toggleBtn.disabled = true;
+        if (metaBanner) metaBanner.hidden = true;
         try {
-            await exportDossierReport(dossierId, format);
-            showNotice?.(`Exported ${format.toUpperCase()} report successfully.`);
+            const exported = await exportDossierReport(dossierId, format, mode);
+            showNotice?.(`Đã xuất báo cáo ${exported.format} (${exported.mode}): ${exported.fileName}`);
+            if (metaBanner) {
+                const shortSha = exported.sha256 ? `${exported.sha256.slice(0, 16)}...` : "N/A";
+                metaBanner.textContent = `SHA-256: ${shortSha} | Policy: ${exported.policyVersion || "N/A"} | Analysis: ${exported.analysisVersion || "N/A"}`;
+                metaBanner.title = exported.sha256 ? `Full X-Report-SHA256: ${exported.sha256}` : "";
+                metaBanner.hidden = false;
+            }
         } catch (error) {
-            showNotice?.(error.message, true);
+            showNotice?.(formatApiError(error, error.message), true);
         } finally {
             toggleBtn.disabled = false;
         }
@@ -466,16 +476,10 @@ function setupReopenModal() {
         try {
             await reopenDossier(currentDossier.id, reason, ifMatch);
             reopenModal.close();
-            setMessage("Hồ sơ đã được reopen thành công.");
+            setMessage("Hồ sơ đã được mở lại (REOPENED) thành công.");
             await loadCase(currentDossier.id);
         } catch (error) {
-            if (error.status === 403) {
-                reopenError.textContent = "403 Forbidden: Bạn không có quyền reopen hồ sơ này.";
-            } else if (error.status === 412) {
-                reopenError.textContent = "412 Precondition Failed: Phiên bản hồ sơ đã thay đổi. Vui lòng tải lại trang.";
-            } else {
-                reopenError.textContent = error.message || "Không thể reopen hồ sơ.";
-            }
+            reopenError.textContent = formatApiError(error, "Không thể reopen hồ sơ.");
             reopenError.hidden = false;
         } finally {
             confirmBtn.disabled = false;

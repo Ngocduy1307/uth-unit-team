@@ -598,6 +598,13 @@
                                 </button>
 
                                 <div class="export-menu" id="exportMenu" hidden>
+                                    <div style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">
+                                        <label for="exportModeSelect" style="display:block; font-size:11px; font-weight:600; color:#475569; margin-bottom:4px;">Export Mode</label>
+                                        <select id="exportModeSelect" style="width:100%; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+                                            <option value="PREVIEW">PREVIEW (Xem trước / Nháp)</option>
+                                            <option value="OFFICIAL">OFFICIAL (Chính thức)</option>
+                                        </select>
+                                    </div>
                                     <button type="button" data-format="pdf">
                                         <i data-lucide="file-text"></i>
                                         <div>
@@ -621,6 +628,8 @@
                                     </button>
                                 </div>
                             </div>
+
+                            <div id="exportMetaBanner" hidden style="font-size:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:6px 10px; color:#334155;"></div>
 
                             <a id="startReview" class="primary-btn" aria-disabled="true" tabindex="-1">
                                 <span id="reviewButtonLabel">View Documents</span>

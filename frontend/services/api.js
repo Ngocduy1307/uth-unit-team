@@ -1,6 +1,18 @@
-import { getTabToken } from "../auth-config.js?v=20261214c";
+import { getTabAuth, getTabToken } from "../auth-config.js?v=20261214c";
 
 const API_BASE_URL = "http://localhost:8080/api/v1";
+
+export function getTabBankId() {
+    const auth = getTabAuth();
+    return auth?.bankCode || sessionStorage.getItem("finsight_bank_id") || "";
+}
+
+function parseVersionNumber(ifMatch) {
+    if (ifMatch == null || ifMatch === "") return null;
+    const cleaned = String(ifMatch).replaceAll('"', "").trim();
+    const num = Number(cleaned);
+    return Number.isInteger(num) ? num : null;
+}
 
 function withIfMatch(ifMatch) {
     if (ifMatch == null || ifMatch === "") return {};
@@ -8,6 +20,32 @@ function withIfMatch(ifMatch) {
     return {
         "If-Match": value.startsWith('"') ? value : `"${value}"`
     };
+}
+
+export function formatApiError(error, fallback = "Thao tác thất bại.") {
+    const status = error?.status;
+    const msg = String(error?.message || "");
+    const lower = msg.toLowerCase();
+
+    if (status === 403) {
+        if (lower.includes("maker_id") || lower.includes("own dossier") || lower.includes("maker cannot")) {
+            return "Bạn không thể tự duyệt hồ sơ do chính mình tạo (vi phạm nguyên tắc Maker–Checker).";
+        }
+        if (lower.includes("another bank") || lower.includes("bank")) {
+            return "Bạn không có quyền truy cập hồ sơ của ngân hàng khác.";
+        }
+        return msg || "Bạn không có quyền thực hiện thao tác này.";
+    }
+    if (status === 409 || status === 412) {
+        return "Hồ sơ đã được cập nhật bởi người khác hoặc phiên làm việc cũ. Vui lòng tải lại trang.";
+    }
+    if (status === 400) {
+        if (lower.includes("snapshot") || lower.includes("calculation")) {
+            return "Hồ sơ chưa có snapshot tính toán hợp lệ. Vui lòng chạy tính toán (POST /api/v1/dossiers/{id}/calculations) trước khi gửi duyệt.";
+        }
+        return msg || "Dữ liệu không hợp lệ.";
+    }
+    return msg || fallback;
 }
 
 export async function apiRequest(endpoint, options = {}) {
@@ -23,6 +61,11 @@ export async function apiRequest(endpoint, options = {}) {
 
     if (token) {
         headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const bankId = getTabBankId();
+    if (bankId) {
+        headers.set("X-Bank-Id", bankId);
     }
 
     new Headers(options.headers).forEach((value, key) => {
@@ -128,34 +171,52 @@ export function fetchDossierReviewDetail(dossierId) {
 }
 
 export function submitDossier(dossierId, ifMatch = "") {
-    return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/submit`, {
+    const expectedVersion = parseVersionNumber(ifMatch);
+    return apiRequest(`/cases/${encodeURIComponent(dossierId)}/submit-review`, {
         method: "POST",
         headers: withIfMatch(ifMatch),
-        body: JSON.stringify({})
+        body: JSON.stringify(expectedVersion != null ? { expectedVersion } : {})
+    });
+}
+
+export const submitCaseReview = submitDossier;
+
+export function submitCheckerDecision(dossierId, decision, comment = "", ifMatch = "") {
+    const expectedVersion = parseVersionNumber(ifMatch);
+    const body = expectedVersion != null
+        ? { decision, comment, expectedVersion }
+        : { decision, comment };
+    return apiRequest(`/cases/${encodeURIComponent(dossierId)}/checker-decision`, {
+        method: "POST",
+        headers: withIfMatch(ifMatch),
+        body: JSON.stringify(body)
     });
 }
 
 export function approveDossier(dossierId, comment = "", ifMatch = "") {
+    const expectedVersion = parseVersionNumber(ifMatch);
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/approve`, {
         method: "POST",
         headers: withIfMatch(ifMatch),
-        body: JSON.stringify({ comment })
+        body: JSON.stringify(expectedVersion != null ? { comment, expectedVersion } : { comment })
     });
 }
 
 export function rejectDossier(dossierId, comment, ifMatch = "") {
+    const expectedVersion = parseVersionNumber(ifMatch);
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/reject`, {
         method: "POST",
         headers: withIfMatch(ifMatch),
-        body: JSON.stringify({ comment })
+        body: JSON.stringify(expectedVersion != null ? { comment, expectedVersion } : { comment })
     });
 }
 
 export function reopenDossier(dossierId, reason, ifMatch = "") {
+    const expectedVersion = parseVersionNumber(ifMatch);
     return apiRequest(`/dossiers/${encodeURIComponent(dossierId)}/reopen`, {
         method: "POST",
         headers: withIfMatch(ifMatch),
-        body: JSON.stringify({ reason })
+        body: JSON.stringify(expectedVersion != null ? { reason, expectedVersion } : { reason })
     });
 }
 
