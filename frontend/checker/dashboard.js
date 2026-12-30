@@ -2,11 +2,11 @@
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { getCurrentUser } from "../services/checker-api.js";
 import {
-    approveDossier,
     fetchAllDossiers,
     fetchDossierReviewDetail,
     fetchIncomeReconciliation,
-    rejectDossier
+    formatApiError,
+    submitCheckerDecision
 } from "../services/api.js?v=20261214c";
 
 // Overview module (existing dashboard logic).
@@ -15,6 +15,7 @@ let mounted=false;
 let loadTicket=0;
 
 let activeReviewDossierId = null;
+let activeReviewDossierVersion = "";
 let reviewReady = false;
 
 // Called by the authenticated Dashboard shell; binds handlers only once.
@@ -171,6 +172,7 @@ function renderQueue() {
 
 async function openReviewDetail(dossierId) {
     activeReviewDossierId = dossierId;
+    activeReviewDossierVersion = "";
     reviewReady = false;
     document.getElementById("approveDossierBtn").disabled = true;
     document.getElementById("rejectDossierBtn").disabled = true;
@@ -310,6 +312,7 @@ async function openReviewDetail(dossierId) {
 
         const commentInput = document.getElementById("checkerCommentInput");
         commentInput.value = d.checkerComment || "";
+        activeReviewDossierVersion = d.etag ?? d.version ?? "";
         const isPending = d.status === "PENDING_APPROVAL";
         reviewReady = true;
         commentInput.disabled = !isPending;
@@ -336,12 +339,12 @@ async function handleApprove() {
         approveBtn.disabled = true;
         rejectBtn.disabled = true;
         setActionMessage("Đang phê duyệt hồ sơ...");
-        const updated = await approveDossier(activeReviewDossierId, comment);
+        const updated = await submitCheckerDecision(activeReviewDossierId, "APPROVED", comment, activeReviewDossierVersion);
         setActionMessage(`Đã phê duyệt hồ sơ (${updated.status}).`);
         await loadDossiers(true);
         setTimeout(() => document.getElementById("reviewDetailDialog").close(), 600);
     } catch (err) {
-        setActionMessage(`Lỗi phê duyệt: ${err.message}`, true);
+        setActionMessage(formatApiError(err, `Lỗi phê duyệt: ${err.message}`), true);
         approveBtn.disabled = false;
         rejectBtn.disabled = false;
     }
@@ -362,12 +365,12 @@ async function handleReject() {
         approveBtn.disabled = true;
         rejectBtn.disabled = true;
         setActionMessage("Đang trả lại / từ chối hồ sơ...");
-        const updated = await rejectDossier(activeReviewDossierId, comment);
+        const updated = await submitCheckerDecision(activeReviewDossierId, "REJECTED", comment, activeReviewDossierVersion);
         setActionMessage(`Đã trả lại hồ sơ (${updated.status}).`);
         await loadDossiers(true);
         setTimeout(() => document.getElementById("reviewDetailDialog").close(), 600);
     } catch (err) {
-        setActionMessage(`Lỗi từ chối: ${err.message}`, true);
+        setActionMessage(formatApiError(err, `Lỗi từ chối: ${err.message}`), true);
         approveBtn.disabled = false;
         rejectBtn.disabled = false;
     }

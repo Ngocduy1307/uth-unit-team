@@ -1,4 +1,4 @@
-import { apiRequest, submitDossier } from '../services/api.js?v=20261214c';
+import { apiRequest, formatApiError, submitDossier } from '../services/api.js?v=20261214c';
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { getTabAuth } from '../auth-config.js?v=20261214c';
 import { formatCaseId, getDisplayCaseId } from "../services/format.js";
@@ -736,23 +736,30 @@ async function submit() {
         state.dossier = result;
 
         setNotice(
-            'Submitted to Checker successfully. Status: PENDING_APPROVAL.'
+            `Đã gửi duyệt thành công (PENDING_APPROVAL). Analysis Version: ${result.submittedAnalysisVersion ?? 'N/A'}, Frozen At: ${formatDateTime(result.frozenAt)}.`
         );
 
     } catch (error) {
         if (error.status === 403) {
-            const msg = '403 Forbidden: Bạn không có quyền gửi hồ sơ này. Vui lòng kiểm tra lại vai trò Maker.';
+            const msg = formatApiError(error, '403 Forbidden: Bạn không có quyền gửi hồ sơ này.');
             setNotice(msg, true);
             setWarning([msg], {
                 type: 'error',
                 title: '403 Forbidden'
             });
-        } else if (error.status === 412) {
-            const msg = '412 Precondition Failed: Hồ sơ đã bị thay đổi ở phiên khác. Vui lòng tải lại trang trước khi gửi.';
+        } else if (error.status === 409 || error.status === 412) {
+            const msg = formatApiError(error);
             setNotice(msg, true);
             setWarning([msg], {
                 type: 'error',
-                title: '412 Precondition Failed'
+                title: `${error.status} Conflict / Precondition Failed`
+            });
+        } else if (error.status === 400) {
+            const msg = formatApiError(error);
+            setNotice(msg, true);
+            setWarning([msg], {
+                type: 'warning',
+                title: 'Chưa đủ điều kiện gửi duyệt (KAN-311)'
             });
         } else if (error.status >= 500) {
             const msg = `Dịch vụ tính toán/xử lý trình duyệt đang gặp sự cố (${error.status}): ${error.message}`;

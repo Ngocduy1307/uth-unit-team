@@ -50,6 +50,7 @@ export function saveTabAuth(loginData) {
     employeeId: loginData.user?.employeeId || "",
     fullName: loginData.user?.fullName || "",
     userId: loginData.user?.id || "",
+    bankCode: loginData.user?.bankCode || loginData.bankCode || "",
   };
   sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
 }

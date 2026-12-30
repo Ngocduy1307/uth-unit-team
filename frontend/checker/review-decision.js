@@ -1,4 +1,4 @@
-import { apiRequest } from "../services/api.js";
+import { apiRequest, formatApiError, submitCheckerDecision } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
@@ -302,9 +302,8 @@ async function send() {
         }
         message("Submitting decision...");
         attempted=true;
-        await apiRequest("/dossiers/"+encodeURIComponent(action.id)+"/"+action.action, {
-            method:"POST",body:JSON.stringify({comment:action.comment})
-        });
+        const decision = action.action === "approve" ? "APPROVED" : "REJECTED";
+        await submitCheckerDecision(action.id, decision, action.comment, action.version);
         // Always read authoritative status back; do not invent a local success status.
         const updated=await apiRequest("/dossiers/"+encodeURIComponent(action.id));
         if(!updated || updated.id!==action.id) throw new Error("Could not verify the saved case.");
@@ -315,9 +314,16 @@ async function send() {
         message("Decision submitted. Current backend status: "+statusLabel(updated)+".","success");
         await loadReferences(updated,revision);
     } catch(err) {
-        // A transport error can occur after the server commits. Reload before retrying.
-        clear(); selectContext(null); dropdown.value="";
-        message((attempted?"Unable to confirm the decision. Refresh and check the saved case before retrying. ":"Decision was not sent. ")+err.message,"error");
+        if (err.status === 409 || err.status === 412) {
+            clear(); selectContext(null); dropdown.value="";
+            message(formatApiError(err), "error");
+        } else if (err.status === 403 || err.status === 400) {
+            message(formatApiError(err), "error");
+        } else {
+            // A transport error can occur after the server commits. Reload before retrying.
+            clear(); selectContext(null); dropdown.value="";
+            message((attempted?"Unable to confirm the decision. Refresh and check the saved case before retrying. ":"Decision was not sent. ")+err.message,"error");
+        }
     } finally { busy=false; buttons(); }
 }
 async function init() {
