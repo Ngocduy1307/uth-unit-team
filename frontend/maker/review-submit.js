@@ -1,4 +1,4 @@
-import { apiRequest, formatApiError, submitDossier } from '../services/api.js?v=20261214c';
+import { apiRequest, formatApiError, submitDossier, fetchFinancialGateStatus } from '../services/api.js?v=20261214c';
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { getTabAuth } from '../auth-config.js?v=20261214c';
 import { formatCaseId, getDisplayCaseId } from "../services/format.js";
@@ -54,7 +54,11 @@ const state = {
     dossier: null,
     income: null,
     transactions: [],
-    snapshot: null,
+    calculation: null,
+    gate: null,
+    gateMessage: "",
+    submitIssue: null,
+    loading: false,
     documents: null,
     obligations: null,
     calcErrors: [], // Lưu lỗi từ dịch vụ tính toán (KAN-291)
@@ -163,7 +167,11 @@ function clean() {
         'worstResidual',
         'maxDsr',
         'submittedAnalysisVersion',
-        'frozenAt'
+        'frozenAt',
+        'dossierVersion',
+        'calculationVersion',
+        'calculationStatus',
+        'gateStatus'
     ].forEach(id => val(id, 'Not available'));
 
     val('analysisVersion', 'Not available');
@@ -178,6 +186,8 @@ function clean() {
         'A verified financial assessment is not available for this case.'
     );
 
+    val('gateStatus', 'Not available');
+    val('gateDetails', 'Select a case to view the separate V2 formal calculation gate.');
     setWarning([]);
     renderReviewHistory();
 }
@@ -241,6 +251,9 @@ function render() {
     if (!dossier) {
         $('saveDraft').disabled = true;
         $('submitCase').disabled = true;
+        $('makerNotes').disabled = true;
+        $('refreshCase').disabled = state.loading;
+        $('caseSelect').disabled = state.busy || state.cases.length === 0;
 
         setWarning(['Select a case to review.']);
 
@@ -265,18 +278,17 @@ function render() {
     val('createdDate', formatDate(dossier.createdAt));
 
     const income = state.income;
-    const snapshot = state.snapshot;
+    const calc = state.calculation;
     const documents = state.documents;
     const obligations = state.obligations;
 
     // 2. Eligible income & version / frozen metadata
     const eligible =
-        income?.eligibleMonthlyIncome ??
-        snapshot?.eligibleNetIncome;
+        calc?.eligibleNetIncome ?? income?.eligibleMonthlyIncome;
 
     val('eligibleIncome', money(eligible));
 
-    const submittedVer = dossier.submittedAnalysisVersion ?? snapshot?.snapshotVersion;
+    const submittedVer = dossier.submittedAnalysisVersion ?? calc?.analysisVersion;
     const frozenText = dossier.frozenAt
         ? ` • Frozen: ${formatDateTime(dossier.frozenAt)}`
         : '';
@@ -294,38 +306,31 @@ function render() {
             : 'Not available'
     );
     val('frozenAt', formatDateTime(dossier.frozenAt));
+    val('dossierVersion', dossier.version);
+    val('calculationVersion', calc?.dossierVersion);
+    val('calculationStatus', calc?.status);
+    val('gateStatus', state.gate?.decision || 'Not available');
+    val('gateDetails', state.gate ? [
+        'V2 analysis v' + state.gate.analysisVersion,
+        'Formal release: ' + (state.gate.formalReleaseAllowed ? 'Allowed' : 'Not allowed'),
+        ...asArray(state.gate.blockedReasons).map(r => [r.code, r.description, r.requiredAction].filter(Boolean).join(' · ')),
+        ...asArray(state.gate.advisoryWarnings)
+    ].join(' | ') : state.gateMessage || 'No V2 result available.');
 
-    // 3. Financial assessment
-    if (snapshot) {
-        val('livingExpenses', money(snapshot.effectiveLivingExpenses));
-        val('existingDebt', money(snapshot.existingDebtService));
-        val('proposedPayment', money(snapshot.proposedLoanPayment));
-        val('residualCash', money(snapshot.baselineResidual));
-        val('dsrValue', percent(snapshot.baselineDti));
-
-        const residuals = [
-            snapshot.stress1Residual,
-            snapshot.stress2Residual
-        ].filter(v => v != null && Number.isFinite(Number(v)));
-
-        const dtis = [
-            snapshot.stress1Dti,
-            snapshot.stress2Dti
-        ].filter(v => v != null && Number.isFinite(Number(v)));
-
-        val(
-            'worstResidual',
-            residuals.length
-                ? money(Math.min(...residuals.map(Number)))
-                : 'Not available'
-        );
-
-        val(
-            'maxDsr',
-            dtis.length
-                ? percent(Math.max(...dtis.map(Number)))
-                : 'Not available'
-        );
+    // 3. Financial assessment: only stored KAN-209 results for KAN-220 submission.
+    if (calc) {
+        val('livingExpenses', money(calc.effectiveLivingExpenses));
+        val('existingDebt', money(calc.existingDebtService));
+        val('proposedPayment', money(calc.proposedLoanPayment));
+        const base = asArray(calc.scenarios).find(v => v.scenarioType === 'BASE');
+        const stress = asArray(calc.scenarios).filter(v => ['STRESS_1', 'STRESS_2'].includes(v.scenarioType));
+        const ratio = v => v?.adjustedIncome != null && Number(v.adjustedIncome) <= 0 ? 'Không xác định' : percent(v?.dtiQt);
+        val('residualCash', money(base?.residualRt));
+        val('dsrValue', ratio(base));
+        const residuals = stress.map(v => v.residualRt).filter(v => v != null && Number.isFinite(Number(v)));
+        const dtis = stress.filter(v => Number(v.adjustedIncome) > 0).map(v => v.dtiQt).filter(v => v != null && Number.isFinite(Number(v)));
+        val('worstResidual', residuals.length ? money(Math.min(...residuals.map(Number))) : 'Not available');
+        val('maxDsr', dtis.length ? percent(Math.max(...dtis.map(Number))) : stress.some(v => v.adjustedIncome != null && Number(v.adjustedIncome) <= 0) ? 'Không xác định' : 'Not available');
     }
 
     // 4. Document checklist
@@ -344,17 +349,18 @@ function render() {
 
     // 5. Income checklist
     const verifiedMonths = Number(income?.verifiedMonths ?? 0);
-    const requiredMonths = Number(income?.requiredMonths ?? 6);
+    const requiredMonths = Number(income?.requiredMonths ?? 0);
 
     const hasIncome =
-        eligible != null &&
-        Number(eligible) > 0;
+        income?.eligibleMonthlyIncome != null &&
+        Number(income.eligibleMonthlyIncome) > 0;
 
     const completeIncome =
         income != null &&
         hasIncome &&
         requiredMonths > 0 &&
-        verifiedMonths >= requiredMonths;
+        verifiedMonths >= requiredMonths &&
+        income.dmnGateStatus === "READY";
 
     if (completeIncome) {
         setCheck(
@@ -374,50 +380,28 @@ function render() {
     }
 
     // 6. Expenses and liabilities
-    if (snapshot && obligations !== null) {
-        setCheck('expense', 'Review figures', 'amber');
+    if (obligations !== null) {
+        setCheck('expense', 'Records loaded', 'amber');
     } else {
         setCheck('expense', 'Needs review', 'amber');
     }
 
-    // 7. Affordability checklist
-    if (!snapshot) {
-        setCheck('affordability', 'No evaluation', 'amber');
-
-        setPolicy(
-            'Insufficient Evidence',
-            'A saved financial assessment is required before review.'
-        );
+    // 7. Affordability checklist: use the same stored calculation status as the submit API.
+    const currentCalculation = calc && ['VALID','FROZEN'].includes(calc.status) &&
+        calc.stale === false && calc.dossierVersion != null && dossier.version != null &&
+        String(calc.dossierVersion) === String(dossier.version);
+    const frozen = dossier.submittedAnalysisVersion != null &&
+        calc?.analysisVersion === dossier.submittedAnalysisVersion && calc?.status === 'FROZEN';
+    if (!calc) {
+        setCheck('affordability', 'No calculation', 'amber');
+        setPolicy('Calculation required', 'A stored KAN-209 calculation is required for Submit Review.');
     } else {
-        const policy = String(
-            snapshot.policyStatus || ''
-        ).toUpperCase();
-
-        const tone =
-            policy === 'PASS' ? 'green' :
-            policy === 'FAIL' ? 'red' : 'amber';
-
-        setCheck(
-            'affordability',
-            policy || 'Provisional',
-            tone,
-            policy === 'PASS' ? 'circle-check' : 'clock-3'
-        );
-
-        setPolicy(
-            policy === 'PASS'
-                ? 'Policy Met (Provisional)'
-                : policy === 'FAIL'
-                    ? 'Policy Not Met'
-                    : 'Conditional / Provisional',
-
-            snapshot.policyNotes ||
-                (policy === 'PASS'
-                    ? 'Calculated criteria passed. Evidence still requires Maker/Checker verification.'
-                    : 'Review the financial analysis and policy result.'),
-
-            tone
-        );
+        const usable = currentCalculation || frozen;
+        setCheck('affordability', frozen ? 'Frozen' : currentCalculation ? 'Current version' : calc.status || 'Invalid', usable ? 'green' : 'red', usable ? 'circle-check' : 'circle-x');
+        const policy = calc.policyOutcome || 'Not available';
+        setPolicy('Policy outcome: ' + policy,
+            calc.failureReason || (usable ? 'Stored KAN-209 result. Policy outcome is not a Checker decision.' : 'Calculation is stale, failed or does not match the current dossier version. Recalculate before submission.'),
+            usable ? 'amber' : 'red');
     }
 
     // 8. Submission conditions & KAN-291 warning/error summary
@@ -437,31 +421,38 @@ function render() {
     }
     if (!completeIncome) {
         blockers.push(
-            `Thu nhập chưa đủ điều kiện (${verifiedMonths}/${requiredMonths} tháng đã xác minh).`
+            income?.dmnGateMessage || `Thu nhập chưa đủ điều kiện (${verifiedMonths}/${requiredMonths || "—"} tháng đã xác minh).`
         );
     }
-    if (!snapshot) {
-        blockers.push('Chưa có kết quả phân tích khả năng trả nợ (Affordability Snapshot).');
+    if (dossier.version == null) blockers.push('Không có phiên bản hồ sơ để kiểm tra If-Match.');
+    if (!calc) {
+        blockers.push('Chưa có kết quả tính toán KAN-209. Cần kết quả từ API /calculations, không phải Legacy Snapshot.');
+    } else if (!currentCalculation) {
+        blockers.push('Kết quả tính toán chưa hợp lệ hoặc không khớp phiên bản hồ sơ. Cần tính lại trước khi trình duyệt.');
+    }
+    if (calc && !['BASE','STRESS_1','STRESS_2'].every(type => asArray(calc.scenarios).some(v => v.scenarioType === type))) {
+        blockers.push('Kết quả KAN-209 chưa có đủ ba kịch bản.');
     }
     if (obligations === null) {
         blockers.push('Chưa hoàn tất kiểm tra nghĩa vụ nợ và chi phí.');
     }
 
-    $('saveDraft').disabled = state.busy || !editable;
-
-    // Backend remains the final authority.
-    $('submitCase').disabled =
-        state.busy ||
-        !editable ||
-        !completeIncome ||
-        documents === null ||
-        documents.length === 0 ||
-        !snapshot ||
-        obligations === null;
+    $('saveDraft').disabled = state.busy || state.loading || !editable;
+    $('makerNotes').disabled = state.busy || state.loading || !editable;
+    $('caseSelect').disabled = state.busy || state.cases.length === 0;
+    $('refreshCase').disabled = state.busy || state.loading;
+    $('submitCase').disabled = state.busy || state.loading || blockers.length > 0 || state.calcErrors.length > 0 || Boolean(state.submitIssue);
 
     const allIssues = [...state.calcErrors, ...blockers];
 
-    if (state.calcErrors.length > 0) {
+    if (!editable && !state.submitIssue) {
+        setWarning([
+            'Trạng thái hiện tại: ' + dossier.status + '. Hồ sơ chỉ đọc đối với Maker.',
+            ...state.calcErrors
+        ], {type: 'warning', title: 'Hồ sơ không mở cho trình duyệt'});
+    } else if (state.submitIssue) {
+        setWarning([state.submitIssue, ...allIssues], {type: 'error', title: 'Trình duyệt chưa được xác nhận — Refresh để kiểm tra lại'});
+    } else if (state.calcErrors.length > 0) {
         setWarning(allIssues, {
             type: 'error',
             title: 'Lỗi dịch vụ tính toán — Vui lòng thử lại trước khi trình duyệt'
@@ -551,7 +542,11 @@ async function loadCase(id) {
     state.dossier = null;
     state.income = null;
     state.transactions = [];
-    state.snapshot = null;
+    state.calculation = null;
+    state.gate = null;
+    state.gateMessage = '';
+    state.submitIssue = null;
+    state.loading = Boolean(id);
     state.documents = null;
     state.obligations = null;
     state.calcErrors = [];
@@ -559,8 +554,13 @@ async function loadCase(id) {
 
     $('submitCase').disabled = true;
     $('saveDraft').disabled = true;
+    $('refreshCase').disabled = Boolean(id);
+    $('makerNotes').disabled = true;
+    $('makerNotes').value = '';
+    render();
 
     if (!id) {
+        document.querySelector('.review-content')?.classList.remove('is-loading');
         render();
         return;
     }
@@ -572,74 +572,64 @@ async function loadCase(id) {
 
     const results = await Promise.allSettled([
         apiRequest(`${path}/review-detail`),
-        apiRequest(`${path}/snapshots`),
+        apiRequest(`${path}/calculations`),
         apiRequest(`${path}/documents`),
-        apiRequest(`${path}/obligations`)
+        apiRequest(`${path}/obligations/summary`),
+        fetchFinancialGateStatus(id)
     ]);
 
     if (currentRequest !== state.requestId) return;
 
-    const [review, snapshot, docs, debts] = results;
+    const [review, calculations, docs, debts, gate] = results;
+    state.loading = false;
+    document.querySelector('.review-content')?.classList.remove('is-loading');
+    $('refreshCase').disabled = false;
 
-    state.calcErrors = [];
-
-    if (snapshot.status === 'rejected') {
-        state.calcErrors.push(
-            `Dịch vụ tính toán tài chính (Snapshots) báo lỗi: ${snapshot.reason?.message || 'Không phản hồi'}`
-        );
-    }
-    if (docs.status === 'rejected') {
-        state.calcErrors.push(
-            `Không thể kiểm tra danh sách chứng từ: ${docs.reason?.message || 'Lỗi dịch vụ'}`
-        );
-    }
-    if (debts.status === 'rejected') {
-        state.calcErrors.push(
-            `Không thể tải nghĩa vụ nợ (Obligations): ${debts.reason?.message || 'Lỗi dịch vụ'}`
-        );
-    }
-
-    // Review detail contains dossier, incomeSummary and transactions.
-    if (
-        review.status !== 'fulfilled' ||
-        !review.value ||
-        !review.value.dossier
-    ) {
-        const msg = `Unable to load review detail: ${
-            review.reason?.message || 'Invalid response'
-        }`;
+    const list = value => Array.isArray(value) && value.every(item => item && typeof item === 'object' && !Array.isArray(item));
+    const reviewData = review.status === 'fulfilled' ? review.value : null;
+    if (reviewData?.dossier?.id !== id) {
+        const msg = 'Unable to load review detail: ' + (review.reason?.message || 'Invalid dossier response');
         setNotice(msg, true);
-        state.calcErrors.unshift(msg);
+        state.calcErrors.push(msg);
         render();
         return;
     }
+    state.dossier = reviewData.dossier;
+    state.income = reviewData.incomeSummary?.dossierId === id ? reviewData.incomeSummary : null;
+    state.transactions = asArray(reviewData.transactions);
+    state.reviewHistory = asArray(reviewData.reviewHistory);
+    if (!state.income) state.calcErrors.push('Không thể xác minh dữ liệu thu nhập của hồ sơ.');
 
-    const detail = review.value;
+    if (calculations.status === 'fulfilled' && list(calculations.value) &&
+        calculations.value.every(c => c.dossierId === id && Number.isInteger(c.analysisVersion))) {
+        const rows = [...calculations.value].sort((a,b) => b.analysisVersion - a.analysisVersion);
+        state.calculation = state.dossier.submittedAnalysisVersion != null &&
+            !['DRAFT','REJECTED','REOPENED'].includes(state.dossier.status)
+            ? rows.find(c => c.analysisVersion === state.dossier.submittedAnalysisVersion) || null
+            : rows[0] || null;
+    } else state.calcErrors.push('Không thể tải kết quả KAN-209: ' + (calculations.reason?.message || 'Invalid response'));
 
-    state.dossier = detail.dossier;
-    state.income = detail.incomeSummary || null;
-    state.transactions = asArray(detail.transactions);
-    state.reviewHistory = asArray(detail.reviewHistory);
+    state.documents = docs.status === 'fulfilled' && list(docs.value) ? docs.value : null;
+    if (state.documents === null) state.calcErrors.push('Không thể kiểm tra chứng từ: ' + (docs.reason?.message || 'Invalid response'));
 
-    const snapshotRows =
-        snapshot.status === 'fulfilled' && Array.isArray(snapshot.value)
-            ? snapshot.value
-            : [];
+    const summary = debts.status === 'fulfilled' ? debts.value : null;
+    if (summary?.dossierId === id && summary.dossierVersion != null &&
+        state.dossier.version != null && String(summary.dossierVersion) === String(state.dossier.version) &&
+        ['expenses','debts','payrollDeductions','repaymentSchedules'].every(key => list(summary[key]))) {
+        state.obligations = summary;
+    } else state.calcErrors.push('Không thể xác minh chi phí và nghĩa vụ nợ đúng phiên bản hồ sơ: ' + (debts.reason?.message || 'Invalid response or version mismatch'));
 
-    state.snapshot = snapshotRows[0] || null;
+    // KAN-417 V2 gate is separate from KAN-220, whose Backend freezes KAN-209.
+    // Do not conflate version IDs or require a V2 snapshot for the KAN-220 submission endpoint.
+    if (gate.status === 'fulfilled' && gate.value?.dossierId === id &&
+        Number.isInteger(gate.value.analysisVersion) && typeof gate.value.formalReleaseAllowed === 'boolean') {
+        state.gate = gate.value;
+    } else {
+        state.gateMessage = gate.reason?.status === 404 ? 'No V2 formal gate result for this case.' :
+            'V2 formal gate unavailable: ' + (gate.reason?.message || 'Invalid response');
+    }
 
-    state.documents =
-        docs.status === 'fulfilled' && Array.isArray(docs.value)
-            ? docs.value
-            : null;
-
-    state.obligations =
-        debts.status === 'fulfilled' && Array.isArray(debts.value)
-            ? debts.value
-            : null;
-
-    $('makerNotes').value =
-        localStorage.getItem(noteKey(id)) || '';
+    try { $('makerNotes').value = localStorage.getItem(noteKey(id)) || ''; } catch { $('makerNotes').value = ''; }
 
     updateCounter();
 
@@ -655,17 +645,9 @@ async function loadCase(id) {
             $(`${section}Link`).href = caseUrl(pages[index]);
         });
 
-    const failed = [
-        snapshot,
-        docs,
-        debts
-    ].filter(item => item.status === 'rejected').length;
-
-    setNotice(
-        failed
-            ? `${failed} section(s) could not be loaded. Missing information is not treated as zero.`
-            : 'Case information loaded from Backend.'
-    );
+    setNotice(state.calcErrors.length
+        ? 'Some required information could not be verified. Refresh to retry.'
+        : 'Case information loaded from Backend.');
     document.querySelector('.review-content')?.classList.remove('is-loading');
     render();
 }
@@ -719,14 +701,21 @@ async function submit() {
     state.busy = true;
     render();
 
-    const ifMatch = dossier.etag ?? dossier.version ?? '';
+    const ifMatch = dossier.etag ?? dossier.version;
 
     try {
+        const latest = await apiRequest('/dossiers/' + encodeURIComponent(dossier.id) + '/calculations/latest');
+        if (latest?.dossierId !== dossier.id || latest.analysisVersion !== state.calculation?.analysisVersion ||
+            latest.stale !== false || !['VALID','FROZEN'].includes(latest.status) ||
+            String(latest.dossierVersion) !== String(dossier.version)) {
+            throw new Error('Calculation version changed. Refresh and review before submitting.');
+        }
         const result = await submitDossier(dossier.id, ifMatch);
 
         if (
-            String(result?.status || '').toUpperCase() !==
-            'PENDING_APPROVAL'
+            result?.id !== dossier.id ||
+            String(result?.status || '').toUpperCase() !== 'PENDING_APPROVAL' ||
+            result.submittedAnalysisVersion !== state.calculation?.analysisVersion || !result.frozenAt
         ) {
             throw new Error(
                 'Submission response did not confirm PENDING_APPROVAL. Refresh and verify the case status.'
@@ -734,12 +723,14 @@ async function submit() {
         }
 
         state.dossier = result;
+        state.calculation = {...latest, status: "FROZEN"};
 
         setNotice(
             `Đã gửi duyệt thành công (PENDING_APPROVAL). Analysis Version: ${result.submittedAnalysisVersion ?? 'N/A'}, Frozen At: ${formatDateTime(result.frozenAt)}.`
         );
 
     } catch (error) {
+        state.submitIssue = formatApiError(error, 'Submission could not be confirmed. Refresh before retrying.');
         if (error.status === 403) {
             const msg = formatApiError(error, '403 Forbidden: Bạn không có quyền gửi hồ sơ này.');
             setNotice(msg, true);
@@ -812,6 +803,7 @@ async function init() {
 
     $('saveDraft').addEventListener('click', saveNotes);
     $('submitCase').addEventListener('click', submit);
+    $('refreshCase').addEventListener('click', () => loadCase($('caseSelect').value));
 
     await loadCases();
 }
