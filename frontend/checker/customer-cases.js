@@ -81,7 +81,7 @@ function mapDossier(item) {
             item.applicationId || item.id,
 
         customer:
-            item.applicantName || "Unknown",
+            item.applicantId || "—",
 
         maker:
             item.makerId || "Unavailable",

@@ -116,7 +116,7 @@ function appendRow(tbody, cells) {
 function caseCell(d) {
     const el = document.createElement("div");
     const first = document.createElement("strong"); first.textContent = caseId(d);
-    const second = document.createElement("div"); second.className = "wf-note"; second.textContent = value(d.applicantName);
+    const second = document.createElement("div"); second.className = "wf-note"; second.textContent = value(d.applicantId);
     el.append(first,second); return el;
 }
 function caseLink(d, page="review-decision.html", label="View") {
@@ -162,7 +162,7 @@ function clear() {
 }
 function render(d) {
     current = d;
-    put("caseId",caseId(d)); put("customerName",d.applicantName); put("makerId",d.makerId);
+    put("caseId",caseId(d)); put("customerName",d.applicantId); put("makerId",d.makerId);
     put("assignedChecker",d.checkerId); put("version",version(d)); put("caseStatus",statusLabel(d));
     $("caseStatus").className = "wf-badge "+group(d);
     put("submittedAt",date(d.submittedAt)); put("reviewedAt",date(d.reviewedAt)); put("recordedComment",d.checkerComment);
@@ -273,7 +273,7 @@ async function loadList() {
     try {
         list=(await dossiers()).filter(d=>status(d)!=="DRAFT");
         dropdown.replaceChildren(new Option("Select a case",""));
-        for(const d of list) dropdown.add(new Option([caseId(d),d.applicantName,statusLabel(d)].filter(Boolean).join(" · "),d.id));
+        for(const d of list) dropdown.add(new Option([caseId(d),d.applicantId,statusLabel(d)].filter(Boolean).join(" · "),d.id));
         busy=false; buttons();
         if(previous.id && list.some(d=>d.id===previous.id)) { dropdown.value=previous.id; await loadCase(previous.id,previous.version); }
         else { selectContext(null); message(list.length?"Select a case to review.":"No submitted cases available."); }
@@ -309,7 +309,7 @@ async function send() {
         if(!updated || updated.id!==action.id) throw new Error("Could not verify the saved case.");
         comment.value=""; checked.checked=false; render(updated); selectContext(updated);
         const option=[...dropdown.options].find(o=>o.value===updated.id);
-        if(option) option.textContent=[caseId(updated),updated.applicantName,statusLabel(updated)].filter(Boolean).join(" · ");
+        if(option) option.textContent=[caseId(updated),updated.applicantId,statusLabel(updated)].filter(Boolean).join(" · ");
         put("documentCount",EMPTY); resetReferences();
         message("Decision submitted. Current backend status: "+statusLabel(updated)+".","success");
         await loadReferences(updated,revision);

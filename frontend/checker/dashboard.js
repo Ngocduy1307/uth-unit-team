@@ -148,7 +148,7 @@ function renderQueue() {
         const strong = document.createElement("strong");
         strong.textContent = d.applicationId || d.id;
         const small = document.createElement("small");
-        small.textContent = `${d.applicantName || "N/A"} · ${formatMoney(d.declaredMonthlyIncome)}`;
+        small.textContent = `${d.applicantId || "N/A"} · ${formatMoney(d.declaredMonthlyIncome)}`;
         caseCell.append(strong, small);
 
         row.insertCell().textContent = d.makerId || "--";
@@ -206,8 +206,8 @@ async function openReviewDetail(dossierId) {
         const metaGrid = document.getElementById("reviewMetaGrid");
         metaGrid.replaceChildren();
         const metaItems = [
-            ["Khách hàng", d.applicantName || "-"],
-            ["CCCD / Applicant ID", d.applicantId || "-"],
+
+            ["Applicant ID", d.applicantId || "-"],
             ["Maker", d.makerId || "-"],
             ["Thu nhập khai báo", formatMoney(d.declaredMonthlyIncome)],
             ["Khoản vay đề xuất", `${formatMoney(d.requestedAmount)} (${d.requestedTenorMonths || "-"} tháng)`],

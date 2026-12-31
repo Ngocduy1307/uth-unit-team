@@ -76,7 +76,7 @@ function appendRow(tbody,cells) {
 function caseCell(d) {
     const el=document.createElement("div");
     const first=document.createElement("strong");first.textContent=caseId(d);
-    const second=document.createElement("div");second.className="wf-note";second.textContent=value(d.applicantName);
+    const second=document.createElement("div");second.className="wf-note";second.textContent=value(d.applicantId);
     el.append(first,second);return el;
 }
 function caseLink(d) {
@@ -134,7 +134,7 @@ function render(){
     const from=$("fromDate").value,to=$("toDate").value;
     if(from&&to&&from>to){emptyRow(tbody,7,"Invalid date range.");put("resultCount","Start date must not exceed end date.");return;}
     const results=reviewed.filter(({d,event})=>{
-        const searchable=normalize([d.id,caseId(d),d.applicantName,event.actorId,event.actorRole,event.action,event.note].filter(Boolean).join(" "));
+        const searchable=normalize([d.id,caseId(d),d.applicantId,event.actorId,event.actorRole,event.action,event.note].filter(Boolean).join(" "));
         const action=String(event.action??"").trim(),day=dateKey(event.timestamp);
         return (!q||searchable.includes(q))&&(!filter||filter===(action?"action:"+action:"missing"))&&
             (!from||(day&&day>=from))&&(!to||(day&&day<=to));
