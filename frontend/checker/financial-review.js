@@ -46,7 +46,7 @@ function money(value) {
     if (!validNumber(value)) return "—";
 
     return new Intl.NumberFormat("en-US", {
-        maximumFractionDigits: 2
+        maximumFractionDigits: 0
     }).format(Number(value));
 }
 
@@ -351,7 +351,7 @@ async function loadCaseOptions() {
             .forEach(item => {
                 const name = [
                     item.applicationId || item.id,
-                    item.applicantName
+                    item.applicantId
                 ].filter(Boolean).join(" - ");
 
                 select.add(new Option(name, item.id));
@@ -385,7 +385,7 @@ function renderCase(dossier) {
 
     setText(
         "customerName",
-        dossier.applicantName
+        dossier.applicantId
     );
 
     setText(
@@ -454,7 +454,10 @@ function renderMonthlyIncome(items) {
         section.style.marginTop = "24px";
 
         const title = document.createElement("h3");
-        title.textContent = "Monthly Income Ledger";
+        title.textContent = "Monthly Income Ledger (Backend)";
+        const coverage = document.createElement("p");
+        coverage.id = "ledgerCoverage";
+        coverage.className = "fr-hint";
 
         const reference = el("incomeBody")?.closest("table");
         const wrapper = document.createElement("div");
@@ -479,7 +482,7 @@ function renderMonthlyIncome(items) {
         body.id = "monthlyIncomeBody";
 
         wrapper.append(table);
-        section.append(title, wrapper);
+        section.append(title, coverage, wrapper);
         tab.append(section);
     }
 
@@ -487,6 +490,7 @@ function renderMonthlyIncome(items) {
         ? [...items].sort((a, b) => String(a?.month || "").localeCompare(String(b?.month || "")))
         : null;
 
+    setText("ledgerCoverage", sorted ? sorted.length + " month(s) returned by the Backend. Missing periods are not filled with zero." : "Monthly ledger unavailable.");
     renderRows("monthlyIncomeBody", sorted, 3, item => [
         item.month,
         currency(item.eligibleAmount),
@@ -823,19 +827,30 @@ async function loadFinancialData() {
 
         const base = "/dossiers/" + encodeURIComponent(caseId);
         const results = await Promise.allSettled([
-            fetchIncomeSummary(caseId),
+            fetchIncomeSummary(caseId).then(data =>
+                validateDossierPayload(data, caseId, ["monthlyBreakdown","incomeSources"])
+            ),
 
-            fetchIncomeReconciliation(caseId),
+            fetchIncomeReconciliation(caseId).then(data =>
+                validateDossierPayload(data, caseId, ["payrollRecords","bankCredits"])
+            ),
 
-            fetchObligations(caseId),
+            fetchObligations(caseId).then(data => {
+                if (!validList(data)) throw new Error("Invalid legacy obligations response.");
+                return data;
+            }),
             apiRequest(base + "/income-sources/matching").then(data => {
                 validateDossierPayload(data, caseId, ["matched","unmatchedPayroll","unmatchedBankCredits"]);
                 if (typeof data.matchingReady !== "boolean") throw new Error("Invalid matching readiness");
                 return data;
             }),
-            apiRequest(base + "/obligations/summary").then(data =>
-                validateDossierPayload(data, caseId, ["expenses","debts","payrollDeductions","repaymentSchedules"])
-            )
+            apiRequest(base + "/obligations/summary").then(data => {
+                    validateDossierPayload(data, caseId, ["expenses","debts","payrollDeductions","repaymentSchedules"]);
+                    if (data.dossierVersion == null || String(data.dossierVersion) !== String(dossier.version)) {
+                        throw new Error("Financial records do not match the selected dossier version.");
+                    }
+                    return data;
+                })
         ]);
 
         // Detect changes to the dossier during loading.
@@ -875,13 +890,9 @@ async function loadFinancialData() {
         const obligationData = summary.status === "fulfilled" ? summary.value : null;
         renderObligationSummary(obligationData);
         renderLegacyObligations(obligations.status === "fulfilled" ? obligations.value : null);
-        if (obligationData?.dossierVersion != null && dossier.version != null &&
-            String(obligationData.dossierVersion) !== String(dossier.version)) {
-            setText("obligationsMessage", "Source dossier version differs from the current dossier version. Verify before using these records.");
-        }
-
-        const failed = results.filter(
-            result => result.status === "rejected"
+        const names = ["Income ledger", "Income reconciliation", "Legacy obligations", "Income matching", "Expense and debt register"];
+        const failed = results.flatMap((result, index) =>
+            result.status === "rejected" ? [{ name: names[index], reason: result.reason }] : []
         );
 
         if (failed.length) {
@@ -890,7 +901,7 @@ async function loadFinancialData() {
             });
 
             message(
-                "Some financial information could not be loaded.",
+                "Unable to load: " + failed.map(result => result.name + (result.reason?.status ? " (HTTP " + result.reason.status + ")" : "")).join(" · ") + ". Refresh to retry.",
                 "warning"
             );
 

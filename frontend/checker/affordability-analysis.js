@@ -160,7 +160,7 @@ function renderCaseOptions() {
     cases.forEach(item => {
         const label =
             `${item.applicationId || item.id} — ` +
-            `${item.applicantName || "Unknown customer"}`;
+            `${item.applicantId || "—"}`;
 
         select.add(new Option(label, item.id));
     });
@@ -219,7 +219,7 @@ function updateCaseContext(item) {
 
 function renderCaseInfo(item) {
     setText("caseId", item?.applicationId || item?.id);
-    setText("customerName", item?.applicantName);
+    setText("customerName", item?.applicantId);
 
     setText(
         "caseStatus",
@@ -408,7 +408,7 @@ async function showVersion(){
         setText("explanationText",e.renderedNarrative||[e.incomeBridgeSection,e.excludedItemsSection,e.liabilityAndEvidenceGapsSection,e.scenarioNarrativeSection,e.complianceNotice].filter(Boolean).join("\n\n")||"No narrative returned.");
     }else setText("explanationMessage","Explanation unavailable or does not match the selected snapshot.");
 }
-async function loadAnalysis(id){
+async function loadAnalysis(id, autoSelect=false){
     const ticket=++requestId;
     ++selectionId;
     activeSource=$("sourceSelect").value;
@@ -420,7 +420,22 @@ async function loadAnalysis(id){
     if(!selectedCase){showMessage(cases.length?"Select a case to view affordability results.":"No submitted cases available.");return;}
     showMessage("Loading affordability results...");
     try{
-        const list=await getVersions(id,activeSource);
+        let list=await getVersions(id,activeSource);
+        if(ticket!==requestId)return;
+        // On initial case load only, look for another stored source if the selected source is empty.
+        // Explicit source changes never fall back, and failed requests are never treated as empty.
+        if(autoSelect && !list.length){
+            for(const source of ["v2","calculations","snapshots"].filter(s=>s!==activeSource)){
+                const alternative=await getVersions(id,source);
+                if(ticket!==requestId)return;
+                if(alternative.length){
+                    activeSource=source;
+                    $("sourceSelect").value=source;
+                    list=alternative;
+                    break;
+                }
+            }
+        }
         if(ticket!==requestId)return;
         versions=list;
         if(!list.length){setText("sourceMessage","No versions returned for this source.");showMessage("No stored results in this source.");return;}
@@ -434,7 +449,7 @@ async function loadAnalysis(id){
     }catch(error){
         if(ticket!==requestId)return;
         console.error("Affordability error:",error);
-        setText("sourceMessage","Selected source unavailable. Choose another source or refresh.");
+        setText("sourceMessage","Unable to load stored results: "+(error.status?"HTTP "+error.status:error.message)+". Choose another source or refresh.");
         showMessage("Unable to load affordability results. Please refresh.",true);
     }
 }
@@ -477,7 +492,7 @@ async function loadCases() {
 
         $("caseSelect").value = exists ? previousId : "";
 
-        await loadAnalysis($("caseSelect").value);
+        await loadAnalysis($("caseSelect").value,true);
 
     } catch (error) {
         console.error("Unable to load cases:", error);
@@ -510,7 +525,7 @@ async function initializePage() {
     window.lucide?.createIcons();
 
     $("caseSelect").addEventListener("change", event => {
-        loadAnalysis(event.target.value);
+        loadAnalysis(event.target.value,true);
     });
 
     $("refreshBtn").addEventListener("click", loadCases);

@@ -118,14 +118,31 @@ function showStoredResult() {
     const item=resultVersions.find(v=>String(resultVersion(v,source))===$("resultVersion").value);
     renderScenarioWorkspace($("scenarioWorkspace"),item||null,source);
 }
-async function loadStoredResults(id) {
+async function loadStoredResults(id, autoSelect=false) {
     resetResults(id?"Loading stored results…":"Select a case to load stored results.");
     if(!id)return;
-    const ticket=resultRequest,source=$("resultSource").value;
+    const ticket=resultRequest;
+    let source=$("resultSource").value;
     try{
-        const list=await apiRequest(resultPath(id,source));
+        const read = async selected => {
+            const data = await apiRequest(resultPath(id,selected));
+            if(!Array.isArray(data)||data.some(v=>!v||String(v.dossierId)!==String(id)||resultVersion(v,selected)==null||!Number.isInteger(Number(resultVersion(v,selected)))))throw new Error("Invalid stored result response.");
+            return data;
+        };
+        let list=await read(source);
         if(ticket!==resultRequest||activeDossierId!==id)return;
-        if(!Array.isArray(list)||list.some(v=>!v||String(v.dossierId)!==String(id)||resultVersion(v,source)==null||!Number.isInteger(Number(resultVersion(v,source)))))throw new Error("Invalid stored result response.");
+        if(autoSelect && !list.length){
+            for(const candidate of ["v2","calculations","snapshots"].filter(s=>s!==source)){
+                const alternative=await read(candidate);
+                if(ticket!==resultRequest||activeDossierId!==id)return;
+                if(alternative.length){
+                    source=candidate;
+                    $("resultSource").value=candidate;
+                    list=alternative;
+                    break;
+                }
+            }
+        }
         resultVersions=[...list].sort((a,b)=>Number(resultVersion(b,source))-Number(resultVersion(a,source)));
         if(!list.length){$("resultMessage").textContent="No stored results in this source.";return;}
         const select=$("resultVersion");select.replaceChildren();
@@ -147,7 +164,7 @@ async function loadCase(id) {
     if(!id){notify("Select a case.");return;}
     $("reviewSubmitLink").href="./review-submit.html?dossierId="+encodeURIComponent(id);
     notify("Loading case details, obligations and assessment snapshots...");
-    const storedRequest=loadStoredResults(id);
+    const storedRequest=loadStoredResults(id,true);
     try {
         const [detail, obligations, snapshots] = await Promise.all([
             apiRequest("/dossiers/"+encodeURIComponent(id)+"/review-detail"),
