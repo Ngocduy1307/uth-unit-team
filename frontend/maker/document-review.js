@@ -137,38 +137,40 @@ function row(label, value, confidence = "—") {
 }
 
 // Gắn event cho 2 modal (gọi 1 lần ở cuối file hoặc trong init())
-$("closeEditModal")?.addEventListener("click", () => $("editFieldModal").close());
-$("cancelEditField")?.addEventListener("click", () => $("editFieldModal").close());
-$("closeHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
-$("doneHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
+function bindFieldModals() {
+    $("closeEditModal")?.addEventListener("click", () => $("editFieldModal").close());
+    $("cancelEditField")?.addEventListener("click", () => $("editFieldModal").close());
+    $("closeHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
+    $("doneHistoryModal")?.addEventListener("click", () => $("fieldHistoryModal").close());
 
-$("editFieldForm")?.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!editingContext) return;
+    $("editFieldForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!editingContext) return;
 
-    const newValue = $("editNewValue").value; // Giữ nguyên string để không mất số 0 đầu
-    const reason = $("editReason").value.trim();
+        const newValue = $("editNewValue").value; // Giữ nguyên string để không mất số 0 đầu
+        const reason = $("editReason").value.trim();
 
-    if (!reason) {
-        $("editFieldError").textContent = "Reason for change is required.";
-        $("editFieldError").hidden = false;
-        return;
-    }
+        if (!reason) {
+            $("editFieldError").textContent = "Reason for change is required.";
+            $("editFieldError").hidden = false;
+            return;
+        }
 
-    const { docId, fieldKey, currentValue } = editingContext;
-    const history = loadFieldHistory(docId, fieldKey);
-    history.push({
-        timestamp: new Date().toISOString(),
-        actor: getTabAuth()?.employeeId || "Maker",
-        previousValue: currentValue,
-        newValue,
-        reason
+        const { docId, fieldKey, currentValue } = editingContext;
+        const history = loadFieldHistory(docId, fieldKey);
+        history.push({
+            timestamp: new Date().toISOString(),
+            actor: getTabAuth()?.employeeId || "Maker",
+            previousValue: currentValue,
+            newValue,
+            reason
+        });
+        saveFieldHistory(docId, fieldKey, history);
+
+        $("editFieldModal").close();
+        loadDocument();
     });
-    saveFieldHistory(docId, fieldKey, history);
-
-    $("editFieldModal").close();
-    loadDocument();
-});
+}
 
 function validationStatus(evidenceData) {
     const el = $("validationStatus");
@@ -318,7 +320,8 @@ async function loadDocument() {
 }
 
 async function init() {
-    if (requireRole("maker") === false) return;
+    if (!await requireRole("maker")) return;
+    bindFieldModals();
     $("employee").textContent = getTabAuth()?.employeeId || "Maker";
     window.lucide?.createIcons();
     $("caseSelect").addEventListener("change", loadCase);

@@ -1,4 +1,5 @@
 import { apiRequest, fetchDossierReviewHistory, reopenDossier, formatApiError } from '../services/api.js';
+import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
 const $ = id => document.getElementById(id);
 
@@ -62,9 +63,9 @@ const date = v => {if(!v)return '—';
     return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('vi-VN');
 };
 
-let cases=[], page=1, loading=false, error='', request=0, makerId='', reopening=false;
+let cases=[], page=1, loading=false, error='', request=0, makerIds=new Set(), reopening=false;
 const ownerKey = v => String(v ?? '').trim().toLowerCase();
-const isOwnCase = c => !!makerId && ownerKey(c?.makerId) === makerId;
+const isOwnCase = c => makerIds.has(ownerKey(c?.makerId));
 const rawStatus = c => String(c?.status ?? '').trim().toUpperCase();
 
 const pageSize=7;
@@ -99,8 +100,9 @@ async function load(){
     render();
     try{
         const user = await apiRequest('/auth/me');
-        makerId = ownerKey(user?.id);
-        if (!makerId) throw new Error('Maker identity is unavailable. Please sign in again.');
+        // The backend may store the authenticated user ID on create and employee ID on submit.
+        makerIds = new Set([user?.id, user?.employeeId].map(ownerKey).filter(Boolean));
+        if (!makerIds.size) throw new Error('Maker identity is unavailable. Please sign in again.');
         const data = await apiRequest('/dossiers');
         if(!Array.isArray(data))
             throw new Error('Unexpected API response');
@@ -409,14 +411,18 @@ async function openCase(item){
                     $('dialogBody').textContent='Unable to load case details: '+e.message;
                 }
 }
-$('search').addEventListener('input',()=>{page=1;render();});
-$('status').addEventListener('change',()=>{page=1;render();});
-$('retry').addEventListener('click',load);
-for(const id of ['closeIcon','closeDialog'])
-    $(id).addEventListener('click',()=>{if (!reopening) $('caseDialog').close();});
-$('caseDialog').addEventListener('cancel', event => { if (reopening) event.preventDefault(); });
-$('caseDialog').addEventListener('close',()=>request++);
-filters();
-window.lucide?.createIcons();
-load();
-$('assessmentFilter').addEventListener('change', () => { page = 1; render(); });
+async function init() {
+    if (!await requireRole("maker")) return;
+    $('search').addEventListener('input',()=>{page=1;render();});
+    $('status').addEventListener('change',()=>{page=1;render();});
+    $('retry').addEventListener('click',load);
+    for(const id of ['closeIcon','closeDialog'])
+        $(id).addEventListener('click',()=>{if (!reopening) $('caseDialog').close();});
+    $('caseDialog').addEventListener('cancel', event => { if (reopening) event.preventDefault(); });
+    $('caseDialog').addEventListener('close',()=>request++);
+    filters();
+    window.lucide?.createIcons();
+    $('assessmentFilter').addEventListener('change', () => { page = 1; render(); });
+    await load();
+}
+init();
