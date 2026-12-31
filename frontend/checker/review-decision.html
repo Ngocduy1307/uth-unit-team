@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./review-decision.css?v=20261225">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261216-final" defer></script>
-    <script type="module" src="./review-decision.js?v=20261225"></script>
+    <script type="module" src="./review-decision.js?v=kan349"></script>
     <link rel="stylesheet" href="./checker-header.css?v=1">
 </head>
 <body>
@@ -37,6 +37,8 @@
                         <div><dt>Assigned Checker</dt><dd id="assignedChecker">—</dd></div>
                         <div><dt>Version</dt><dd id="version">—</dd></div>
                         <div><dt>Current Status</dt><dd><span class="wf-badge" id="caseStatus">—</span></dd></div>
+                        <div><dt>Submitted Analysis Version</dt><dd id="submittedVersion">—</dd></div>
+                        <div><dt>Frozen At</dt><dd id="frozenAt">—</dd></div>
                         <div><dt>Submitted At</dt><dd id="submittedAt">—</dd></div>
                         <div><dt>Reviewed At</dt><dd id="reviewedAt">—</dd></div>
                     </dl>
@@ -54,19 +56,24 @@
                     <p class="wf-note">Review detail: <strong id="detailStatus">—</strong></p>
                     <p class="wf-note">Statement transactions: <strong id="transactionCount">—</strong></p>
                     <p class="wf-note">Income gate: <strong id="incomeGate">—</strong></p>
+                    <p class="wf-note">Verified months: <strong id="verifiedMonths">—</strong></p>
+                    <p class="wf-note">Eligible income: <strong id="eligibleIncome">—</strong></p>
+                    <p class="wf-note">Recorded monthly expenses: <strong id="recordedExpenses">—</strong></p>
+                    <p class="wf-note">Recorded monthly debt payments: <strong id="recordedDebt">—</strong></p>
+                    <p class="wf-note">Reviewer independence: <strong id="independenceStatus">—</strong></p>
                 </section>
             </div>
             <section class="wf-card">
                 <h2><i data-lucide="shield-check"></i> Calculation References</h2>
                 <div class="wf-grid wf-calc-grid">
-                    <div class="wf-reference"><h3>KAN-209 latest calculation</h3>
+                    <div class="wf-reference"><h3>KAN-209 submitted calculation</h3>
                         <dl class="wf-info">
                             <div><dt>Analysis version</dt><dd id="calcVersion">—</dd></div>
                             <div><dt>Source dossier version</dt><dd id="calcDossierVersion">—</dd></div>
                             <div><dt>Policy version</dt><dd id="calcPolicyVersion">—</dd></div>
                             <div><dt>Calculation status</dt><dd id="calcStatus">—</dd></div>
                             <div><dt>Policy outcome</dt><dd id="calcOutcome">—</dd></div>
-                            <div><dt>Stale</dt><dd id="calcStale">—</dd></div>
+                            <div><dt>Backend stale flag</dt><dd id="calcStale">—</dd></div>
                         </dl>
                         <p id="calcMessage" class="wf-note">Select a case.</p>
                     </div>
@@ -83,7 +90,11 @@
                     </div>
                 </div>
                 <p class="wf-note">Calculation versions and dossier versions are separate. The formal calculation gate is not a credit decision. Backend workflow validation remains authoritative.</p>
-                <h3 class="wf-subhead">Recorded blocking reasons and warnings</h3>
+                <h3 class="wf-subhead">Submitted scenarios (KAN-209)</h3>
+                <div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>Scenario</th><th>Residual (VND)</th><th>DTI</th><th>Policy status</th></tr></thead><tbody id="scenarioRows"><tr><td colspan="4" class="wf-empty">Select a case.</td></tr></tbody></table></div>
+                <h3 class="wf-subhead">Material Review Checklist</h3>
+                <div class="wf-reference-text" id="materialReview" role="status">Select a case.</div>
+                <h3 class="wf-subhead">Recorded blocking reasons and warnings (V2)</h3>
                 <div class="wf-reference-text" id="gateReasons">—</div>
                 <details class="wf-explanation"><summary>Backend explanation (latest V2)</summary>
                     <p class="wf-note" id="explanationStatus">—</p>
