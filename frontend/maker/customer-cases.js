@@ -1,9 +1,12 @@
-import { apiRequest } from '../services/api.js';
+import { apiRequest, fetchDossierReviewHistory, reopenDossier, formatApiError } from '../services/api.js';
 
 const $ = id => document.getElementById(id);
 
 const labels = {
     DRAFT: 'Draft',
+    PENDING_APPROVAL: 'Pending Approval',
+    REJECTED: 'Returned',
+    APPROVED: 'Approved',
     NEEDS_SUPPLEMENT:'Needs Supplement', 
     COMPLETED:'Completed', 
     COMPLETE:'Completed', 
@@ -38,6 +41,9 @@ const assessmentBadge = c => {
 
 const actions = {
     Draft: 'Continue',
+    Returned: 'View Return',
+    'Pending Approval': 'View',
+    Approved: 'View',
     'Needs Supplement':'View Request',
     Completed:'View Result',
     'In Progress':'Continue',
@@ -56,7 +62,10 @@ const date = v => {if(!v)return '—';
     return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('vi-VN');
 };
 
-let cases=[], page=1, loading=false, error='', request=0;
+let cases=[], page=1, loading=false, error='', request=0, makerId='', reopening=false;
+const ownerKey = v => String(v ?? '').trim().toLowerCase();
+const isOwnCase = c => !!makerId && ownerKey(c?.makerId) === makerId;
+const rawStatus = c => String(c?.status ?? '').trim().toUpperCase();
 
 const pageSize=7;
 
@@ -88,10 +97,14 @@ async function load(){
     loading=true;
     error='';
     render();
-    try{const data = await apiRequest('/dossiers?status=DRAFT');
+    try{
+        const user = await apiRequest('/auth/me');
+        makerId = ownerKey(user?.id);
+        if (!makerId) throw new Error('Maker identity is unavailable. Please sign in again.');
+        const data = await apiRequest('/dossiers');
         if(!Array.isArray(data))
             throw new Error('Unexpected API response');
-        cases=data.slice().sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+        cases=data.filter(isOwnCase).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
         filters();
         page=1;
     }
@@ -188,6 +201,120 @@ function note(text){
     $('dialogBody').append(p);
 }
 
+// KAN-350: render only real REJECT records returned by the review-history API.
+async function renderReturnHistory(id, token) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = 'Checker Return History';
+    const content = document.createElement('div');
+    content.textContent = 'Loading return history...';
+    section.append(heading, content);
+    $('dialogBody').append(section);
+    try {
+        const events = await fetchDossierReviewHistory(id);
+        if (token !== request || !$('caseDialog').open) return;
+        if (!Array.isArray(events)) throw new Error('Invalid history response');
+        const returned = events.filter(event => String(event?.action ?? '').toUpperCase() === 'REJECT')
+            .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+        content.replaceChildren();
+        if (!returned.length) {
+            content.textContent = 'No Checker return recorded.';
+            return;
+        }
+        for (const event of returned) {
+            const row = document.createElement('div');
+            row.className = 'request-box';
+            const label = document.createElement('strong');
+            label.textContent = 'Returned by ' + (event.actorId || '—');
+            const time = document.createElement('p');
+            const stamp = new Date(event.timestamp ?? '');
+            time.textContent = event.timestamp && !Number.isNaN(stamp.getTime())
+                ? stamp.toLocaleString('vi-VN') : 'Time unavailable';
+            const reason = document.createElement('p');
+            reason.style.whiteSpace = 'pre-wrap';
+            reason.style.overflowWrap = 'anywhere';
+            reason.textContent = 'Reason: ' + (event.note || 'Not provided');
+            row.append(label, time, reason);
+            content.append(row);
+        }
+    } catch (e) {
+        if (token === request && $('caseDialog').open)
+            content.textContent = 'Unable to load return history: ' + formatApiError(e);
+    }
+}
+
+// KAN-350: Maker can reopen their own returned case, using the stored version.
+function renderReopenForm(c, token) {
+    if (!isOwnCase(c) || rawStatus(c) !== 'REJECTED') return;
+    const version = c.version;
+    if (version == null || !Number.isSafeInteger(Number(version)) || Number(version) < 0 || String(version).trim() === '') {
+        note('Reopen unavailable: dossier version is missing. Reload the case.');
+        return;
+    }
+    const form = document.createElement('form');
+    form.className = 'request-box';
+    const title = document.createElement('h3');
+    title.textContent = 'Reopen Case';
+    const info = document.createElement('p');
+    info.textContent = 'Reopening unlocks the case for revision and invalidates previous valid or frozen calculations.';
+    const label = document.createElement('label');
+    label.htmlFor = 'makerReopenReason';
+    label.textContent = 'Reason for reopening (required)';
+    const reason = document.createElement('textarea');
+    reason.id = 'makerReopenReason';
+    reason.required = true;
+    reason.maxLength = 500;
+    reason.rows = 3;
+    reason.style.width = '100%';
+    reason.style.boxSizing = 'border-box';
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.className = 'primary';
+    submit.textContent = 'Confirm Reopen';
+    submit.disabled = reopening;
+    form.append(title, info, label, reason, feedback, submit);
+    $('dialogBody').append(form);
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (reopening || form.dataset.conflict === 'true' || token !== request || !$('caseDialog').open) return;
+        const value = reason.value.trim();
+        if (!value || value.length > 500) {
+            feedback.textContent = 'Enter a reason of 1–500 characters.';
+            reason.focus();
+            return;
+        }
+        if (!window.confirm('Reopen this returned case? Previous calculations must be refreshed.')) return;
+        reopening = true;
+        submit.disabled = true;
+        reason.disabled = true;
+        feedback.textContent = 'Reopening case...';
+        try {
+            const updated = await reopenDossier(c.id, value, version);
+            if (updated?.id !== c.id || rawStatus(updated) !== 'REOPENED')
+                throw new Error('Could not verify reopened status. Refresh before retrying.');
+            await load();
+            if (token === request && $('caseDialog').open) await openCase(updated);
+        } catch (e) {
+            if (token === request && $('caseDialog').open) {
+                feedback.textContent = formatApiError(e, 'Unable to reopen case.');
+                form.dataset.conflict = 'true';
+                const refresh = button('Reload Case', () => { if (!reopening) openCase(c); }, 'action');
+                form.append(refresh);
+            }
+            await load();
+        } finally {
+            reopening = false;
+            if (token === request && $('caseDialog').open) {
+                reason.disabled = false;
+                submit.disabled = form.dataset.conflict === 'true';
+            }
+        }
+    });
+}
+
 async function openCase(item){
     const id=item.id;
     if (['Draft', 'Not Uploaded'].includes(status(item.status))) {
@@ -199,12 +326,13 @@ async function openCase(item){
     $('dialogSubtitle').textContent=id;
     $('dialogBody').textContent='Loading case details...';
     $('dialogLinks').replaceChildren();
-    $('caseDialog').showModal();
+    if (!$('caseDialog').open) $('caseDialog').showModal();
     try{const c=await apiRequest('/dossiers/'+encodeURIComponent(id));
         if(token!==request||!$('caseDialog').open)
             return;
         if(!c||typeof c!=='object'||Array.isArray(c))
             throw new Error('Invalid case details');
+        if (c.id !== id || !isOwnCase(c)) throw new Error('Case is not available to this Maker.');
         const s=status(c.status);
         $('dialogTitle').textContent=s==='Needs Supplement'?'Supplement Request':s==='Completed'?'Assessment Result':'Case Details';
         $('dialogSubtitle').textContent=id+' · '+s;
@@ -231,7 +359,18 @@ async function openCase(item){
                 box.append(small,strong);details.append(box);
             }
             $('dialogBody').append(details);
-            if(s==='Needs Supplement'){
+            if (rawStatus(c) === 'REJECTED' || rawStatus(c) === 'REOPENED') {
+                if (c.checkerComment) note('Checker feedback: ' + c.checkerComment);
+            }
+            await renderReturnHistory(id, token);
+            if (token !== request || !$('caseDialog').open) return;
+            if (rawStatus(c) === 'REJECTED') {
+                renderReopenForm(c, token);
+            } else if (rawStatus(c) === 'REOPENED') {
+                note('This case is reopened. Previous valid or frozen calculation results are now stale. Review the inputs and recalculate before submitting again.');
+                link('Continue Case','document-review.html',id);
+                link('Review & Submit','review-submit.html',id);
+            } else if(s==='Needs Supplement'){
                 note('Checker request details are not available from this API.');
                 link('Upload Documents','document-upload.html',id);
             }
@@ -256,10 +395,12 @@ async function openCase(item){
                         note('Unable to load assessment result: '+e.message);
                     }
                 }
-                else if(['In Progress','Reopened','Changes Requested'].includes(s)){
+                else if(['In Progress','Changes Requested'].includes(s)){
                     note('Select the processing step. Current workflow step is not available.');
                     link('Document Review','document-review.html',id);
                     link('Income Analysis','income-analysis.html',id);
+                    link('Review & Submit','review-submit.html',id);
+                } else if (['PENDING_APPROVAL','APPROVED'].includes(rawStatus(c))) {
                     link('Review & Submit','review-submit.html',id);
                 }
             }
@@ -272,7 +413,8 @@ $('search').addEventListener('input',()=>{page=1;render();});
 $('status').addEventListener('change',()=>{page=1;render();});
 $('retry').addEventListener('click',load);
 for(const id of ['closeIcon','closeDialog'])
-    $(id).addEventListener('click',()=>{$('caseDialog').close();});
+    $(id).addEventListener('click',()=>{if (!reopening) $('caseDialog').close();});
+$('caseDialog').addEventListener('cancel', event => { if (reopening) event.preventDefault(); });
 $('caseDialog').addEventListener('close',()=>request++);
 filters();
 window.lucide?.createIcons();
