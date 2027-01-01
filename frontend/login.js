@@ -81,22 +81,28 @@ form.addEventListener("submit", async (event) => {
       }),
     });
 
-    if ([400, 401, 422].includes(response.status)) {
-      error.textContent = "Check your employee ID and password.";
-      return;
-    }
-
-    if (response.status === 403) {
-      error.textContent = "Access denied for the selected role.";
-      return;
-    }
-
-    if (response.status === 429) {
-      error.textContent = "Too many attempts. Try again later.";
-      return;
-    }
-
     if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+      if (errorBody?.code === "ACCOUNT_LOCKED") {
+        error.textContent = errorBody.message || "Tài khoản đã bị khóa bởi admin";
+        return;
+      }
+
+      if ([400, 401, 422].includes(response.status)) {
+        error.textContent = "Check your employee ID and password.";
+        return;
+      }
+
+      if (response.status === 403) {
+        error.textContent = "Access denied for the selected role.";
+        return;
+      }
+
+      if (response.status === 429) {
+        error.textContent = "Too many attempts. Try again later.";
+        return;
+      }
+
       throw new Error("Login request failed.");
     }
 
