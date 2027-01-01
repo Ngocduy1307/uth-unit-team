@@ -20,6 +20,7 @@ import vn.unit.affordability.financial.repository.CalculationResultRepository;
 import vn.unit.affordability.financial.service.IncomeAggregationService;
 import vn.unit.affordability.shared.audit.model.AuditLog;
 import vn.unit.affordability.shared.audit.repository.AuditLogRepository;
+import vn.unit.affordability.shadow.service.StaffTimeService;
 import vn.unit.affordability.shared.exception.BusinessValidationException;
 import vn.unit.affordability.shared.exception.ForbiddenOperationException;
 import vn.unit.affordability.shared.exception.PreconditionFailedException;
@@ -64,6 +65,9 @@ class DossierServiceTest {
     @Mock
     private DossierWorkflowService dossierWorkflowService;
 
+    @Mock
+    private StaffTimeService staffTimeService;
+
     private DossierService dossierService;
 
     @BeforeEach
@@ -74,7 +78,8 @@ class DossierServiceTest {
                 statementService,
                 calculationResultRepository,
                 auditLogRepository,
-                dossierWorkflowService
+                dossierWorkflowService,
+                staffTimeService
         );
     }
 

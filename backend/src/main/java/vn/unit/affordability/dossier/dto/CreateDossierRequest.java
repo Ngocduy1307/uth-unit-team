@@ -62,4 +62,9 @@ public class CreateDossierRequest {
 
     @Size(max = 32)
     private String intakeSource;
+
+    private Boolean isShadow;
+
+    @Size(max = 64)
+    private String shadowTenantId;
 }

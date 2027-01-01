@@ -138,9 +138,20 @@ public class SecurityConfig {
                 "X-Actor-Id",
                 "X-Actor-Roles",
                 "X-Bank-Id",
-                "Idempotency-Key"
+                "Idempotency-Key",
+                "If-Match",
+                "X-Shadow-Mode",
+                "X-Shadow-Tenant-Id"
         ));
-        config.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
+        config.setExposedHeaders(List.of(
+                "Authorization",
+                "Set-Cookie",
+                "ETag",
+                "Content-Disposition",
+                "X-Report-SHA256",
+                "X-Policy-Version",
+                "X-Analysis-Version"
+        ));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

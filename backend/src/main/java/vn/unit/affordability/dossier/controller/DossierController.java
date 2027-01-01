@@ -68,17 +68,18 @@ public class DossierController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
-    @Operation(summary = "Tìm kiếm hồ sơ theo applicantId hoặc status")
+    @Operation(summary = "Tìm kiếm hồ sơ theo applicantId, status và chế độ shadow")
     public ResponseEntity<ApiResponse<List<DossierResponse>>> getDossiers(
             @RequestParam(required = false) String applicantId,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Boolean shadow) {
         List<DossierResponse> result;
         if (applicantId != null) {
-            result = dossierService.getDossiersByApplicantId(applicantId);
+            result = dossierService.getDossiersByApplicantId(applicantId, shadow);
         } else if (status != null && !status.isBlank()) {
-            result = dossierService.getDossiersByStatus(status.trim());
+            result = dossierService.getDossiersByStatus(status.trim(), shadow);
         } else {
-            result = dossierService.getAllDossiers();
+            result = dossierService.getAllDossiers(shadow);
         }
         return ResponseEntity.ok(ApiResponse.success(result));
     }

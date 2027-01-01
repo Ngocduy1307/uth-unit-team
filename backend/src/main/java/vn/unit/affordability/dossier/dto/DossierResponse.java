@@ -42,6 +42,8 @@ public class DossierResponse {
     private Long workflowInstanceKey;
     private Integer submittedAnalysisVersion;
     private OffsetDateTime frozenAt;
+    private Boolean isShadow;
+    private String shadowTenantId;
     private Long version;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
