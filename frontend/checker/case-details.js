@@ -381,6 +381,7 @@ async function loadCase(id, expectedVersion = null) {
         console.error("Cannot load case:", error);
         setMessage("Unable to load this case: " + error.message, true);
     } finally {
+        $("caseContent")?.classList.remove("is-loading");
         window.lucide?.createIcons();
     }
 }
