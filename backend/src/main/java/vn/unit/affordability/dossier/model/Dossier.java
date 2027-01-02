@@ -98,6 +98,13 @@ public class Dossier {
     @Column(name = "frozen_at")
     private OffsetDateTime frozenAt;
 
+    @Column(name = "is_shadow", nullable = false)
+    @Builder.Default
+    private Boolean isShadow = Boolean.FALSE;
+
+    @Column(name = "shadow_tenant_id", length = 64)
+    private String shadowTenantId;
+
     @Version
     @Column(name = "version", nullable = false)
     @Builder.Default

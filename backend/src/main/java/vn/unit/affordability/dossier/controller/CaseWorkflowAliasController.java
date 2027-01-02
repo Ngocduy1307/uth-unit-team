@@ -9,11 +9,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.unit.affordability.dossier.dto.CheckerDecisionPayload;
 import vn.unit.affordability.dossier.dto.DossierResponse;
@@ -24,6 +26,7 @@ import vn.unit.affordability.shared.exception.ForbiddenOperationException;
 import vn.unit.affordability.shared.security.service.CustomUserDetails;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -39,6 +42,18 @@ public class CaseWorkflowAliasController {
     private static final Set<String> ALL_WORKFLOW_ROLES = Set.of("MAKER", "CHECKER", "ADMIN");
 
     private final DossierService dossierService;
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('MAKER', 'CHECKER', 'ADMIN')")
+    @Operation(summary = "Danh sách hồ sơ tách biệt Shadow vs Production")
+    public ResponseEntity<ApiResponse<List<DossierResponse>>> listCases(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Boolean shadow) {
+        List<DossierResponse> result = (status != null && !status.isBlank())
+                ? dossierService.getDossiersByStatus(status.trim(), shadow)
+                : dossierService.getAllDossiers(shadow);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
 
     @PostMapping("/{id}/submit-review")
     @PreAuthorize("hasAnyRole('MAKER', 'ADMIN')")

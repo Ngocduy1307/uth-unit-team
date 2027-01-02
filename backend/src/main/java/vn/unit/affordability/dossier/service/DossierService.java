@@ -27,6 +27,8 @@ import vn.unit.affordability.shared.exception.PreconditionFailedException;
 import vn.unit.affordability.shared.exception.ResourceConflictException;
 import vn.unit.affordability.shared.exception.ResourceNotFoundException;
 import vn.unit.affordability.shared.security.service.CustomUserDetails;
+import vn.unit.affordability.shared.shadow.ShadowContextHolder;
+import vn.unit.affordability.shadow.service.StaffTimeService;
 import vn.unit.affordability.statement.service.StatementService;
 import vn.unit.affordability.workflow.service.DossierWorkflowService;
 
@@ -47,6 +49,7 @@ public class DossierService {
     private final CalculationResultRepository calculationResultRepository;
     private final AuditLogRepository auditLogRepository;
     private final DossierWorkflowService dossierWorkflowService;
+    private final StaffTimeService staffTimeService;
 
     @Transactional
     public DossierResponse createDossier(CreateDossierRequest request) {
@@ -70,6 +73,12 @@ public class DossierService {
                 ? request.getIntakeSource().trim()
                 : (request.getExternalCaseId() != null && !request.getExternalCaseId().isBlank() ? "DATA_AI" : "MANUAL");
 
+        ShadowContextHolder.ShadowContext shadowCtx = ShadowContextHolder.get();
+        boolean isShadow = request.getIsShadow() != null ? request.getIsShadow() : shadowCtx.isShadowMode();
+        String shadowTenantId = (request.getShadowTenantId() != null && !request.getShadowTenantId().isBlank())
+                ? request.getShadowTenantId().trim()
+                : shadowCtx.shadowTenantId();
+
         Dossier dossier = Dossier.builder()
                 .id(UUID.randomUUID().toString())
                 .applicationId(applicationId)
@@ -91,33 +100,51 @@ public class DossierService {
                 .declaredMonthlyIncome(request.getDeclaredMonthlyIncome())
                 .externalCaseId(request.getExternalCaseId())
                 .intakeSource(intakeSource)
+                .isShadow(isShadow)
+                .shadowTenantId(shadowTenantId)
                 .build();
         return toResponse(dossierRepository.save(dossier));
     }
 
     public DossierResponse getDossierById(String id) {
-        return dossierRepository.findById(id)
-                .map(this::toResponse)
+        Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        enforceShadowTenantAccess(dossier);
+        return toResponse(dossier);
     }
 
     public List<DossierResponse> getDossiersByApplicantId(String applicantId) {
+        return getDossiersByApplicantId(applicantId, null);
+    }
+
+    public List<DossierResponse> getDossiersByApplicantId(String applicantId, Boolean shadow) {
         return dossierRepository.findByApplicantId(applicantId)
                 .stream()
+                .filter(d -> matchesShadowFilter(d, shadow))
                 .map(this::toResponse)
                 .toList();
     }
 
     public List<DossierResponse> getDossiersByStatus(String status) {
+        return getDossiersByStatus(status, null);
+    }
+
+    public List<DossierResponse> getDossiersByStatus(String status, Boolean shadow) {
         return dossierRepository.findByStatusOrderByUpdatedAtDesc(status)
                 .stream()
+                .filter(d -> matchesShadowFilter(d, shadow))
                 .map(this::toResponse)
                 .toList();
     }
 
     public List<DossierResponse> getAllDossiers() {
+        return getAllDossiers(null);
+    }
+
+    public List<DossierResponse> getAllDossiers(Boolean shadow) {
         return dossierRepository.findAllByOrderByUpdatedAtDesc()
                 .stream()
+                .filter(d -> matchesShadowFilter(d, shadow))
                 .map(this::toResponse)
                 .toList();
     }
@@ -236,6 +263,7 @@ public class DossierService {
     public DossierResponse submitDossier(String id, String actorId, String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        enforceShadowTenantAccess(dossier);
         verifyIfMatchVersion(dossier, ifMatchHeader, null);
 
         if (!"DRAFT".equalsIgnoreCase(dossier.getStatus())
@@ -269,6 +297,11 @@ public class DossierService {
         }
 
         Dossier saved = dossierRepository.save(dossier);
+        String stage = "REOPENED".equalsIgnoreCase(oldStatus) ? "REOPEN_TO_RESUBMIT" : "DRAFT_TO_SUBMIT";
+        OffsetDateTime startedAt = dossier.getUpdatedAt() != null
+                ? dossier.getUpdatedAt()
+                : (dossier.getCreatedAt() != null ? dossier.getCreatedAt() : now);
+        staffTimeService.recordTransition(saved, effectiveMaker, "MAKER", stage, startedAt, now);
         recordAudit(
                 saved.getId(),
                 "SUBMIT",
@@ -296,6 +329,7 @@ public class DossierService {
             String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        enforceShadowTenantAccess(dossier);
         verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
 
         if (!"PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())) {
@@ -309,13 +343,19 @@ public class DossierService {
                 ? request.getComment().trim()
                 : "Approved by Checker";
 
+        OffsetDateTime reviewedAt = OffsetDateTime.now();
         dossier.setStatus("APPROVED");
         dossier.setCheckerId(effectiveChecker);
-        dossier.setReviewedAt(OffsetDateTime.now());
+        dossier.setReviewedAt(reviewedAt);
         dossier.setCheckerComment(comment);
 
         dossierWorkflowService.completeCheckerDecision(dossier, "APPROVED", comment);
         Dossier saved = dossierRepository.save(dossier);
+        OffsetDateTime decisionStart = dossier.getSubmittedAt() != null
+                ? dossier.getSubmittedAt()
+                : (dossier.getCreatedAt() != null ? dossier.getCreatedAt() : reviewedAt);
+        staffTimeService.recordTransition(
+                saved, effectiveChecker, "CHECKER", "SUBMIT_TO_DECISION", decisionStart, reviewedAt);
 
         recordAudit(
                 saved.getId(),
@@ -343,6 +383,7 @@ public class DossierService {
             String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        enforceShadowTenantAccess(dossier);
         verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
 
         if (!"PENDING_APPROVAL".equalsIgnoreCase(dossier.getStatus())) {
@@ -357,13 +398,19 @@ public class DossierService {
             throw new BusinessValidationException("Rejection reason is required");
         }
 
+        OffsetDateTime reviewedAt = OffsetDateTime.now();
         dossier.setStatus("REJECTED");
         dossier.setCheckerId(effectiveChecker);
-        dossier.setReviewedAt(OffsetDateTime.now());
+        dossier.setReviewedAt(reviewedAt);
         dossier.setCheckerComment(comment);
 
         dossierWorkflowService.completeCheckerDecision(dossier, "REJECTED", comment);
         Dossier saved = dossierRepository.save(dossier);
+        OffsetDateTime decisionStart = dossier.getSubmittedAt() != null
+                ? dossier.getSubmittedAt()
+                : (dossier.getCreatedAt() != null ? dossier.getCreatedAt() : reviewedAt);
+        staffTimeService.recordTransition(
+                saved, effectiveChecker, "CHECKER", "SUBMIT_TO_DECISION", decisionStart, reviewedAt);
 
         recordAudit(
                 saved.getId(),
@@ -406,6 +453,7 @@ public class DossierService {
             String ifMatchHeader) {
         Dossier dossier = dossierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier not found: " + id));
+        enforceShadowTenantAccess(dossier);
         verifyIfMatchVersion(dossier, ifMatchHeader, request != null ? request.getExpectedVersion() : null);
 
         if ("DRAFT".equalsIgnoreCase(dossier.getStatus()) || "REOPENED".equalsIgnoreCase(dossier.getStatus())) {
@@ -500,10 +548,48 @@ public class DossierService {
                 .workflowInstanceKey(d.getWorkflowInstanceKey())
                 .submittedAnalysisVersion(d.getSubmittedAnalysisVersion())
                 .frozenAt(d.getFrozenAt())
+                .isShadow(d.getIsShadow())
+                .shadowTenantId(d.getShadowTenantId())
                 .version(d.getVersion())
                 .createdAt(d.getCreatedAt())
                 .updatedAt(d.getUpdatedAt())
                 .build();
+    }
+
+    private boolean matchesShadowFilter(Dossier dossier, Boolean shadowParam) {
+        ShadowContextHolder.ShadowContext ctx = ShadowContextHolder.get();
+        boolean targetShadow = shadowParam != null ? shadowParam : ctx.isShadowMode();
+        boolean dossierShadow = Boolean.TRUE.equals(dossier.getIsShadow());
+        if (dossierShadow != targetShadow) {
+            return false;
+        }
+        if (ctx.bankId() != null && !ctx.bankId().equalsIgnoreCase(dossier.getBankCode())) {
+            return false;
+        }
+        return !targetShadow
+                || ctx.shadowTenantId() == null
+                || dossier.getShadowTenantId() == null
+                || ctx.shadowTenantId().equalsIgnoreCase(dossier.getShadowTenantId());
+    }
+
+    private void enforceShadowTenantAccess(Dossier dossier) {
+        ShadowContextHolder.ShadowContext ctx = ShadowContextHolder.get();
+        if (ctx.bankId() != null && !ctx.bankId().equalsIgnoreCase(dossier.getBankCode())) {
+            throw new ForbiddenOperationException("Access denied for dossier belonging to another bank");
+        }
+        boolean dossierShadow = Boolean.TRUE.equals(dossier.getIsShadow());
+        if (Boolean.FALSE.equals(ctx.explicitShadowMode()) && dossierShadow) {
+            throw new ForbiddenOperationException("Shadow dossier cannot be accessed in production mode");
+        }
+        if (Boolean.TRUE.equals(ctx.explicitShadowMode()) && !dossierShadow) {
+            throw new ForbiddenOperationException("Production dossier cannot be accessed in shadow mode");
+        }
+        if (dossierShadow
+                && ctx.shadowTenantId() != null
+                && dossier.getShadowTenantId() != null
+                && !ctx.shadowTenantId().equalsIgnoreCase(dossier.getShadowTenantId())) {
+            throw new ForbiddenOperationException("Access denied for another shadow tenant");
+        }
     }
 
     private void recordAudit(

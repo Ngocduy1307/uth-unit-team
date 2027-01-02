@@ -77,6 +77,11 @@ app:
       expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   storage:
     documents-dir: ${DOCUMENTS_UPLOAD_DIR:./uploads/dossiers}
+  shadow:
+    enabled: ${SHADOW_PILOT_ENABLED:true}
+    default-tenant-id: ${SHADOW_DEFAULT_TENANT_ID:}
+  performance-log:
+    slow-threshold-ms: ${PERF_LOG_SLOW_THRESHOLD_MS:1000}
 
 services:
   data-ai:
