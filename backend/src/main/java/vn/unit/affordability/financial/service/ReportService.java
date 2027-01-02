@@ -47,6 +47,8 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.List;
@@ -290,17 +292,29 @@ public class ReportService {
                     + " | Policy Version: " + safeStr(p.getPolicyVersionCode())
                     + " | Analysis Version: " + (p.getAnalysisVersion() != null ? "v" + p.getAnalysisVersion() : "N/A"), textFont));
             doc.add(new Paragraph("Outcome: " + safeStr(p.getPolicyOutcome())
-                    + " | Eligible Income: " + p.getEligibleMonthlyIncome()
-                    + " | Obligations: " + p.getTotalMonthlyObligations(), textFont));
+                    + " | Eligible Income: " + formatPdfMoney(p.getEligibleMonthlyIncome())
+                    + " | Obligations: " + formatPdfMoney(p.getTotalMonthlyObligations()), textFont));
+            doc.add(new Paragraph("Verified Months: " + (p.getVerifiedMonths() != null ? p.getVerifiedMonths() + " months" : "Unknown")
+                    + " | Monthly Expenses: " + formatPdfMoney(p.getTotalMonthlyExpenses()), textFont));
+            doc.add(new Paragraph("Monthly Debt Payments: " + formatPdfMoney(p.getTotalMonthlyDebtPayments())
+                    + " | Payroll Deductions: " + formatPdfMoney(p.getTotalPayrollDeductions()), textFont));
 
             Paragraph secScenarios = new Paragraph("Scenario Analysis (BASE / STRESS_1 / STRESS_2)", sectionFont);
             secScenarios.setSpacingBefore(12f);
             secScenarios.setSpacingAfter(6f);
             doc.add(secScenarios);
 
-            PdfPTable scenarioTable = new PdfPTable(5);
+            PdfPTable scenarioTable = new PdfPTable(7);
             scenarioTable.setWidthPercentage(100);
-            for (String h : List.of("Scenario", "Adjusted Income", "Residual (Rt)", "DTI (Qt)", "Status")) {
+            scenarioTable.setWidths(new float[]{1.1f, 1.5f, 1.5f, 1.5f, 1.5f, 0.9f, 0.9f});
+            for (String h : List.of(
+                    "Scenario",
+                    "Adjusted Income",
+                    "Effective Expense",
+                    "Total Debt Service",
+                    "Residual (Rt)",
+                    "DTI (Qt)",
+                    "Status")) {
                 PdfPCell cell = new PdfPCell(new Phrase(h, headerFont));
                 cell.setBackgroundColor(new Color(22, 58, 112));
                 cell.setPadding(5f);
@@ -308,10 +322,15 @@ public class ReportService {
             }
             for (ScenarioDetailResponse s : p.getScenarios()) {
                 scenarioTable.addCell(new Phrase(safeStr(s.getScenarioType()), textFont));
-                scenarioTable.addCell(new Phrase(String.valueOf(s.getAdjustedIncome()), textFont));
-                scenarioTable.addCell(new Phrase(String.valueOf(s.getResidualRt()), textFont));
-                scenarioTable.addCell(new Phrase(String.valueOf(s.getDtiQt()), textFont));
-                scenarioTable.addCell(new Phrase(safeStr(s.getPolicyStatus()), textFont));
+                scenarioTable.addCell(new Phrase(formatPdfMoney(s.getAdjustedIncome()), textFont));
+                scenarioTable.addCell(new Phrase(formatPdfMoney(s.getEffectiveExpense()), textFont));
+                scenarioTable.addCell(new Phrase(formatPdfMoney(s.getTotalDebtService()), textFont));
+                scenarioTable.addCell(new Phrase(formatPdfMoney(s.getResidualRt()), textFont));
+                scenarioTable.addCell(new Phrase(formatPdfRatio(s), textFont));
+                String status = (s.getPolicyStatus() != null && !s.getPolicyStatus().isBlank())
+                        ? s.getPolicyStatus()
+                        : "Unknown";
+                scenarioTable.addCell(new Phrase(status, textFont));
             }
             doc.add(scenarioTable);
 
@@ -356,6 +375,28 @@ public class ReportService {
 
     private String safeStr(String value) {
         return value != null ? value : "";
+    }
+
+    String formatPdfMoney(BigDecimal val) {
+        if (val == null) {
+            return "Unknown";
+        }
+        DecimalFormat formatter = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US));
+        return formatter.format(val.setScale(0, RoundingMode.HALF_UP)) + " VND";
+    }
+
+    String formatPdfRatio(ScenarioDetailResponse scenario) {
+        if (scenario == null
+                || scenario.getAdjustedIncome() == null
+                || scenario.getAdjustedIncome().compareTo(BigDecimal.ZERO) <= 0
+                || scenario.getDtiQt() == null) {
+            return "Unknown";
+        }
+        BigDecimal percent = scenario.getDtiQt()
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+        return percent.toPlainString() + "%";
     }
 
     private BigDecimal sumExpenses(String dossierId) {

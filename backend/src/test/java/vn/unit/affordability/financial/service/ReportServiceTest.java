@@ -2,6 +2,8 @@ package vn.unit.affordability.financial.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -195,6 +198,90 @@ class ReportServiceTest {
                         .build()));
         assertThrows(ResourceConflictException.class,
                 () -> reportService.exportReport("dos-2", "JSON", "OFFICIAL", "maker01", "MAKER", "VCB"));
+    }
+
+    @Test
+    @DisplayName("PDF renders Financial Summary, 7 scenario columns, formatted VND, and Unknown boundary for Q")
+    void shouldRenderPdfWithSummarySevenColumnsAndFormattedRatio() throws Exception {
+        Dossier dossier = Dossier.builder()
+                .id("dos-pdf")
+                .applicationId("APP-PDF-01")
+                .bankCode("VCB")
+                .status("APPROVED")
+                .version(1L)
+                .submittedAnalysisVersion(1)
+                .build();
+        CalculationResult calc = CalculationResult.builder()
+                .id("calc-pdf")
+                .dossierId("dos-pdf")
+                .analysisVersion(1)
+                .policyVersionId("pol-1")
+                .dossierVersion(1L)
+                .status("FROZEN")
+                .policyOutcome("PASS")
+                .build();
+        ScenarioDetail base = ScenarioDetail.builder()
+                .id("sc-base")
+                .calculationResultId("calc-pdf")
+                .scenarioType("BASE")
+                .adjustedIncome(new BigDecimal("30000000.00"))
+                .effectiveExpense(new BigDecimal("8000000.00"))
+                .existingDebtService(new BigDecimal("2000000.00"))
+                .proposedLoanPayment(new BigDecimal("4000000.00"))
+                .totalDebtService(new BigDecimal("6000000.00"))
+                .residualRt(new BigDecimal("16000000.00"))
+                .dtiQt(new BigDecimal("0.2000"))
+                .policyStatus("PASS")
+                .build();
+        ScenarioDetail zeroIncome = ScenarioDetail.builder()
+                .id("sc-zero")
+                .calculationResultId("calc-pdf")
+                .scenarioType("STRESS_2")
+                .adjustedIncome(BigDecimal.ZERO)
+                .effectiveExpense(new BigDecimal("9000000.00"))
+                .totalDebtService(new BigDecimal("6000000.00"))
+                .residualRt(new BigDecimal("-15000000.00"))
+                .dtiQt(new BigDecimal("0.5000"))
+                .policyStatus("FAIL")
+                .build();
+
+        when(dossierRepository.findById("dos-pdf")).thenReturn(Optional.of(dossier));
+        when(calculationResultRepository.findFirstByDossierIdOrderByAnalysisVersionDesc("dos-pdf"))
+                .thenReturn(Optional.of(calc));
+        when(policyVersionRepository.findById("pol-1"))
+                .thenReturn(Optional.of(PolicyVersion.builder().id("pol-1").versionCode("POL-2026-V1").build()));
+        when(scenarioDetailRepository.findByCalculationResultIdOrderByScenarioTypeAsc("calc-pdf"))
+                .thenReturn(List.of(base, zeroIncome));
+        when(incomeAggregationService.getIncomeSummary("dos-pdf"))
+                .thenReturn(IncomeSummaryResponse.builder()
+                        .dossierId("dos-pdf")
+                        .eligibleMonthlyIncome(new BigDecimal("30000000.00"))
+                        .verifiedMonths(6)
+                        .build());
+        when(expenseRepository.findByDossierIdOrderByCreatedAtAsc("dos-pdf")).thenReturn(List.of());
+        when(debtRecordRepository.findByDossierIdOrderByCreatedAtAsc("dos-pdf")).thenReturn(List.of());
+        when(payrollDeductionRepository.findByDossierIdOrderByPayPeriodAscCreatedAtAsc("dos-pdf")).thenReturn(List.of());
+        when(auditLogRepository.findByDossierIdOrderByCreatedAtDesc("dos-pdf")).thenReturn(List.of());
+        when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ExportedReportResult pdf = reportService.exportReport("dos-pdf", "PDF", "OFFICIAL", "checker01", "CHECKER", "VCB");
+        String rawText;
+        try (PdfReader reader = new PdfReader(pdf.getContent())) {
+            rawText = new PdfTextExtractor(reader).getTextFromPage(1);
+        }
+        String text = rawText.replaceAll("\\s+", " ");
+
+        assertTrue(text.contains("Verified Months: 6 months"));
+        assertTrue(text.contains("Monthly Expenses: 0 VND"));
+        assertTrue(text.contains("Monthly Debt Payments: 0 VND"));
+        assertTrue(text.contains("Payroll Deductions: 0 VND"));
+        assertTrue(text.contains("Effective Expense"));
+        assertTrue(text.contains("Total Debt Service"));
+        assertTrue(text.contains("8,000,000 VND"));
+        assertTrue(text.contains("6,000,000 VND"));
+        assertTrue(text.contains("20%"));
+        assertFalse(text.contains("0.2000"));
+        assertTrue(text.contains("Unknown"));
     }
 
     private String sha256(byte[] bytes) throws Exception {
