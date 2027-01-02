@@ -19,7 +19,21 @@ function setNormalizationStatus(status, message) {
 function button(label, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = cls; b.onclick = fn; return b }
 function row(body, values) { const r = body.insertRow(); for (const v of values) { const c = r.insertCell(); if (v instanceof Node) c.append(v); else c.textContent = v ?? '—' } return r }
 function empty(body, n, msg) { body.replaceChildren(); const c = body.insertRow().insertCell(); c.colSpan = n; c.textContent = msg }
-function controls() { for (const k of ['normalizeBtn', 'addPayrollBtn']) $(k).disabled = busy || !dossier || locked(); $('loadTxBtn').disabled = busy || !id; $('continueBtn').disabled = busy || !ready(); $('saveChanges').disabled = busy || !summary; $('caseSelect').disabled = busy; }
+const DEFAULT_CONTINUE_BLOCK_MSG = 'Chưa đủ điều kiện chuyển bước: vui lòng xác minh đủ 6/6 tháng thu nhập và đảm bảo thu nhập hợp lệ > 0 VND.';
+function updateContinueReason() {
+    const el = $('continueReason');
+    if (!el) return;
+    if (ready()) {
+        el.hidden = true;
+        el.textContent = '';
+        return;
+    }
+    const rawMsg = String(summary?.dmnGateMessage || '').trim();
+    const hasVietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(rawMsg);
+    el.textContent = hasVietnamese ? rawMsg : DEFAULT_CONTINUE_BLOCK_MSG;
+    el.hidden = false;
+}
+function controls() { for (const k of ['normalizeBtn', 'addPayrollBtn']) $(k).disabled = busy || !dossier || locked(); $('loadTxBtn').disabled = busy || !id; $('continueBtn').disabled = busy || !ready(); $('saveChanges').disabled = busy || !summary; $('caseSelect').disabled = busy; updateContinueReason(); }
 function closeMenu() { $('incomeActionMenu').hidden = true; selected = null }
 function render() {
     closeMenu(); text('eligible', money(summary?.eligibleMonthlyIncome)); text('months', summary ? `${summary.verifiedMonths ?? 0}/${summary.requiredMonths ?? 6}` : '—'); text('missing', summary?.dmnGateMessage || summary?.dmnGateStatus || ''); const badge = $('dossierStatusBadge'); badge.hidden = !dossier; badge.textContent = dossier?.status || ''; badge.className = 'badge dossier-status-badge status-' + String(dossier?.status || '').toLowerCase(); text('checkerFeedbackMsg', dossier?.checkerComment); $('checkerFeedbackMsg').hidden = !dossier?.checkerComment;

@@ -134,8 +134,15 @@ form.addEventListener("submit", async event => {
         makerId: currentMaker.id,
         loanProduct: $("applicationType").value,
         requestedAmount: parseMoney(amount.value),
-        requestedTenorMonths: Number($("loanTerm").value)
+        requestedTenorMonths: Number($("loanTerm").value),
+        isShadow: Boolean($("isShadowInput")?.checked),
+        shadowTenantId: $("isShadowInput")?.checked ? $("shadowTenantId").value.trim() : null
     };
+
+    if (caseData.isShadow && !caseData.shadowTenantId) {
+        showMessage("Vui lòng nhập Mã đơn vị thử nghiệm (Shadow Tenant ID).", "error");
+        return;
+    }
 
     const ref1 = caseData.references[0];
     const ref2 = caseData.references[1];
@@ -174,8 +181,15 @@ form.addEventListener("submit", async event => {
     let created = false;
 
     try {
+        const extraHeaders = caseData.isShadow
+            ? {
+                "X-Shadow-Mode": "true",
+                "X-Shadow-Tenant-Id": caseData.shadowTenantId
+            }
+            : {};
         const result = await apiRequest("/dossiers", {
             method: "POST",
+            headers: extraHeaders,
             body: JSON.stringify(caseData)
         });
 
@@ -211,5 +225,14 @@ form.addEventListener("submit", async event => {
 });
 
 // ================= START =================
+
+$("isShadowInput")?.addEventListener("change", event => {
+    const checked = event.target.checked;
+    const group = $("shadowTenantGroup");
+    if (group) group.hidden = !checked;
+    if (!checked && $("shadowTenantId")) {
+        $("shadowTenantId").value = "";
+    }
+});
 
 init();

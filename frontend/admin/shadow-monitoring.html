@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thống kê Shadow &amp; Thời gian xử lý | FinSight AI</title>
+
+    <link rel="stylesheet" href="../maker/dashboard.css">
+    <link rel="stylesheet" href="./admin-sidebar.css">
+    <link rel="stylesheet" href="./dashboard.css?v=20261222-api">
+    <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="./admin-sidebar.js?v=20270102" defer></script>
+    <script type="module" src="./shadow-monitoring.js?v=20270102"></script>
+    <script type="module" src="../services/logout-menu.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside id="admin-sidebar"></aside>
+
+        <main class="main-content">
+            <header class="header">
+                <h1>Thống kê Shadow &amp; Thời gian xử lý</h1>
+
+                <div class="header-actions">
+                    <button class="notification" type="button" aria-label="Thông báo">
+                        <i data-lucide="bell"></i>
+                    </button>
+                    <div class="user-profile">
+                        <div class="avatar"><i data-lucide="user-round"></i></div>
+                        <div class="user-info">
+                            <strong id="adminName">Quản trị viên</strong>
+                            <span>Administrator</span>
+                        </div>
+                        <i data-lucide="chevron-down"></i>
+                    </div>
+                </div>
+            </header>
+
+            <div class="admin-content" id="shadowWorkspace" hidden>
+                <section class="admin-welcome" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                    <div>
+                        <h2>Giám sát hiệu suất xử lý hồ sơ (Staff Time)</h2>
+                        <p>Theo dõi thời gian xử lý theo từng giai đoạn và tách biệt giữa môi trường Thử nghiệm (Shadow) với Chính thức (Production).</p>
+                    </div>
+                    <button id="refreshStaffTimeBtn" class="admin-view-link" type="button">
+                        <i data-lucide="refresh-cw"></i> Làm mới dữ liệu
+                    </button>
+                </section>
+
+                <section style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px; padding:14px 18px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; margin-bottom:18px;">
+                    <div style="display:flex; flex-direction:column; gap:6px; min-width:220px;">
+                        <label for="shadowFilterSelect" style="font-size:13px; font-weight:600; color:#334155;">Chế độ môi trường</label>
+                        <select id="shadowFilterSelect" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+                            <option value="true">Thử nghiệm (Shadow)</option>
+                            <option value="false">Chính thức (Production)</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:6px; min-width:220px;">
+                        <label for="bankIdFilterInput" style="font-size:13px; font-weight:600; color:#334155;">Mã ngân hàng</label>
+                        <input type="text" id="bankIdFilterInput" placeholder="Ví dụ: VCB (để trống = tất cả)" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;">
+                    </div>
+                    <button id="applyFilterBtn" type="button" style="padding:9px 18px; background:#2563eb; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer;">
+                        Xem thống kê
+                    </button>
+                    <p id="shadowStatusNotice" role="status" style="margin:0 0 0 auto; font-size:13px; color:#475569;"></p>
+                </section>
+
+                <section class="statistics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:20px;">
+                    <div class="stat-card" style="background:#fff; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <div style="font-size:13px; color:#64748b;">Tổng hồ sơ đã xử lý</div>
+                        <div id="kpiTotalDossiers" style="font-size:26px; font-weight:700; color:#0f172a; margin-top:6px;">0</div>
+                    </div>
+                    <div class="stat-card" style="background:#fff; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <div style="font-size:13px; color:#64748b;">Tổng lượt ghi nhận</div>
+                        <div id="kpiTotalLogs" style="font-size:26px; font-weight:700; color:#0f172a; margin-top:6px;">0</div>
+                    </div>
+                    <div class="stat-card" style="background:#fff; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <div style="font-size:13px; color:#64748b;">Thời gian trung bình (ms)</div>
+                        <div id="kpiAvgDuration" style="font-size:26px; font-weight:700; color:#1d4ed8; margin-top:6px;">0</div>
+                    </div>
+                    <div class="stat-card" style="background:#fff; padding:16px; border-radius:12px; border:1px solid #e2e8f0;">
+                        <div style="font-size:13px; color:#64748b;">Tổng thời gian xử lý (ms)</div>
+                        <div id="kpiTotalDuration" style="font-size:26px; font-weight:700; color:#0f172a; margin-top:6px;">0</div>
+                    </div>
+                </section>
+
+                <section style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
+                    <h3 style="margin:0 0 12px; font-size:16px; color:#0f172a;">Chi tiết theo từng giai đoạn xử lý</h3>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%; border-collapse:collapse; font-size:14px;">
+                            <thead>
+                                <tr style="background:#f8fafc; text-align:left; border-bottom:1px solid #e2e8f0;">
+                                    <th style="padding:10px 12px;">Giai đoạn (Stage)</th>
+                                    <th style="padding:10px 12px;">Vai trò thực hiện</th>
+                                    <th style="padding:10px 12px;">Số lượt ghi nhận</th>
+                                    <th style="padding:10px 12px;">Số hồ sơ</th>
+                                    <th style="padding:10px 12px;">Thời gian TB (ms)</th>
+                                    <th style="padding:10px 12px;">Tổng thời gian (ms)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffTimeRows"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

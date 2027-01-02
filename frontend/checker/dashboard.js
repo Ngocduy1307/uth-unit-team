@@ -6,7 +6,9 @@ import {
     fetchAllDossiers,
     fetchDossierReviewDetail,
     fetchIncomeReconciliation,
-    rejectDossier
+    getShadowState,
+    rejectDossier,
+    setShadowState
 } from "../services/api.js?v=20261214c";
 
 // Overview module (existing dashboard logic).
@@ -18,9 +20,41 @@ let activeReviewDossierId = null;
 let reviewReady = false;
 
 // Called by the authenticated Dashboard shell; binds handlers only once.
+function syncShadowToolbar() {
+    const state = getShadowState();
+    const modeSel = document.getElementById("shadowModeSelect");
+    const tenantInput = document.getElementById("shadowTenantInput");
+    const statusText = document.getElementById("shadowStatusText");
+    if (modeSel) modeSel.value = state.shadowMode ? "true" : "false";
+    if (tenantInput) {
+        tenantInput.hidden = !state.shadowMode;
+        tenantInput.value = state.shadowTenantId || "";
+    }
+    if (statusText) {
+        statusText.textContent = state.shadowMode
+            ? `Đang xem dữ liệu thử nghiệm${state.shadowTenantId ? ": " + state.shadowTenantId : ""}`
+            : "Đang xem dữ liệu chính thức (Production)";
+    }
+}
+
 async function activateOverview() {
     if(mounted) return loadDossiers();
     mounted=true;
+    syncShadowToolbar();
+    document.getElementById("shadowModeSelect")?.addEventListener("change", () => {
+        const enabled = document.getElementById("shadowModeSelect").value === "true";
+        setShadowState(enabled, document.getElementById("shadowTenantInput")?.value || "");
+        syncShadowToolbar();
+        loadDossiers(true);
+    });
+    document.getElementById("shadowTenantInput")?.addEventListener("change", () => {
+        setShadowState(
+            document.getElementById("shadowModeSelect")?.value === "true",
+            document.getElementById("shadowTenantInput").value
+        );
+        syncShadowToolbar();
+        loadDossiers(true);
+    });
     document.getElementById("viewAllBtn")?.addEventListener("click", () => {
         window.location.href = "./customer-cases.html";
     });

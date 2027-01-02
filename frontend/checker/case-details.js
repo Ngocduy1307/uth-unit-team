@@ -1,4 +1,4 @@
-import { apiRequest, reopenDossier } from "../services/api.js";
+import { apiRequest, getShadowState, reopenDossier, setShadowState } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
@@ -395,7 +395,8 @@ async function loadCases() {
     clearDetails();
     setMessage("Loading cases...");
     try {
-        const data = await apiRequest("/dossiers");
+        const shadowState = getShadowState();
+        const data = await apiRequest(`/dossiers?shadow=${shadowState.shadowMode}`);
         if (ticket !== requestNumber) return;
         if (!Array.isArray(data)) throw new Error("Invalid dossier list response.");
         cases = data.filter(item => item && item.id && item.status !== "DRAFT");
@@ -508,6 +509,34 @@ async function initialize() {
         loadCase(select.value);
     });
     bindExportMenu(() => currentDossier?.id, notice);
+    const syncShadowToolbar = () => {
+        const state = getShadowState();
+        const modeSel = $("shadowModeSelect");
+        const tenantInput = $("shadowTenantInput");
+        const statusText = $("shadowStatusText");
+        if (modeSel) modeSel.value = state.shadowMode ? "true" : "false";
+        if (tenantInput) {
+            tenantInput.hidden = !state.shadowMode;
+            tenantInput.value = state.shadowTenantId || "";
+        }
+        if (statusText) {
+            statusText.textContent = state.shadowMode
+                ? `Đang xem dữ liệu thử nghiệm${state.shadowTenantId ? ": " + state.shadowTenantId : ""}`
+                : "Đang xem dữ liệu chính thức (Production)";
+        }
+    };
+    syncShadowToolbar();
+    $("shadowModeSelect")?.addEventListener("change", () => {
+        const enabled = $("shadowModeSelect").value === "true";
+        setShadowState(enabled, $("shadowTenantInput")?.value || "");
+        syncShadowToolbar();
+        loadCases();
+    });
+    $("shadowTenantInput")?.addEventListener("change", () => {
+        setShadowState($("shadowModeSelect")?.value === "true", $("shadowTenantInput").value);
+        syncShadowToolbar();
+        loadCases();
+    });
     refresh.addEventListener("click", loadCases);
     await loadCases();
 }

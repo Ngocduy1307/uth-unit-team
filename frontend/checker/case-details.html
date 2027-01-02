@@ -56,6 +56,15 @@
                             <option value="">Select a case</option>
                         </select>
                     </div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                        <label for="shadowModeSelect" style="font-size:13px; font-weight:600; color:#334155;">Môi trường:</label>
+                        <select id="shadowModeSelect" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+                            <option value="false">Chính thức (Production)</option>
+                            <option value="true">Thử nghiệm (Shadow Mode)</option>
+                        </select>
+                        <input type="text" id="shadowTenantInput" placeholder="Mã đơn vị thử nghiệm (VD: SHADOW-VCB-01)" hidden style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; min-width:210px;">
+                        <span id="shadowStatusText" style="font-size:12px; color:#475569;"></span>
+                    </div>
                     <button class="secondary-btn" id="refreshBtn" type="button" disabled>
                         <i data-lucide="refresh-cw"></i> Refresh
                     </button>

@@ -1,4 +1,4 @@
-import { apiRequest } from '../services/api.js';
+import { apiRequest, getShadowState, setShadowState } from '../services/api.js';
 
 const $ = id => document.getElementById(id);
 
@@ -84,11 +84,30 @@ function filters(){
     if(values.includes(old))$('status').value=old;
 }
 
+function syncShadowToolbar() {
+    const state = getShadowState();
+    const modeSel = $('shadowModeSelect');
+    const tenantInput = $('shadowTenantInput');
+    const statusText = $('shadowStatusText');
+    if (modeSel) modeSel.value = state.shadowMode ? 'true' : 'false';
+    if (tenantInput) {
+        tenantInput.hidden = !state.shadowMode;
+        tenantInput.value = state.shadowTenantId || '';
+    }
+    if (statusText) {
+        statusText.textContent = state.shadowMode
+            ? `Đang xem dữ liệu thử nghiệm${state.shadowTenantId ? ': ' + state.shadowTenantId : ''}`
+            : 'Đang xem dữ liệu chính thức (Production)';
+    }
+}
+
 async function load(){
     loading=true;
     error='';
     render();
-    try{const data = await apiRequest('/dossiers?status=DRAFT');
+    try{
+        const shadowState = getShadowState();
+        const data = await apiRequest(`/dossiers?status=DRAFT&shadow=${shadowState.shadowMode}`);
         if(!Array.isArray(data))
             throw new Error('Unexpected API response');
         cases=data.slice().sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
@@ -275,6 +294,18 @@ for(const id of ['closeIcon','closeDialog'])
     $(id).addEventListener('click',()=>{$('caseDialog').close();});
 $('caseDialog').addEventListener('close',()=>request++);
 filters();
+syncShadowToolbar();
+$('shadowModeSelect')?.addEventListener('change', () => {
+    const enabled = $('shadowModeSelect').value === 'true';
+    setShadowState(enabled, $('shadowTenantInput')?.value || '');
+    syncShadowToolbar();
+    load();
+});
+$('shadowTenantInput')?.addEventListener('change', () => {
+    setShadowState($('shadowModeSelect')?.value === 'true', $('shadowTenantInput').value);
+    syncShadowToolbar();
+    load();
+});
 window.lucide?.createIcons();
 load();
 $('assessmentFilter').addEventListener('change', () => { page = 1; render(); });

@@ -2,6 +2,24 @@ import { getTabToken } from "../auth-config.js?v=20261214c";
 
 const API_BASE_URL = "http://localhost:8080/api/v1";
 
+export function getShadowState() {
+    const rawMode = sessionStorage.getItem("shadowMode");
+    const shadowMode = rawMode === "true";
+    const shadowTenantId = (sessionStorage.getItem("shadowTenantId") || "").trim();
+    return { shadowMode, shadowTenantId };
+}
+
+export function setShadowState(enabled, tenantId = "") {
+    sessionStorage.setItem("shadowMode", enabled ? "true" : "false");
+    const cleanTenant = String(tenantId || "").trim();
+    if (cleanTenant) {
+        sessionStorage.setItem("shadowTenantId", cleanTenant);
+    } else {
+        sessionStorage.removeItem("shadowTenantId");
+    }
+    return getShadowState();
+}
+
 function withIfMatch(ifMatch) {
     if (ifMatch == null || ifMatch === "") return {};
     const value = String(ifMatch).trim();
@@ -23,6 +41,14 @@ export async function apiRequest(endpoint, options = {}) {
 
     if (token) {
         headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const shadowState = getShadowState();
+    if (shadowState.shadowMode) {
+        headers.set("X-Shadow-Mode", "true");
+        if (shadowState.shadowTenantId) {
+            headers.set("X-Shadow-Tenant-Id", shadowState.shadowTenantId);
+        }
     }
 
     new Headers(options.headers).forEach((value, key) => {
@@ -58,8 +84,9 @@ export async function apiRequest(endpoint, options = {}) {
     return result?.data ?? result;
 }
 
-export function fetchDossiersByStatus(status = "DRAFT") {
-    return apiRequest(`/dossiers?status=${encodeURIComponent(status)}`);
+export function fetchDossiersByStatus(status = "DRAFT", shadow = null) {
+    const useShadow = shadow != null ? Boolean(shadow) : getShadowState().shadowMode;
+    return apiRequest(`/dossiers?status=${encodeURIComponent(status)}&shadow=${useShadow}`);
 }
 
 export function createDossier(payload) {
@@ -115,8 +142,17 @@ export function updateIncomeSourceStatus(dossierId, sourceKey, status, note = ""
     );
 }
 
-export function fetchAllDossiers() {
-    return apiRequest("/dossiers");
+export function fetchAllDossiers(shadow = null) {
+    const useShadow = shadow != null ? Boolean(shadow) : getShadowState().shadowMode;
+    return apiRequest(`/dossiers?shadow=${useShadow}`);
+}
+
+export function fetchAdminStaffTime(shadow = false, bankId = "") {
+    const params = new URLSearchParams({ shadow: String(Boolean(shadow)) });
+    if (bankId && String(bankId).trim()) {
+        params.set("bankId", String(bankId).trim());
+    }
+    return apiRequest(`/admin/shadow/staff-time?${params.toString()}`);
 }
 
 export function fetchDossierById(dossierId) {
