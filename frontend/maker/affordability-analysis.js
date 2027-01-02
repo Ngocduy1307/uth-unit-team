@@ -1,7 +1,8 @@
+import { incomeIssues, gateIssues, showFinancialWarnings, hasNumber } from "../services/financial-warnings.js?v=kan404";
 import { requireRole } from '../services/auth-guard.js';
 import { apiRequest } from '../services/api.js';
 import { getTabAuth } from '../auth-config.js';
-import { formatVnd, renderScenarioWorkspace } from '../services/affordability-results.js?v=kan207';
+import { formatVnd, renderScenarioWorkspace } from '../services/affordability-results.js?v=kan405';
 import { formatCaseId, getDisplayCaseId } from "../services/format.js";
 
 const $ = id => document.getElementById(id);
@@ -108,15 +109,30 @@ function resultPath(id,source) {
     return source==="v2"?"/financial/v2/dossiers/"+key+"/versions":"/dossiers/"+key+"/"+source;
 }
 function resetResults(message) {
-    ++resultRequest; resultVersions=[];
+    ++resultRequest; resultVersions=[]; showFinancialWarnings($("resultMessage"), [], "maker-gate");
     $("resultVersion").replaceChildren(new Option("Select version",""));$("resultVersion").disabled=true;
     $("resultMessage").textContent=message;
     renderScenarioWorkspace($("scenarioWorkspace"),null,$("resultSource").value);
 }
-function showStoredResult() {
+async function showStoredResult() {
     const source=$("resultSource").value;
     const item=resultVersions.find(v=>String(resultVersion(v,source))===$("resultVersion").value);
     renderScenarioWorkspace($("scenarioWorkspace"),item||null,source);
+    const ticket=++resultRequest, id=activeDossierId;
+    showFinancialWarnings($("resultMessage"), [], "maker-gate");
+    if (source!=="v2" || !item || !id) return;
+    if (item!==resultVersions[0]) {
+        showFinancialWarnings($("resultMessage"), gateIssues(null,"Formal gate is available only for the latest V2 version."), "maker-gate"); return;
+    }
+    try {
+        const gate=await apiRequest(resultPath(id,"v2")+"/latest/gate-status");
+        if(ticket!==resultRequest || activeDossierId!==id)return;
+        const matched=gate?.dossierId===id && String(gate.analysisVersion)===String(item.analysisVersion) && item.inputSnapshotId && gate.inputSnapshotId===item.inputSnapshotId;
+        showFinancialWarnings($("resultMessage"),matched?gateIssues(gate):gateIssues(null,"Formal gate does not match the selected V2 version."),"maker-gate");
+    } catch(error) {
+        if(ticket!==resultRequest || activeDossierId!==id)return;
+        showFinancialWarnings($("resultMessage"),gateIssues(null,"Formal gate unavailable"+(error.status?" (HTTP "+error.status+")":"")+"."),"maker-gate");
+    }
 }
 async function loadStoredResults(id, autoSelect=false) {
     resetResults(id?"Loading stored results…":"Select a case to load stored results.");
@@ -157,7 +173,7 @@ async function loadStoredResults(id, autoSelect=false) {
 }
 async function loadCase(id) {
     const ticket=++caseRequest;
-    activeDossierId=id||null;dossierDetail=null;
+    activeDossierId=id||null;dossierDetail=null; showFinancialWarnings($("statusMessage"), [], "maker-income");
     $("evaluateBtn").disabled=true;$("addObligationBtn").disabled=true;
     $("incomeMeta").textContent="—";showSnapshot(null);showObligations([]);showHistory([]);
     resetResults("Select a case to load stored results.");
@@ -173,7 +189,7 @@ async function loadCase(id) {
         ]);
         if(ticket!==caseRequest)return;
         if(!detail?.dossier||String(detail.dossier.id)!==String(id))throw new Error("Unexpected case response.");
-        dossierDetail=detail;
+        dossierDetail=detail; showFinancialWarnings($("statusMessage"),incomeIssues(detail.incomeSummary),"maker-income");
         const snapshotList=listOf(snapshots);
         showObligations(listOf(obligations));showHistory(snapshotList);
         $("incomeMeta").textContent=inRangeText(dossierDetail.incomeSummary);
@@ -195,7 +211,7 @@ function inRangeText(summary) {
     return (summary?.verifiedMonths??"—")+"/"+(summary?.requiredMonths??"—")+" verified months";
 }
 async function loadCases() {
-    activeDossierId=null;dossierDetail=null;++caseRequest;
+    activeDossierId=null;dossierDetail=null;++caseRequest; showFinancialWarnings($("statusMessage"), [], "maker-income");
     $('evaluateBtn').disabled=true;$('addObligationBtn').disabled=true;
     showSnapshot(null);showObligations([]);showHistory([]);resetResults('Loading dossiers…');
     notify('Loading dossiers...');
@@ -263,6 +279,10 @@ async function submitEvaluation(event) {
     const dossier = dossierDetail.dossier;
     const income = dossierDetail.incomeSummary || {};
     const auth = getTabAuth() || {};
+    if (![income.eligibleMonthlyIncome,dossier.monthlyDeclaredLivingExpense,dossier.requestedAmount,dossier.requestedTenorMonths,dossier.proposedInterestRate].every(hasNumber)) {
+        notify("Unknown: one or more required calculation inputs are missing. Complete the source data before calculating.", true);
+        return;
+    }
     const payload = {
         dossierId: activeDossierId,
         eligibleNetIncome: numeric(income.eligibleMonthlyIncome),

@@ -1,3 +1,4 @@
+import { incomeIssues, obligationIssues, showFinancialWarnings } from "../services/financial-warnings.js?v=kan404";
 
 import {
     apiRequest,
@@ -213,6 +214,8 @@ function switchTab(name) {
 
 function resetWorkspace() {
     currentDossier = null;
+    showFinancialWarnings(el("incomeGate"), [], "checker-income");
+    showFinancialWarnings(el("obligationsMessage"), [], "checker-obligations");
 
     [
         "caseId",
@@ -509,6 +512,7 @@ function renderIncome(summary) {
     );
 
     const gate = el("incomeGate");
+    showFinancialWarnings(gate, incomeIssues(summary), "checker-income");
 
     if (!summary) {
         gate.textContent =
@@ -754,6 +758,7 @@ function renderMatching(data) {
     ]);
 }
 function renderObligationSummary(data) {
+    showFinancialWarnings(el("obligationsMessage"), obligationIssues(data), "checker-obligations");
     for(const [id,key] of [
         ["totalExpenses","totalMonthlyExpenses"],["totalDebtPayments","totalMonthlyDebtPayments"],
         ["totalDeductions","totalPayrollDeductions"],["totalObligations","totalMonthlyObligations"]

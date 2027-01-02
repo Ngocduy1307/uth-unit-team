@@ -1,9 +1,10 @@
+import { gateIssues, showFinancialWarnings } from "../services/financial-warnings.js?v=kan404";
 
 // ================= IMPORTS =================
 
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { apiRequest } from "../services/api.js?v=20261214c";
-import { formatVnd, renderScenarioWorkspace, storedScenario } from "../services/affordability-results.js?v=kan207";
+import { formatVnd, renderScenarioWorkspace, storedScenario } from "../services/affordability-results.js?v=kan405";
 
 // ================= STATE =================
 
@@ -127,6 +128,7 @@ function resetAnalysis() {
     $("v2Details").hidden = true;
     setText("gateMessage","Not available.");
     setText("gateDetails","");
+    showFinancialWarnings($("gateDetails"), [], "checker-gate");
     setText("explanationMessage","");
     setText("explanationText","");
     renderMonthlyState(false);
@@ -388,6 +390,7 @@ async function showVersion(){
     const latest=versions[0];
     if(chosen!==latest){
         setText("gateMessage","Gate and explanation endpoints are latest-version only.");
+        showFinancialWarnings($("gateDetails"),gateIssues(null,"Formal gate is available only for the latest V2 version."),"checker-gate");
         setText("explanationMessage","Select the newest V2 version to view explanation.");return;
     }
     setText("gateMessage","Loading latest gate...");
@@ -397,11 +400,12 @@ async function showVersion(){
     if(turn!==selectionId||request!==requestId||currentSnapshot!==chosen)return;
     if(gate.status==="fulfilled"&&sameSnapshot(gate.value,chosen)){
         const g=gate.value;
+        showFinancialWarnings($("gateDetails"),gateIssues(g),"checker-gate");
         setText("gateMessage",["Decision: "+(g.decision||"—"),"Formal release: "+(g.formalReleaseAllowed===true?"Allowed":g.formalReleaseAllowed===false?"Not allowed":"Unavailable"),"Provisional only: "+(g.provisionalOnly===true?"Yes":g.provisionalOnly===false?"No":"Unavailable")].join(" · "));
         const reasons=Array.isArray(g.blockedReasons)?g.blockedReasons:[];
         const warnings=Array.isArray(g.advisoryWarnings)?g.advisoryWarnings:[];
         setText("gateDetails",[...reasons.map(r=>[r.domain,r.code,monthText(r.period),r.description,r.requiredAction].filter(Boolean).join(" · ")),...warnings].join("\n"));
-    }else setText("gateMessage","Gate unavailable or does not match the selected snapshot.");
+    }else { setText("gateMessage","Gate unavailable or does not match the selected snapshot."); showFinancialWarnings($("gateDetails"),gateIssues(null),"checker-gate"); }
     if(explanation.status==="fulfilled"&&sameSnapshot(explanation.value,chosen)&&Boolean(chosen.inputHash)&&Boolean(chosen.calculationRunId)&&explanation.value.inputHash===chosen.inputHash&&explanation.value.calculationRunId===chosen.calculationRunId){
         const e=explanation.value;
         setText("explanationMessage","Backend explanation · Template "+(e.templateVersion||"—"));

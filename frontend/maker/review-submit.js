@@ -1,3 +1,4 @@
+import { gateIssues, showFinancialWarnings } from "../services/financial-warnings.js?v=kan404";
 import { apiRequest, formatApiError, submitDossier, fetchFinancialGateStatus } from '../services/api.js?v=20261214c';
 import { requireRole } from '../services/auth-guard.js?v=20261214c';
 import { getTabAuth } from '../auth-config.js?v=20261214c';
@@ -187,6 +188,7 @@ function clean() {
     );
 
     val('gateStatus', 'Not available');
+    showFinancialWarnings($('gateDetails'), [], 'submit-gate');
     val('gateDetails', 'Select a case to view the separate V2 formal calculation gate.');
     setWarning([]);
     renderReviewHistory();
@@ -309,7 +311,8 @@ function render() {
     val('dossierVersion', dossier.version);
     val('calculationVersion', calc?.dossierVersion);
     val('calculationStatus', calc?.status);
-    val('gateStatus', state.gate?.decision || 'Not available');
+    val('gateStatus', state.gate?.decision || 'Unknown');
+    showFinancialWarnings($('gateDetails'),gateIssues(state.gate,state.gateMessage || 'No V2 gate result available.'),'submit-gate');
     val('gateDetails', state.gate ? [
         'V2 analysis v' + state.gate.analysisVersion,
         'Formal release: ' + (state.gate.formalReleaseAllowed ? 'Allowed' : 'Not allowed'),
@@ -460,7 +463,7 @@ function render() {
     } else if (blockers.length > 0) {
         setWarning(blockers, {
             type: 'warning',
-            title: 'Hồ sơ chưa đủ điều kiện trình duyệt'
+            title: 'Blocked — Hồ sơ chưa đủ điều kiện trình duyệt'
         });
     } else {
         setWarning(['Tất cả kiểm tra bắt buộc đã sẵn sàng để gửi Checker.'], {

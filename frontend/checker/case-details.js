@@ -1,11 +1,13 @@
+import { calculationIssues, showFinancialWarnings } from "../services/financial-warnings.js?v=kan404";
 import { apiRequest, formatApiError, reopenDossier } from "../services/api.js";
 import { getCurrentUser } from "../services/checker-api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 
 import { initializeDocumentReview, resetDocumentReview, loadDocumentReview } from "./document-review.js?v=20261225-docs";
-import { exportDossierReport } from "../services/export.js";
+import { exportDossierReport } from "../services/export.js?v=kan406";
+import { reportMoney, reportScenarioRows, compareCaseReport } from "../services/report-consistency.js?v=kan406";
 
-function bindExportMenu(getDossierId, showNotice) {
+function bindExportMenu(getDossier, showNotice) {
     const toggleBtn = document.getElementById("exportToggleBtn");
     const menu = document.getElementById("exportMenu");
     const modeSelect = document.getElementById("exportModeSelect");
@@ -32,7 +34,8 @@ function bindExportMenu(getDossierId, showNotice) {
         const mode = modeSelect?.value || "PREVIEW";
         closeMenu();
 
-        const dossierId = getDossierId();
+        const dossier = getDossier();
+        const dossierId = dossier?.id;
         if (!dossierId) {
             showNotice?.("Please select a case before exporting.", true);
             return;
@@ -41,18 +44,21 @@ function bindExportMenu(getDossierId, showNotice) {
         toggleBtn.disabled = true;
         if (metaBanner) metaBanner.hidden = true;
         try {
-            const exported = await exportDossierReport(dossierId, format, mode);
+            const expected = format === "pdf" && mode === "PREVIEW" && lastPreview?.dossier === dossier
+                ? lastPreview.report : null;
+            const exported = await exportDossierReport(dossierId, format, mode, expected);
+            if (getDossier() !== dossier) return;
             showNotice?.(`Đã xuất báo cáo ${exported.format} (${exported.mode}): ${exported.fileName}`);
             if (metaBanner) {
                 const shortSha = exported.sha256 ? `${exported.sha256.slice(0, 16)}...` : "N/A";
-                metaBanner.textContent = `SHA-256: ${shortSha} | Policy: ${exported.policyVersion || "N/A"} | Analysis: ${exported.analysisVersion || "N/A"}`;
+                metaBanner.textContent = `SHA-256: ${shortSha} | Policy: ${exported.policyVersion || "N/A"} | Analysis: ${exported.analysisVersion || "N/A"}${format === "pdf" ? " | " + exported.versionCheck.message : ""}`;
                 metaBanner.title = exported.sha256 ? `Full X-Report-SHA256: ${exported.sha256}` : "";
                 metaBanner.hidden = false;
             }
         } catch (error) {
-            showNotice?.(formatApiError(error, error.message), true);
+            if (getDossier() === dossier) showNotice?.(formatApiError(error, error.message), true);
         } finally {
-            toggleBtn.disabled = false;
+            toggleBtn.disabled = !getDossier()?.id;
         }
     });
 
@@ -68,6 +74,8 @@ const placeholder = "—";
 let requestNumber = 0;
 let cases = [];
 let currentDossier = null;
+let currentIncome = null;
+let lastPreview = null;
 let listLoading = false;
 
 const fields = [
@@ -189,6 +197,12 @@ function writeSelection(item) {
 
 function clearDetails() {
     currentDossier = null;
+    currentIncome = null;
+    lastPreview = null;
+    if ($("exportMetaBanner")) $("exportMetaBanner").hidden = true;
+    if ($("exportToggleBtn")) $("exportToggleBtn").disabled = true;
+    if ($("exportMenu")) $("exportMenu").hidden = true;
+    $("exportToggleBtn")?.setAttribute("aria-expanded", "false");
     resetReportPreview();
     resetDocumentReview();
     fields.forEach(id => setText(id, placeholder));
@@ -210,6 +224,7 @@ function clearDetails() {
 function renderDossier(item) {
     currentDossier = item;
     $("reportPreviewBtn").disabled = false;
+    if ($("exportToggleBtn")) $("exportToggleBtn").disabled = false;
     const version = item.version == null ? placeholder : "V" + item.version;
     const analysisVersion = item.submittedAnalysisVersion == null
         ? placeholder
@@ -304,12 +319,16 @@ function renderHistory(events, source) {
 }
 
 function renderIncome(summary, id) {
+    currentIncome = null;
     if (!summary || typeof summary !== "object" || Array.isArray(summary) || (summary.dossierId && summary.dossierId !== id)) {
+        setText("eligibleIncome", "Unknown");
+        setText("verifiedMonths", "Unknown");
         setText("incomeMessage", "Income summary unavailable from review detail.");
         return;
     }
-    setText("eligibleIncome", currency(summary.eligibleMonthlyIncome));
-    setText("verifiedMonths", summary.verifiedMonths);
+    currentIncome = summary;
+    setText("eligibleIncome", reportMoney(summary.eligibleMonthlyIncome));
+    setText("verifiedMonths", summary.verifiedMonths ?? "Unknown");
     setText("requiredMonths", summary.requiredMonths);
     setText("incomeGate", summary.dmnGateStatus);
     setText("incomeMessage", summary.dmnGateMessage || "Income summary returned by the backend.");
@@ -516,6 +535,7 @@ function isReviewedComplete(report, dossier) {
 
 function resetReportPreview() {
     ++previewTicket;
+    document.getElementById("kan404-report")?.remove();
     $("reportPreviewBtn").disabled = true;
     $("reportPreviewContent").hidden = true;
     $("reportPreviewMessage").textContent = "";
@@ -540,57 +560,40 @@ function reportRows(id, rows, empty, columns) {
     });
 }
 
-function previewCurrency(value) {
-    const formatted = currency(value);
-    return formatted === placeholder ? "Unknown" : formatted;
-}
-
 function renderReportPreview(report, dossier) {
-    const complete = isReviewedComplete(report, dossier);
+    const comparisons = compareCaseReport(dossier, currentIncome, report);
+    const complete = isReviewedComplete(report, dossier) && !comparisons.some(issue => issue.level === "Warning");
     const badge = $("reportPreviewStatus");
     badge.textContent = complete ? "Reviewed Complete / Hoàn tất rà soát" : "Provisional / Tạm tính";
     badge.className = "report-status " + (complete ? "report-complete" : "report-provisional");
     setText("reportPreviewCase", report.applicationId || report.dossierId);
     setText("reportPreviewWorkflow", statusLabel(report.dossierStatus));
-    setText("reportPreviewDossierVersion", report.dossierVersion ?? "Unknown");
+    setText("reportPreviewDossierVersion", report.dossierVersion == null ? "Unknown" : "V" + report.dossierVersion);
     setText("reportPreviewAnalysisVersion", report.analysisVersion == null ? "Unknown" : "V" + report.analysisVersion);
     setText("reportPreviewPolicy", report.policyVersionCode || "Unknown");
     setText("reportPreviewCalculation", report.calculationStatus || "Unknown");
     setText("reportPreviewOutcome", report.policyOutcome || "Unknown");
     setText("reportPreviewGenerated", dateTime(report.generatedAt));
-    setText("reportPreviewIncome", previewCurrency(report.eligibleMonthlyIncome));
+    setText("reportPreviewIncome", reportMoney(report.eligibleMonthlyIncome));
     setText("reportPreviewMonths", report.verifiedMonths == null ? "Unknown" : report.verifiedMonths + " months");
-    setText("reportPreviewExpenses", previewCurrency(report.totalMonthlyExpenses));
-    setText("reportPreviewDebt", previewCurrency(report.totalMonthlyDebtPayments));
-    setText("reportPreviewDeductions", previewCurrency(report.totalPayrollDeductions));
-    setText("reportPreviewObligations", previewCurrency(report.totalMonthlyObligations));
+    setText("reportPreviewExpenses", reportMoney(report.totalMonthlyExpenses));
+    setText("reportPreviewDebt", reportMoney(report.totalMonthlyDebtPayments));
+    setText("reportPreviewDeductions", reportMoney(report.totalPayrollDeductions));
+    setText("reportPreviewObligations", reportMoney(report.totalMonthlyObligations));
 
-    const scenarios = Array.isArray(report.scenarios) ? report.scenarios : [];
-    const scenarioTypes = [["BASE", "Baseline"], ["STRESS_1", "Stress 1"], ["STRESS_2", "Stress 2"]];
-    const scenarioData = scenarioTypes.map(([type, label]) => {
-        const s = scenarios.find(row => row && reportStatus(row.scenarioType) === type);
-        // Backend stores a ratio, and outputs zero even when income is zero.
-        // In that undefined-denominator case do not display an actionable percentage.
-        const ratio = s?.adjustedIncome > 0 && s.dtiQt != null && s.dtiQt !== "" && Number.isFinite(Number(s.dtiQt))
-            ? new Intl.NumberFormat("en-US", {style: "percent", maximumFractionDigits: 2}).format(Number(s.dtiQt))
-            : "Unknown";
-        return [label, previewCurrency(s?.adjustedIncome), previewCurrency(s?.effectiveExpense),
-            previewCurrency(s?.totalDebtService), previewCurrency(s?.residualRt), ratio, s?.policyStatus || "Unknown"];
-    });
+    const scenarioData = reportScenarioRows(report);
     reportRows("reportPreviewScenarios", scenarioData, "No calculation results.", 7);
     reportRows("reportPreviewHistory", reviewEvents(report).map(event => [
         dateTime(event.createdAt), event.action, event.actorId, event.actorRole, event.reason
     ]), "No review events returned by Backend.", 5);
 
+    const issues = [...calculationIssues(report,"report"), ...comparisons];
+    if (scenarioData.some(row => row.slice(1).includes("Unknown"))) issues.push({level:"Unknown",text:"One or more scenario values are missing or undefined."});
+    if (!report.policyVersionCode || reportStatus(report.policyVersionCode) === "UNKNOWN") issues.push({level:"Unknown",text:"Policy version not established."});
+    showFinancialWarnings($("reportPreviewWarning"),issues,"report");
     const warnings = [];
     if (!complete) warnings.push("Provisional: completed Checker approval and matching frozen analysis are not confirmed.");
-    if (["FAILED", "STALE", "NOT_CALCULATED", "BLOCKED"].includes(reportStatus(report.calculationStatus))) {
-        warnings.push("Blocked calculation: " + report.calculationStatus + ".");
-    } else if (!["VALID", "FROZEN"].includes(reportStatus(report.calculationStatus))) {
-        warnings.push("Unknown calculation status.");
-    }
-    if (!report.policyVersionCode || reportStatus(report.policyVersionCode) === "UNKNOWN") warnings.push("Unknown policy version.");
-    if (scenarioData.some(row => row.slice(1).includes("Unknown"))) warnings.push("Some scenario values are unknown or missing.");
+    if (comparisons.some(issue => issue.level === "Warning")) warnings.push("Case Details and report values differ. Refresh before comparing or releasing reports.");
     const warning = $("reportPreviewWarning");
     warning.textContent = warnings.join(" ");
     warning.hidden = !warnings.length;
@@ -601,6 +604,7 @@ async function openReportPreview() {
     if (!dossier?.id) return;
     const dialog = $("reportPreviewDialog");
     const ticket = ++previewTicket;
+    lastPreview = null;
     $("reportPreviewContent").hidden = true;
     $("reportPreviewMessage").textContent = "Loading report from Backend...";
     $("reportPreviewMessage").hidden = false;
@@ -617,6 +621,7 @@ async function openReportPreview() {
             throw new Error("Case changed. Close the preview and refresh the case.");
         }
         renderReportPreview(report, dossier);
+        lastPreview = { dossier, report };
         $("reportPreviewMessage").hidden = true;
         $("reportPreviewContent").hidden = false;
     } catch (error) {
@@ -662,7 +667,7 @@ async function initialize() {
         loadCase(select.value);
     });
     setupReportPreview();
-    bindExportMenu(() => currentDossier?.id, setMessage);
+    bindExportMenu(() => currentDossier, setMessage);
     refresh.addEventListener("click", loadCases);
     await loadCases();
 }

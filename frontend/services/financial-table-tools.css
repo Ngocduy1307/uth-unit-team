@@ -1,0 +1,32 @@
+/* KAN-405 - shared controls, scoped to financial record tables */
+.kan405-tools {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+    margin:10px 0; font-size:13px;
+}
+.kan405-tools input,.kan405-tools select,.kan405-tools button {
+    min-height:36px; border:1px solid #cbd5e1; border-radius:7px;
+    padding:6px 10px; background:#fff; color:#334155; font:inherit;
+    box-sizing:border-box; max-width:100%;
+}
+.kan405-tools input { flex:1 1 155px; min-width:0; }
+.kan405-tools select { flex:0 1 180px; min-width:0; }
+.kan405-tools button { cursor:pointer; }
+.kan405-tools :disabled { opacity:.55; cursor:default; }
+.kan405-tools :focus-visible,.kan405-scenario-link:focus-visible {
+    outline:2px solid #536edb; outline-offset:2px;
+}
+.kan405-count { color:#475569; font-size:12px; margin-left:auto; }
+.kan405-table { overflow-x:auto; max-width:100%; }
+.kan405-table tbody tr[hidden] { display:none !important; }
+.kan405-scenario-link {
+    text-align:left; border:0; background:transparent; padding:4px 0;
+    color:#4f46a5; font:inherit; font-weight:650; text-decoration:underline;
+    cursor:pointer;
+}
+.kan405-scenario-link[aria-pressed="true"] { color:#2735a0; }
+.kan405-selected { outline:2px solid #a5b4fc; outline-offset:-2px; }
+.kan405-month-filter { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+.kan405-month-filter select { font:inherit; border-radius:7px; padding:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; }
+@media(max-width:600px) {
+    .kan405-count { margin-left:0; width:100%; }
+}

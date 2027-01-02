@@ -1,5 +1,6 @@
 import { getTabToken } from "../auth-config.js?v=20261214c";
 import { formatApiError, getTabBankId } from "./api.js";
+import { compareExportVersions } from "./report-consistency.js?v=kan406";
 
 const API_BASE_URL = "http://localhost:8080/api/v1";
 const SUPPORTED_FORMATS = ["pdf", "json", "csv"];
@@ -22,7 +23,7 @@ function extractFilename(contentDisposition, fallbackName) {
     return fallbackName;
 }
 
-export async function exportDossierReport(dossierId, format, mode = "PREVIEW") {
+export async function exportDossierReport(dossierId, format, mode = "PREVIEW", expectedReport = null) {
     const normalizedFormat = String(format || "").toLowerCase();
     const normalizedMode = String(mode || "PREVIEW").toUpperCase();
 
@@ -50,6 +51,7 @@ export async function exportDossierReport(dossierId, format, mode = "PREVIEW") {
     const response = await fetch(url, {
         method: "GET",
         credentials: "include",
+        cache: "no-store",
         headers
     });
 
@@ -69,6 +71,12 @@ export async function exportDossierReport(dossierId, format, mode = "PREVIEW") {
         throw err;
     }
 
+    const versionCheck = compareExportVersions(expectedReport, {
+        analysisVersion: response.headers.get("X-Analysis-Version"),
+        policyVersion: response.headers.get("X-Policy-Version")
+    });
+    if (versionCheck.status === "mismatch") throw new Error(versionCheck.message);
+
     const blob = await response.blob();
     const fallbackName = `report_${dossierId}_${normalizedMode.toLowerCase()}.${normalizedFormat}`;
     const fileName = extractFilename(response.headers.get("Content-Disposition"), fallbackName);
@@ -78,6 +86,7 @@ export async function exportDossierReport(dossierId, format, mode = "PREVIEW") {
         fileName,
         format: normalizedFormat.toUpperCase(),
         mode: normalizedMode,
+        versionCheck,
         sha256: response.headers.get("X-Report-SHA256") || "",
         policyVersion: response.headers.get("X-Policy-Version") || "",
         analysisVersion: response.headers.get("X-Analysis-Version") || ""

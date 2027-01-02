@@ -1,3 +1,4 @@
+import { obligationIssues, showFinancialWarnings } from "../services/financial-warnings.js?v=kan404";
 import { apiRequest } from "../services/api.js";
 import { requireRole } from "../services/auth-guard.js?v=20261214c";
 import { formatCaseId, getDisplayCaseId } from "../services/format.js";
@@ -98,9 +99,6 @@ function renderWarnings() {
     const messages = [];
     if (!summary) messages.push("Financial input is unavailable. Refresh before reviewing.");
     else {
-        if (!rows("expenses").length) messages.push("No expense entries recorded. This does not establish zero actual expenses.");
-        if (!rows("debts").length) messages.push("No existing debts recorded. Check whether the register is complete.");
-        if (!rows("deductions").length) messages.push("No payroll deduction entries recorded.");
         if (rows("expenses").some(x => !present(x.source))) messages.push("One or more expenses have no source.");
         if (present(dossier.monthlyDeclaredLivingExpense) && rows("expenses").length &&
             present(summary.totalMonthlyExpenses) && Number(dossier.monthlyDeclaredLivingExpense) !== Number(summary.totalMonthlyExpenses)) {
@@ -108,7 +106,7 @@ function renderWarnings() {
         }
         if (duplicates(rows("expenses"), duplicateFields.expense)) messages.push("Possible duplicate expense entries.");
         if (duplicates(rows("debts"), duplicateFields.debt)) messages.push("Possible duplicate debt entries.");
-        if (duplicates(rows("deductions"), duplicateFields.deduction)) messages.push("Possible duplicate payroll deductions.");
+        if (duplicates(rows("payrollDeductions"), duplicateFields.deduction)) messages.push("Possible duplicate payroll deductions.");
         if (duplicates(rows("repaymentSchedules"), duplicateFields.schedule)) messages.push("Multiple entries share the same debt and installment number.");
         if (rows("debts").some(d => !rows("repaymentSchedules").some(s => s.debtRecordId === d.id))) messages.push("One or more recorded debts have no installment schedule.");
         messages.push("Proposed repayment schedule and independent verification status are not supplied by this API.");
@@ -150,7 +148,7 @@ function render() {
         cell(r, money(x.principalDue)); cell(r, money(x.interestDue)); cell(r, money(x.totalDue));
         cell(r, display(x.status)); cell(r, date(x.paidAt));
     });
-    renderWarnings(); controls();
+    renderWarnings(); showFinancialWarnings($("warnings"), dossier ? obligationIssues(summary) : [], "obligations"); controls();
 }
 async function readCase(id) {
     const d = await apiRequest(base(id));

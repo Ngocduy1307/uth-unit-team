@@ -12,8 +12,9 @@
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261225-docs" defer></script>
-    <script type="module" src="./case-details.js?v=20270101-preview"></script>
+    <script type="module" src="./case-details.js?v=kan406"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
+    <link rel="stylesheet" href="../services/financial-warnings.css?v=kan404">
 </head>
 
 <body>
@@ -60,7 +61,7 @@
                         <i data-lucide="refresh-cw"></i> Refresh
                     </button>
                     <button class="secondary-btn" id="reportPreviewBtn" type="button" disabled>
-                        <i data-lucide="file-eye"></i> Report Preview
+                        <i data-lucide="file-text"></i> Report Preview
                     </button>
                 </section>
                 <section id="emptyState" class="page-message" role="status" aria-live="polite">
@@ -594,7 +595,7 @@
                         <div class="details-actions-right">
                             <!-- EXPORT REPORT (KAN-399) -->
                             <div class="export-dropdown export-dropup" id="exportWidget">
-                                <button type="button" class="btn-export" id="exportToggleBtn" aria-expanded="false">
+                                <button type="button" class="btn-export" id="exportToggleBtn" aria-expanded="false" disabled>
                                     <i data-lucide="download"></i>
                                     <span>Export Report</span>
                                     <i data-lucide="chevron-up" class="chevron"></i>
@@ -674,6 +675,7 @@
                     <div><span>Policy outcome</span><strong id="reportPreviewOutcome">—</strong></div>
                 </div>
                 <h3>Financial Summary</h3>
+                <p class="detail-note">Current financial summary returned by Backend. Scenario results are stored analysis values and may represent a different calculation time.</p>
                 <div class="report-preview-summary">
                     <div><span>Eligible monthly income</span><strong id="reportPreviewIncome">—</strong></div>
                     <div><span>Verified income period</span><strong id="reportPreviewMonths">—</strong></div>
