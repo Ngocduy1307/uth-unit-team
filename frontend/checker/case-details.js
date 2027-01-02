@@ -508,7 +508,7 @@ async function initialize() {
         }
         loadCase(select.value);
     });
-    bindExportMenu(() => currentDossier?.id, notice);
+    bindExportMenu(() => currentDossier?.id, setMessage);
     const syncShadowToolbar = () => {
         const state = getShadowState();
         const modeSel = $("shadowModeSelect");
