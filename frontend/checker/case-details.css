@@ -327,3 +327,59 @@
     gap: 12px;
     flex-wrap: wrap;
 }
+
+
+#reopenModal {
+    margin: auto;
+    border: none;
+    border-radius: 16px;
+    padding: 24px;
+    width: min(480px, calc(100vw - 32px));
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    color: #0f172a;
+}
+
+#reopenModal::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+}
+
+#reopenModal h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+#reopenModal p {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+#reopenReason {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #0f172a;
+    resize: vertical;
+    min-height: 96px;
+}
+
+#reopenReason:focus {
+    outline: none;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+#reopenError {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #b91c1c;
+}

@@ -646,13 +646,13 @@
 
     <dialog id="reopenModal">
         <form id="reopenForm" method="dialog">
-            <h3>Reopen Case</h3>
+            <h3>Mở lại hồ sơ (Reopen Case)</h3>
             <p>Nhập lý do mở lại hồ sơ để Maker tiếp tục chỉnh sửa:</p>
-            <textarea id="reopenReason" rows="4" required placeholder="Nhập lý do reopen (bắt buộc)..."></textarea>
-            <p id="reopenError" style="color:#b91c1c;" hidden></p>
-            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-                <button type="button" id="cancelReopenBtn">Cancel</button>
-                <button type="submit" id="confirmReopenBtn">Confirm Reopen</button>
+            <textarea id="reopenReason" rows="4" required placeholder="Nhập lý do mở lại hồ sơ (bắt buộc)..."></textarea>
+            <p id="reopenError" hidden></p>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <button type="button" id="cancelReopenBtn" class="secondary-btn">Hủy</button>
+                <button type="submit" id="confirmReopenBtn" class="primary-btn">Xác nhận mở lại</button>
             </div>
         </form>
     </dialog>
