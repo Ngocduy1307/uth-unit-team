@@ -189,6 +189,7 @@ function writeSelection(item) {
 
 function clearDetails() {
     currentDossier = null;
+    resetReportPreview();
     resetDocumentReview();
     fields.forEach(id => setText(id, placeholder));
     $("caseStatus").className = "status-badge";
@@ -208,6 +209,7 @@ function clearDetails() {
 
 function renderDossier(item) {
     currentDossier = item;
+    $("reportPreviewBtn").disabled = false;
     const version = item.version == null ? placeholder : "V" + item.version;
     const analysisVersion = item.submittedAnalysisVersion == null
         ? placeholder
@@ -487,6 +489,154 @@ function setupReopenModal() {
     });
 }
 
+// KAN-403: read-only preview of the existing JSON report.
+let previewTicket = 0;
+const reportStatus = value => String(value ?? "").trim().toUpperCase();
+const knownVersion = (a, b) => normalizeVersion(a) !== null && normalizeVersion(a) === normalizeVersion(b);
+
+function reviewEvents(report) {
+    return (Array.isArray(report.auditLogs) ? report.auditLogs : [])
+        .filter(event => event && ["SUBMIT", "APPROVE", "REJECT", "REOPEN"].includes(reportStatus(event.action)))
+        .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+}
+
+function isReviewedComplete(report, dossier) {
+    // The current workflow persists APPROVED, not REVIEWED_COMPLETE.
+    const latest = reviewEvents(report)[0];
+    return ["APPROVED", "REVIEWED_COMPLETE"].includes(reportStatus(report.dossierStatus)) &&
+        reportStatus(dossier.status) === reportStatus(report.dossierStatus) &&
+        knownVersion(report.dossierVersion, dossier.version) &&
+        reportStatus(report.calculationStatus) === "FROZEN" &&
+        knownVersion(report.analysisVersion, report.submittedAnalysisVersion) &&
+        knownVersion(report.submittedAnalysisVersion, dossier.submittedAnalysisVersion) &&
+        Boolean(report.frozenAt && dossier.frozenAt && dossier.reviewedAt && dossier.checkerId) &&
+        reportStatus(latest?.action) === "APPROVE" &&
+        reportStatus(latest?.actorRole) === "CHECKER";
+}
+
+function resetReportPreview() {
+    ++previewTicket;
+    $("reportPreviewBtn").disabled = true;
+    $("reportPreviewContent").hidden = true;
+    $("reportPreviewMessage").textContent = "";
+    if ($("reportPreviewDialog").open) $("reportPreviewDialog").close();
+}
+
+function reportRows(id, rows, empty, columns) {
+    const body = $(id);
+    body.replaceChildren();
+    if (!rows.length) {
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = columns;
+        cell.textContent = empty;
+        return;
+    }
+    rows.forEach(values => {
+        const row = body.insertRow();
+        values.forEach(value => {
+            row.insertCell().textContent = value == null || value === "" ? "Unknown" : String(value);
+        });
+    });
+}
+
+function previewCurrency(value) {
+    const formatted = currency(value);
+    return formatted === placeholder ? "Unknown" : formatted;
+}
+
+function renderReportPreview(report, dossier) {
+    const complete = isReviewedComplete(report, dossier);
+    const badge = $("reportPreviewStatus");
+    badge.textContent = complete ? "Reviewed Complete / Hoàn tất rà soát" : "Provisional / Tạm tính";
+    badge.className = "report-status " + (complete ? "report-complete" : "report-provisional");
+    setText("reportPreviewCase", report.applicationId || report.dossierId);
+    setText("reportPreviewWorkflow", statusLabel(report.dossierStatus));
+    setText("reportPreviewDossierVersion", report.dossierVersion ?? "Unknown");
+    setText("reportPreviewAnalysisVersion", report.analysisVersion == null ? "Unknown" : "V" + report.analysisVersion);
+    setText("reportPreviewPolicy", report.policyVersionCode || "Unknown");
+    setText("reportPreviewCalculation", report.calculationStatus || "Unknown");
+    setText("reportPreviewOutcome", report.policyOutcome || "Unknown");
+    setText("reportPreviewGenerated", dateTime(report.generatedAt));
+    setText("reportPreviewIncome", previewCurrency(report.eligibleMonthlyIncome));
+    setText("reportPreviewMonths", report.verifiedMonths == null ? "Unknown" : report.verifiedMonths + " months");
+    setText("reportPreviewExpenses", previewCurrency(report.totalMonthlyExpenses));
+    setText("reportPreviewDebt", previewCurrency(report.totalMonthlyDebtPayments));
+    setText("reportPreviewDeductions", previewCurrency(report.totalPayrollDeductions));
+    setText("reportPreviewObligations", previewCurrency(report.totalMonthlyObligations));
+
+    const scenarios = Array.isArray(report.scenarios) ? report.scenarios : [];
+    const scenarioTypes = [["BASE", "Baseline"], ["STRESS_1", "Stress 1"], ["STRESS_2", "Stress 2"]];
+    const scenarioData = scenarioTypes.map(([type, label]) => {
+        const s = scenarios.find(row => row && reportStatus(row.scenarioType) === type);
+        // Backend stores a ratio, and outputs zero even when income is zero.
+        // In that undefined-denominator case do not display an actionable percentage.
+        const ratio = s?.adjustedIncome > 0 && s.dtiQt != null && s.dtiQt !== "" && Number.isFinite(Number(s.dtiQt))
+            ? new Intl.NumberFormat("en-US", {style: "percent", maximumFractionDigits: 2}).format(Number(s.dtiQt))
+            : "Unknown";
+        return [label, previewCurrency(s?.adjustedIncome), previewCurrency(s?.effectiveExpense),
+            previewCurrency(s?.totalDebtService), previewCurrency(s?.residualRt), ratio, s?.policyStatus || "Unknown"];
+    });
+    reportRows("reportPreviewScenarios", scenarioData, "No calculation results.", 7);
+    reportRows("reportPreviewHistory", reviewEvents(report).map(event => [
+        dateTime(event.createdAt), event.action, event.actorId, event.actorRole, event.reason
+    ]), "No review events returned by Backend.", 5);
+
+    const warnings = [];
+    if (!complete) warnings.push("Provisional: completed Checker approval and matching frozen analysis are not confirmed.");
+    if (["FAILED", "STALE", "NOT_CALCULATED", "BLOCKED"].includes(reportStatus(report.calculationStatus))) {
+        warnings.push("Blocked calculation: " + report.calculationStatus + ".");
+    } else if (!["VALID", "FROZEN"].includes(reportStatus(report.calculationStatus))) {
+        warnings.push("Unknown calculation status.");
+    }
+    if (!report.policyVersionCode || reportStatus(report.policyVersionCode) === "UNKNOWN") warnings.push("Unknown policy version.");
+    if (scenarioData.some(row => row.slice(1).includes("Unknown"))) warnings.push("Some scenario values are unknown or missing.");
+    const warning = $("reportPreviewWarning");
+    warning.textContent = warnings.join(" ");
+    warning.hidden = !warnings.length;
+}
+
+async function openReportPreview() {
+    const dossier = currentDossier;
+    if (!dossier?.id) return;
+    const dialog = $("reportPreviewDialog");
+    const ticket = ++previewTicket;
+    $("reportPreviewContent").hidden = true;
+    $("reportPreviewMessage").textContent = "Loading report from Backend...";
+    $("reportPreviewMessage").hidden = false;
+    $("reportPreviewMessage").classList.remove("report-error");
+    $("reportPreviewRetry").hidden = true;
+    if (!dialog.open) dialog.showModal();
+    try {
+        const report = await apiRequest("/dossiers/" + encodeURIComponent(dossier.id) + "/report?format=JSON&mode=PREVIEW", { cache: "no-store" });
+        if (ticket !== previewTicket || !dialog.open || currentDossier !== dossier) return;
+        if (!report || report.dossierId !== dossier.id || reportStatus(report.mode) !== "PREVIEW") {
+            throw new Error("Invalid report response.");
+        }
+        if (!knownVersion(report.dossierVersion, dossier.version) || reportStatus(report.dossierStatus) !== reportStatus(dossier.status)) {
+            throw new Error("Case changed. Close the preview and refresh the case.");
+        }
+        renderReportPreview(report, dossier);
+        $("reportPreviewMessage").hidden = true;
+        $("reportPreviewContent").hidden = false;
+    } catch (error) {
+        if (ticket !== previewTicket || !dialog.open || currentDossier !== dossier) return;
+        $("reportPreviewMessage").textContent = formatApiError(error, "Unable to load report preview.");
+        $("reportPreviewMessage").classList.add("report-error");
+        $("reportPreviewRetry").hidden = false;
+    }
+}
+
+function setupReportPreview() {
+    $("reportPreviewBtn").addEventListener("click", openReportPreview);
+    $("reportPreviewRetry").addEventListener("click", openReportPreview);
+    $("reportPreviewClose").addEventListener("click", () => $("reportPreviewDialog").close());
+    $("reportPreviewDialog").addEventListener("close", () => {
+        // Ignore a delayed close event if the dialog has already been reopened.
+        if (!$("reportPreviewDialog").open) ++previewTicket;
+    });
+}
+
 async function initialize() {
     try {
         if (!(await requireRole("checker"))) return;
@@ -511,7 +661,8 @@ async function initialize() {
         }
         loadCase(select.value);
     });
-    bindExportMenu(() => currentDossier?.id, notice);
+    setupReportPreview();
+    bindExportMenu(() => currentDossier?.id, setMessage);
     refresh.addEventListener("click", loadCases);
     await loadCases();
 }

@@ -7,12 +7,12 @@
 
     <link rel="stylesheet" href="../maker/dashboard.css">
     <link rel="stylesheet" href="./checker-sidebar.css">
-    <link rel="stylesheet" href="./case-details.css?v=20261225-docs">
+    <link rel="stylesheet" href="./case-details.css?v=20270101-preview">
     <link rel="stylesheet" href="./document-review.css?v=20261225-docs">
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="./checker-sidebar.js?v=20261225-docs" defer></script>
-    <script type="module" src="./case-details.js?v=20261225-docs"></script>
+    <script type="module" src="./case-details.js?v=20270101-preview"></script>
     <link rel="stylesheet" href="../assets/shared-background.css?v=3">
 </head>
 
@@ -58,6 +58,9 @@
                     </div>
                     <button class="secondary-btn" id="refreshBtn" type="button" disabled>
                         <i data-lucide="refresh-cw"></i> Refresh
+                    </button>
+                    <button class="secondary-btn" id="reportPreviewBtn" type="button" disabled>
+                        <i data-lucide="file-eye"></i> Report Preview
                     </button>
                 </section>
                 <section id="emptyState" class="page-message" role="status" aria-live="polite">
@@ -643,6 +646,59 @@
             </div>
         </main>
     </div>
+
+    <dialog id="reportPreviewDialog" class="report-preview" aria-labelledby="reportPreviewTitle">
+        <header class="report-preview-header">
+            <div>
+                <h2 id="reportPreviewTitle">Report Preview</h2>
+                <p>Read-only assessment report · Preview mode</p>
+            </div>
+            <button type="button" id="reportPreviewClose" class="report-preview-button" autofocus>Close</button>
+        </header>
+        <div class="report-preview-body">
+            <p id="reportPreviewMessage" role="status" aria-live="polite">Loading report...</p>
+            <button type="button" id="reportPreviewRetry" class="report-preview-button" hidden>Retry</button>
+            <div id="reportPreviewContent" hidden>
+                <div class="report-preview-heading">
+                    <span id="reportPreviewStatus" class="report-status"></span>
+                    <span id="reportPreviewGenerated" class="report-preview-time"></span>
+                </div>
+                <p id="reportPreviewWarning" class="report-preview-warning" role="status" hidden></p>
+                <div class="report-preview-meta">
+                    <div><span>Application ID</span><strong id="reportPreviewCase">—</strong></div>
+                    <div><span>Case status</span><strong id="reportPreviewWorkflow">—</strong></div>
+                    <div><span>Dossier version</span><strong id="reportPreviewDossierVersion">—</strong></div>
+                    <div><span>Analysis version</span><strong id="reportPreviewAnalysisVersion">—</strong></div>
+                    <div><span>Policy version</span><strong id="reportPreviewPolicy">—</strong></div>
+                    <div><span>Calculation status</span><strong id="reportPreviewCalculation">—</strong></div>
+                    <div><span>Policy outcome</span><strong id="reportPreviewOutcome">—</strong></div>
+                </div>
+                <h3>Financial Summary</h3>
+                <div class="report-preview-summary">
+                    <div><span>Eligible monthly income</span><strong id="reportPreviewIncome">—</strong></div>
+                    <div><span>Verified income period</span><strong id="reportPreviewMonths">—</strong></div>
+                    <div><span>Monthly expenses</span><strong id="reportPreviewExpenses">—</strong></div>
+                    <div><span>Monthly debt payments</span><strong id="reportPreviewDebt">—</strong></div>
+                    <div><span>Payroll deductions</span><strong id="reportPreviewDeductions">—</strong></div>
+                    <div><span>Monthly obligations</span><strong id="reportPreviewObligations">—</strong></div>
+                </div>
+                <h3>Scenario Comparison</h3>
+                <div class="report-preview-table" tabindex="0" aria-label="Scenario comparison">
+                    <table>
+                        <thead><tr><th>Scenario</th><th>Income</th><th>Expenses</th><th>Debt service</th><th>Residual cash</th><th>DTI</th><th>Policy</th></tr></thead>
+                        <tbody id="reportPreviewScenarios"></tbody>
+                    </table>
+                </div>
+                <h3>Review History</h3>
+                <div class="report-preview-table" tabindex="0" aria-label="Review history">
+                    <table>
+                        <thead><tr><th>Date / time</th><th>Action</th><th>Actor</th><th>Role</th><th>Reason</th></tr></thead>
+                        <tbody id="reportPreviewHistory"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </dialog>
 
     <dialog id="reopenModal">
         <form id="reopenForm" method="dialog">
