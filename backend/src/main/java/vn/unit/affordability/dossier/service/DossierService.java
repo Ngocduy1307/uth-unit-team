@@ -480,6 +480,14 @@ public class DossierService {
         }
 
         Dossier saved = dossierRepository.save(dossier);
+        OffsetDateTime reopenedAt = OffsetDateTime.now();
+        OffsetDateTime reopenStart = dossier.getReviewedAt() != null
+                ? dossier.getReviewedAt()
+                : (dossier.getSubmittedAt() != null
+                ? dossier.getSubmittedAt()
+                : (dossier.getCreatedAt() != null ? dossier.getCreatedAt() : reopenedAt));
+        staffTimeService.recordTransition(
+                saved, actorId, actorRole, "REVIEW_TO_REOPEN", reopenStart, reopenedAt);
         recordAudit(
                 saved.getId(),
                 "REOPEN",

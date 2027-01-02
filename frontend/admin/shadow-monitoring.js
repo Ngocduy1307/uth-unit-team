@@ -7,7 +7,8 @@ const $ = id => document.getElementById(id);
 const STAGE_LABELS = {
     DRAFT_TO_SUBMIT: "Nháp → Trình duyệt",
     SUBMIT_TO_DECISION: "Trình duyệt → Ra quyết định",
-    REOPEN_TO_RESUBMIT: "Mở lại → Trình lại"
+    REOPEN_TO_RESUBMIT: "Mở lại → Trình lại",
+    REVIEW_TO_REOPEN: "Rà soát → Mở lại hồ sơ"
 };
 
 function setNotice(message, isError = false) {
